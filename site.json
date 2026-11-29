@@ -107,7 +107,7 @@
     "font": "sans"
   },
   "colors": {
-    "bg": "#ffffff",
+    "bg": "#0e0e0e",
     "card": "",
     "text": "",
     "muted": "#d9d9d9",
@@ -157,7 +157,12 @@
     "titleScale": 100,
     "cardSize": 280,
     "scale": 135,
-    "dim": 50
+    "dim": 50,
+    "blur": 0,
+    "cta": {
+      "label": "",
+      "url": ""
+    }
   },
   "projects": {
     "items": [
