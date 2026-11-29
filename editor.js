@@ -71,6 +71,7 @@
       status: 'Open for work',
       showClock: true,
       colors: { bg: '', card: '', ink: '', shadow: '' },
+      fonts: { main: 'Edit Undo', caption: 'Silkscreen' },
       cards: [
         { title: 'Work', caption: 'Projects, breakdowns, the actual work', image: '', index: '01' },
         { title: 'Network', caption: 'Links, rates, how to reach us', image: '', index: '02' }
@@ -79,7 +80,8 @@
         hoverGrow: 1.3, hoverShrink: 0.85,
         shadowSize: 12, shadowHover: 18,
         parallax: 16, textHop: 10, hopStaggerMs: 45,
-        introMs: 900
+        introMs: 900, slideMs: 800,
+        customCursor: true, ticker: true
       },
       customCursor: true,
       ticker: true,
@@ -330,6 +332,12 @@
     setv('--ld-card', LC.card);
     setv('--ld-ink', LC.ink);
     setv('--ld-sh', LC.shadow);
+    var LF = LD.fonts || DEFAULT.landing.fonts;
+    if (LF.main) root.style.setProperty('--ld-font-main', '"' + LF.main + '", monospace');
+    else root.style.removeProperty('--ld-font-main');
+    if (LF.caption) root.style.setProperty('--ld-font-caption', '"' + LF.caption + '", "Edit Undo", monospace');
+    else root.style.removeProperty('--ld-font-caption');
+    if (LE.slideMs) root.style.setProperty('--slide-dur', (Math.max(50, Math.min(3000, Number(LE.slideMs))) / 1000) + 's');
     root.style.setProperty('--ld-grow-fr', Math.max(1, Math.min(3, Number(LE.hoverGrow) || 1.3)) + 'fr');
     root.style.setProperty('--ld-shrink-fr', Math.max(0.3, Math.min(1, Number(LE.hoverShrink) || 0.85)) + 'fr');
     root.style.setProperty('--ld-shadow', Math.max(0, Math.min(60, Number(LE.shadowSize) || 12)) + 'px');
@@ -353,7 +361,7 @@
     setv('--work-muted', WP.muted);
     root.style.setProperty('--work-z', String(Math.max(0.6, Math.min(1.8, (Number(WP.scale) || 100) / 100))));
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
-    root.style.setProperty('--slide-dur', (Math.max(0, Math.min(2000, Number(L.slideDur) || 450)) / 1000) + 's');
+    var ldDur = (S.landing && S.landing.effects && Number(S.landing.effects.slideMs)) || L.slideDur;
     root.setAttribute('data-slide', L.slideMode || 'slide');
   }
   function paintBtn(el, bg, fg) {
@@ -570,9 +578,16 @@
   }
 
   /* ---------- the landing screen (Cards layout) ---------- */
+  function ldFlag(LD, name, dflt) {
+    if (LD.effects && typeof LD.effects[name] === 'boolean') return LD.effects[name];
+    if (typeof LD[name] === 'boolean') return LD[name];
+    return dflt;
+  }
+
   function landingEl() {
     var LD = S.landing || DEFAULT.landing;
-    var box = h('div', { class: 'land' + (LD.ticker === false ? ' no-tick' : '') });
+    var showTicker = ldFlag(LD, 'ticker', true);
+    var box = h('div', { class: 'land' + (showTicker ? '' : ' no-tick') });
 
     box.appendChild(h('header', { class: 'ld-top' },
       h('span', { class: 'ld-brand', text: LD.brand || 'Testlabs' }),
@@ -588,7 +603,11 @@
         'aria-label': (c.title || '') + ', ' + (c.caption || '')
       });
       var pic = c.image || (k === 0 ? S.choose.work.image : S.choose.network.image);
-      if (pic) card.appendChild(h('img', { class: 'ld-metal', src: imgSrc(pic), alt: '' }));
+      if (pic) {
+        var mi = h('img', { class: 'ld-metal', src: imgSrc(pic), alt: '' });
+        if (c.imagePosition) mi.style.objectPosition = c.imagePosition;
+        card.appendChild(mi);
+      }
       card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
       card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
 
@@ -611,6 +630,17 @@
         card.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5) * 2);
         card.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5) * 2);
       });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          e.stopPropagation();
+          var kids = grid.children;
+          var next = kids[(k + (e.key === 'ArrowRight' ? 1 : kids.length - 1)) % kids.length];
+          if (next) next.focus();
+        }
+      });
+      card.addEventListener('focus', function () { grid.className = 'ld-grid h' + (k + 1); });
+      card.addEventListener('blur', function () { grid.className = 'ld-grid'; });
       card.addEventListener('click', function (e) {
         if (editing) {
           e.preventDefault();
@@ -625,14 +655,14 @@
     });
     box.appendChild(h('main', { class: 'ld-main' }, grid));
 
-    if (LD.ticker !== false) {
+    if (showTicker) {
       var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
       var line = '';
       for (var r2 = 0; r2 < 3; r2++) line += words.join('   \u25C6   ') + '   \u25C6   ';
       box.appendChild(h('div', { class: 'ld-tick' }, h('div', { class: 'ld-run', text: line })));
     }
 
-    if (LD.customCursor !== false) box.appendChild(h('div', { class: 'ld-cur', 'aria-hidden': 'true' }));
+    if (ldFlag(LD, 'customCursor', true)) box.appendChild(h('div', { class: 'ld-cur', 'aria-hidden': 'true' }));
     return box;
   }
 

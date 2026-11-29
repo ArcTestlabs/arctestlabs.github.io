@@ -77,6 +77,11 @@
   /* Arrow keys move between panels — including while editing, so the editor
      is never a dead end. Typing in a field keeps its own arrow keys. */
   window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !document.documentElement.classList.contains('editing') && current() !== 'choose') {
+      e.preventDefault();
+      location.hash = '';
+      return;
+    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;

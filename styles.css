@@ -1409,9 +1409,9 @@ html, body { overscroll-behavior: none; }
   flex-direction: column;
   background: var(--ld-bg, #0e0e0e);
   color: var(--ld-ink, #ffffff);
-  font-family: var(--font-head);
+  font-family: var(--ld-font-main, var(--font-head));
   overflow: hidden;
-  --font-caption: "Silkscreen", "Edit Undo", ui-monospace, monospace;
+  --font-caption: var(--ld-font-caption, "Silkscreen", "Edit Undo", ui-monospace, monospace);
 }
 
 .ld-top {
