@@ -107,7 +107,7 @@
     "font": "sans"
   },
   "colors": {
-    "bg": "#0e0e0e",
+    "bg": "#ffffff",
     "card": "",
     "text": "",
     "muted": "#d9d9d9",
@@ -126,7 +126,7 @@
     "seam": "",
     "bg": "",
     "dim": 10,
-    "hover": "#ffffff",
+    "hover": "",
     "hoverStrength": 3,
     "work": {
       "label": "Work",
@@ -134,7 +134,7 @@
       "bg": "#0e0e0e",
       "fg": "#f2f2f2",
       "scale": 110,
-      "image": "images/choose-mx2cq7ra.png"
+      "image": "images/choose-mx2dl8s8.png"
     },
     "network": {
       "label": "Network",
@@ -142,7 +142,7 @@
       "bg": "",
       "fg": "#f2f2f2",
       "scale": 110,
-      "image": "images/choose-mx2cqbhl.png"
+      "image": "images/choose-mx2dlgbm.png"
     }
   },
   "workPage": {
@@ -157,7 +157,7 @@
     "titleScale": 100,
     "cardSize": 280,
     "scale": 135,
-    "dim": 5
+    "dim": 50
   },
   "projects": {
     "items": [
@@ -189,6 +189,6 @@
         "media": []
       }
     ],
-    "openStyle": "inline"
+    "openStyle": "sheet"
   }
 }
