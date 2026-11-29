@@ -30,12 +30,19 @@
   function current() { return ROUTES[location.hash] || 'choose'; }
 
   function place(name) {
+    var mode = document.documentElement.getAttribute('data-slide') || 'slide';
     var i = ORDER.indexOf(name);
     ORDER.forEach(function (k) {
       var el = views[k];
       if (!el) return;
       var j = ORDER.indexOf(k);
-      el.style.transform = 'translate3d(' + ((j - i) * 100) + '%, 0, 0)';
+      if (mode === 'slide') {
+        el.style.transform = 'translate3d(' + ((j - i) * 100) + '%, 0, 0)';
+        el.style.opacity = '';
+      } else {
+        el.style.transform = mode === 'zoom' ? (k === name ? 'none' : 'scale(.96)') : 'none';
+        el.style.opacity = k === name ? '1' : '0';
+      }
       el.style.zIndex = k === name ? '3' : '2';
       if (k === name) {
         el.removeAttribute('inert');

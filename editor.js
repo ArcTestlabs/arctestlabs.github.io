@@ -51,7 +51,7 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 6, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450 },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450, slideMode: 'slide' },
     colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
@@ -297,6 +297,7 @@
     root.style.setProperty('--work-z', String(Math.max(0.6, Math.min(1.8, (Number(WP.scale) || 100) / 100))));
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
     root.style.setProperty('--slide-dur', (Math.max(0, Math.min(2000, Number(L.slideDur) || 450)) / 1000) + 's');
+    root.setAttribute('data-slide', L.slideMode || 'slide');
   }
   function paintBtn(el, bg, fg) {
     if (hv(bg)) {
@@ -612,38 +613,41 @@
   }
 
   function openProject(i) {
-    /* Remember the card's box before the sheet replaces it, then grow the sheet
-       out of that exact rectangle instead of sliding in from nowhere. */
+    /* The card itself grows to the middle: measure where it sits, render the
+       detail, then start the detail exactly over the card and release it. */
     var src = document.querySelector('.project[data-pi="' + i + '"]');
     var from = src ? src.getBoundingClientRect() : null;
     openIdx = i;
     renderWork();
 
-    var style = projectsStyle();
-    if (style === 'inline') {
-      var d = document.querySelector('.project-detail');
-      if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (projectsStyle() === 'inline') {
+      var inline = document.querySelector('.project-detail');
+      if (inline) inline.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
     var sheet = document.querySelector('.pdetail-sheet');
-    if (!sheet) return;
+    var card = sheet ? sheet.querySelector('.pdetail') : null;
+    if (!sheet || !card || !from) return;
     sheet.scrollTop = 0;
-    if (!from) return;
 
-    var view = document.getElementById('view-work');
-    var box = view.getBoundingClientRect();
-    var clip = 'inset(' + Math.max(0, from.top - box.top) + 'px ' +
-      Math.max(0, box.right - from.right) + 'px ' +
-      Math.max(0, box.bottom - from.bottom) + 'px ' +
-      Math.max(0, from.left - box.left) + 'px)';
+    var to = card.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    var scale = Math.max(0.05, from.width / to.width);
+    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
 
-    sheet.style.transition = 'none';
-    sheet.style.clipPath = clip;
+    card.style.transformOrigin = 'center center';
+    card.style.transition = 'none';
+    card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
+    sheet.classList.add('growing');
+
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        sheet.style.transition = 'clip-path .45s cubic-bezier(.22, .61, .36, 1)';
-        sheet.style.clipPath = 'inset(0px 0px 0px 0px)';
+        card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1)';
+        card.style.transform = 'none';
+        /* let the close button and caption fade in behind the growth */
+        setTimeout(function () { sheet.classList.remove('growing'); }, 160);
       });
     });
   }
@@ -667,20 +671,20 @@
     return fig;
   }
 
-  function detailBody(it, i, withNav) {
+  function detailBody(it, i) {
     var d = h('article', { class: 'pdetail' });
     var total = ensureProjects().items.length;
     var kicker = [it.meta, total > 1 ? (i + 1) + ' / ' + total : ''].filter(Boolean).join('  ·  ');
     d.appendChild(h('div', { class: 'pdetail-bar' },
-      h('div', null,
-        kicker ? h('p', { class: 'pdetail-kicker', text: kicker }) : null,
-        h('h2', { class: 'pdetail-title', text: it.title || 'Project' })),
+      h('h2', { class: 'pdetail-title', text: it.title || 'Project' }),
       h('button', { class: 'pdetail-close', type: 'button', 'aria-label': 'Close project', onclick: closeProject }, icon('close', 20))));
-
-    if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
 
     var slider = mediaSlider(it);
     if (slider) d.appendChild(slider);
+
+    /* Under the picture, so the card reads as one piece while it grows. */
+    if (kicker) d.appendChild(h('p', { class: 'pdetail-kicker', text: kicker }));
+    if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
 
     if (it.url) {
       d.appendChild(h('a', {
@@ -1176,7 +1180,7 @@
   var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project' };
 
   function panelTabs(t, i) {
-    if (t === 'page') return [{ n: 'Screens', f: tabScreensList }, { n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'page') return [{ n: 'Screens', f: tabScreensList }, { n: 'Overall', f: tabOverall }, { n: 'Network', f: tabPageLayout }, { n: 'Publish', f: tabPagePublish }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -1582,6 +1586,19 @@
 
   /* The choose screen and the work screen. Every colour and size here is
      independent of the network page, because they are separate panels. */
+  /* Everything that is shared by all three screens lives here: the shadow, the
+     fonts, the colours and how the screens move between each other. */
+  function tabOverall(body) {
+    var L = S.layout, C = S.colors;
+    section(body, 'Shadow, everywhere');
+    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
+    body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
+    body.appendChild(h('p', { class: 'note', text: 'One distance for the main screen, the work screen and the network screen.' }));
+    tabPageFonts(body);
+    tabPageColors(body);
+    tabScreens(body);
+  }
+
   /* The three screens, listed. Picking one opens its settings in this panel and
      leaves the page exactly where it is. */
   function tabScreensList(body) {
@@ -1602,6 +1619,19 @@
 
   /* Motion only: the panels' settings now live on the screens themselves. */
   function tabScreens(body) {
+    section(body, 'Between screens');
+    body.appendChild(fSeg('Style', [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom']], S.layout.slideMode || 'slide', function (v) {
+      S.layout.slideMode = v;
+      /* set the attribute now: applying the layout is deferred to the next
+         frame, and placement has to read the new mode immediately */
+      document.documentElement.setAttribute('data-slide', v);
+      chg();
+      if (window.__testlabsPlace) {
+        window.__testlabsPlace(document.documentElement.getAttribute('data-view') || 'choose');
+      }
+      renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Slide pushes the screens sideways. Fade cross-dissolves. Zoom settles in from slightly smaller.' }));
     section(body, 'Slide between screens');
     body.appendChild(fSeg('Curve',
       EASE_PRESETS.map(function (p) { return [p[0], p[1]]; }),
@@ -2070,10 +2100,11 @@
     inspTabs = h('div', { class: 'tabs', role: 'tablist' });
     inspBody = h('div', { class: 'insp-body' });
     screenswEl = h('div', { class: 'screensw chrome', role: 'group', 'aria-label': 'Screens' });
-    [['Main', 'screenChoose'], ['Work', 'screenWork'], ['Network', 'page']].forEach(function (p) {
+    [['Main', 'screenChoose', 'choose'], ['Work', 'screenWork', 'work'], ['Network', 'page', 'network']].forEach(function (p) {
       var b = h('button', {
         type: 'button', text: p[0],
         onclick: function () {
+          if (window.__testlabsGo) window.__testlabsGo(p[2]);
           if (p[1] === 'page') select(null); else select(p[1], 0);
         }
       });

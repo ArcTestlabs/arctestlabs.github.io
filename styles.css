@@ -560,7 +560,7 @@ ol.note li { margin-bottom: 4px; }
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   background: var(--bg);
-  transition: transform var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1));
+  transition: transform var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1)), opacity var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1));
   will-change: transform;
 }
 #stage.no-anim .view { transition: none; }
@@ -1334,3 +1334,21 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .cl-tile.r { background: var(--choose-net-bg, var(--bg)); color: var(--choose-net-fg, var(--fg)); }
 .cl-poster.r { color: var(--choose-net-fg, var(--fg)); }
 .cl-row.r b, .cl-row.r span { color: var(--choose-net-fg, var(--fg)); }
+
+/* ---------- stop the browser's own back-swipe hijacking ours ---------- */
+html, body { overscroll-behavior: none; }
+#stage { overscroll-behavior: none; touch-action: pan-y; }
+
+/* the close button fades in once the card has finished growing */
+.pdetail-close { transition: opacity .3s ease; }
+.pdetail-sheet.growing .pdetail-close { opacity: 0; }
+.pdetail-sheet.growing .pdetail-kicker,
+.pdetail-sheet.growing .pdetail-desc { opacity: 0; }
+
+/* meta under the picture */
+.pdetail-kicker { margin: 16px 0 0; }
+.pdetail-desc { margin: 10px 0 0; }
+
+/* never let a full grid overflow the screen */
+.projects { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+.work-page { width: 100%; }
