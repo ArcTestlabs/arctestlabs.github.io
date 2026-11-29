@@ -899,11 +899,27 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 
 .pdetail-sheet {
   position: fixed; inset: 0; z-index: 6;
+  display: flex;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   background: var(--work-bg, var(--bg));
-  padding: 24px 24px 96px;
+  padding: 48px 24px;
 }
-.pdetail-sheet .pdetail { max-width: 900px; margin: 0 auto; }
+/* margin:auto centres the card both ways and still allows scrolling when tall */
+.pdetail-sheet .pdetail { margin: auto; width: 100%; max-width: 900px; }
+
+.pdetail-nav { margin: 28px 0 0; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.pdetail-arrow {
+  width: 54px; height: 54px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--work-card-bg, var(--card)); color: inherit;
+  border: 1px solid var(--work-line, var(--line)); border-radius: 0;
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  cursor: pointer;
+  transition: transform var(--ease), box-shadow var(--ease);
+}
+.pdetail-arrow:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
+.pdetail-arrow:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+.pdetail-count { font-variant-numeric: tabular-nums; color: var(--work-muted, var(--muted)); }
 
 /* ---------- editor: gallery rows ---------- */
 
@@ -930,3 +946,92 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
   border: 1px solid var(--ui-line); border-radius: 0; font: 16px var(--ui-font);
 }
 .mlink .sbtn { flex: none; }
+
+
+/* ==========================================================================
+   EDITOR: SCREEN PICKER, NAVIGATION SWITCH, TRANSITION CURVE
+   ========================================================================== */
+
+/* Three screens above the tabs. Picking one opens its settings here; it never
+   moves the page, so you can edit any screen from wherever you are. */
+.screensw {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--ui-bg);
+  border-bottom: 1px solid var(--ui-line);
+}
+.screensw button {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  background: var(--ui-field);
+  color: var(--ui-muted);
+  border: 1px solid var(--ui-line);
+  border-radius: 0;
+  font: 600 .74rem var(--ui-font);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.screensw button:hover { border-color: var(--ui-muted); }
+.screensw button.on { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
+.screensw button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The toolbar switch only slides the page between screens. */
+.vswitch {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  display: flex;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-line);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .35);
+}
+@media (min-width: 900px) {
+  .vswitch { left: calc((100vw - 340px) / 2); }
+}
+.vswitch button {
+  min-height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--ui-muted);
+  border: 0;
+  border-left: 1px solid var(--ui-line);
+  border-radius: 0;
+  font: 600 .76rem var(--ui-font);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vswitch button:first-child { border-left: 0; }
+.vswitch button.on { background: var(--ui-accent); color: #fff; }
+
+/* Transition curve */
+.bz {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--ui-raise);
+  border: 1px solid var(--ui-line);
+}
+.bzsvg {
+  display: block;
+  width: 100%;
+  height: 240px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  touch-action: none;
+  /* the handles sit on the edges, so let them draw outside the box */
+  overflow: visible;
+}
+.bz-grid { fill: none; stroke: #3c3c44; stroke-width: 1; }
+.bz-handle { fill: none; stroke: #6b6b75; stroke-width: 1; stroke-dasharray: 4 4; }
+.bz-curve { fill: none; stroke: #3b82f6; stroke-width: 2.5; }
+.bz-dot { fill: #3b82f6; stroke: #ffffff; stroke-width: 2; cursor: grab; }
+.bz-dot:active { cursor: grabbing; }
+.bz-read { font: 500 .78rem var(--ui-font); color: var(--ui-muted); font-variant-numeric: tabular-nums; }

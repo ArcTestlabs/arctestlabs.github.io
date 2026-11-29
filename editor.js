@@ -115,7 +115,7 @@
   var root = document.documentElement;
   var S, saved, pending = {}, editing = false, previewing = false, panelEl = null, themeSet = false, sel = null;
   var tbar = null, saveBtn = null, pageBtn = null, undoBtn = null, redoBtn = null, insp = null, inspHead = null, inspTabs = null, inspBody = null, backBtn = null, ro = null;
-  var busy = false, memCfg = null, toastEl = null, toastT = 0, tapCount = 0, tapT = 0, rq = 0, pickInput = null, vswitchEl = null, openIdx = -1;
+  var busy = false, memCfg = null, toastEl = null, toastT = 0, tapCount = 0, tapT = 0, rq = 0, pickInput = null, vswitchEl = null, screenswEl = null, openIdx = -1;
   var hist = [], redoStack = [], histT = 0, tabMemo = {}, slideIdx = 0;
 
   /* ---------- helpers ---------- */
@@ -595,7 +595,7 @@
     return fig;
   }
 
-  function detailBody(it) {
+  function detailBody(it, i) {
     var d = h('article', { class: 'pdetail' });
     d.appendChild(h('div', { class: 'pdetail-bar' },
       h('div', null,
@@ -614,18 +614,32 @@
         class: 'btn main pdetail-link', href: safeUrl(it.url), target: '_blank', rel: 'noopener noreferrer', text: 'Visit'
       }));
     }
+
+    var total = ensureProjects().items.length;
+    if (total > 1) {
+      d.appendChild(h('div', { class: 'pdetail-nav' },
+        h('button', {
+          class: 'pdetail-arrow', type: 'button', 'aria-label': 'Previous project', title: 'Previous project',
+          onclick: function () { openProject((i - 1 + total) % total); }
+        }, icon('left', 22)),
+        h('span', { class: 'pdetail-count', text: (i + 1) + ' / ' + total }),
+        h('button', {
+          class: 'pdetail-arrow', type: 'button', 'aria-label': 'Next project', title: 'Next project',
+          onclick: function () { openProject((i + 1) % total); }
+        }, icon('right', 22))));
+    }
     return d;
   }
 
-  function detailEl(it) {
+  function detailEl(it, i) {
     var box = h('div', { class: 'project-detail inline' });
-    box.appendChild(detailBody(it));
+    box.appendChild(detailBody(it, i));
     return box;
   }
 
-  function detailSheet(it) {
+  function detailSheet(it, i) {
     var sheet = h('div', { class: 'pdetail-sheet' });
-    sheet.appendChild(detailBody(it));
+    sheet.appendChild(detailBody(it, i));
     return sheet;
   }
 
@@ -1547,6 +1561,10 @@
     inspBody.textContent = '';
     inspBody.scrollTop = 0;
     if (pageBtn) pageBtn.classList.toggle('on', !sel);
+    var want = sel ? sel.t : 'page';
+    Array.prototype.forEach.call(document.querySelectorAll('.screensw button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-screen') === want);
+    });
     if (tabs[active]) tabs[active].f(inspBody);
   }
 
@@ -1906,7 +1924,19 @@
     inspHead = h('div', { class: 'insp-head' });
     inspTabs = h('div', { class: 'tabs', role: 'tablist' });
     inspBody = h('div', { class: 'insp-body' });
+    screenswEl = h('div', { class: 'screensw chrome', role: 'group', 'aria-label': 'Screens' });
+    [['Main', 'screenChoose'], ['Work', 'screenWork'], ['Network', 'page']].forEach(function (p) {
+      var b = h('button', {
+        type: 'button', text: p[0],
+        onclick: function () {
+          if (p[1] === 'page') select(null); else select(p[1], 0);
+        }
+      });
+      b.setAttribute('data-screen', p[1]);
+      screenswEl.appendChild(b);
+    });
     insp.appendChild(inspHead);
+    insp.appendChild(screenswEl);
     insp.appendChild(inspTabs);
     insp.appendChild(inspBody);
     ui.appendChild(insp);
@@ -1914,20 +1944,6 @@
       ro = new ResizeObserver(function () { root.style.setProperty('--insp-h', insp.offsetHeight + 'px'); });
       ro.observe(insp);
     }
-    vswitchEl = h('div', { class: 'vswitch chrome', role: 'group', 'aria-label': 'Screens' });
-    [['choose', 'Main', 'screenChoose'], ['work', 'Work', 'screenWork'], ['network', 'Network', 'page']].forEach(function (p) {
-      var b = h('button', {
-        type: 'button', text: p[1],
-        onclick: function () {
-          if (window.__testlabsGo) window.__testlabsGo(p[0]);
-          if (p[2] === 'page') select(null); else select(p[2], 0);
-        }
-      });
-      b.setAttribute('data-go', p[0]);
-      vswitchEl.appendChild(b);
-    });
-    ui.appendChild(vswitchEl);
-    syncSwitch();
     updateBar();
   }
   function hideChrome() {
@@ -1935,6 +1951,7 @@
     if (tbar) { tbar.remove(); tbar = null; }
     if (insp) { insp.remove(); insp = null; }
     if (vswitchEl) { vswitchEl.remove(); vswitchEl = null; }
+    if (screenswEl) { screenswEl.remove(); screenswEl = null; }
     if (backBtn) { backBtn.remove(); backBtn = null; }
     saveBtn = null; pageBtn = null; undoBtn = null; redoBtn = null; inspHead = null; inspTabs = null; inspBody = null;
     root.style.removeProperty('--insp-h');
