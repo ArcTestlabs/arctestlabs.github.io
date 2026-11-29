@@ -156,8 +156,8 @@
     "muted": "",
     "titleScale": 100,
     "cardSize": 280,
-    "scale": 100,
-    "dim": 35
+    "scale": 135,
+    "dim": 5
   },
   "projects": {
     "items": [
@@ -189,6 +189,6 @@
         "media": []
       }
     ],
-    "openStyle": "sheet"
+    "openStyle": "inline"
   }
 }
