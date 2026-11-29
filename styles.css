@@ -575,12 +575,7 @@ ol.note li { margin-bottom: 4px; }
 }
 /* The seam is the gap the two halves leave between them. It takes the shadow
    colour, so it reads as a cut in the surface rather than a painted line. */
-.choose::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--choose-seam, var(--shade));
-}
+/* (the old seam layer used to paint over the whole screen — removed) */
 
 /* Both halves cover the whole screen and are clipped to their own side, so the
    diagonal is measured against the full width and the two always meet. */
@@ -1163,6 +1158,8 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .cl-bg { position: absolute; inset: 0; z-index: 0; }
 .cl-metal {
   position: absolute; inset: 0;
+  /* screen blending drops the dark parts so the page background shows through */
+  mix-blend-mode: screen;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1273,7 +1270,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .cl-posters {
   display: flex;
   gap: clamp(16px, 3vw, 34px);
-  width: min(1180px, 92%);
+  width: min(1180px, 84%);
   justify-content: center;
 }
 .cl-poster {
@@ -1368,3 +1365,34 @@ html, body { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .project-detail.inline { animation: none; }
 }
+
+/* the open project: close floats, name sits under the picture */
+.pdetail { position: relative; }
+.pdetail-close { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.pdetail-cap { display: flex; flex-direction: column; gap: 6px; padding-top: 18px; }
+.pdetail-title { margin: 0; }
+.pdetail-kicker { margin: 0; }
+
+/* the card that is open disappears from the grid */
+.project.picked { visibility: hidden; }
+
+/* blur behind the open project, on top of the dim */
+.pdetail-sheet {
+  -webkit-backdrop-filter: blur(var(--work-blur, 0px));
+  backdrop-filter: blur(var(--work-blur, 0px));
+}
+
+/* bottom of the work screen */
+.work-cta { display: inline-block; width: auto; min-height: 52px; padding: 14px 34px; margin-top: 34px; }
+.work-tap {
+  margin: 26px 0 0;
+  padding: 10px 0;
+  text-align: center;
+  font-size: .8rem;
+  letter-spacing: .02em;
+  color: var(--work-muted, var(--muted));
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+.work-foot { display: flex; flex-direction: column; align-items: center; }

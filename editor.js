@@ -74,7 +74,9 @@
       titleScale: 100,
       cardSize: 280,
       scale: 100,
-      dim: 35
+      dim: 35,
+      blur: 0,
+      cta: { label: '', url: '' }
     }
   };
 
@@ -299,6 +301,7 @@
       setv('--work-bg', WP.bg);
     }
     root.style.setProperty('--work-dim', String(Math.max(0, Math.min(0.9, (Number(WP.dim) || 0) / 100))));
+    root.style.setProperty('--work-blur', Math.max(0, Math.min(30, Number(WP.blur) || 0)) + 'px');
     setv('--work-fg', WP.fg);
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
@@ -547,6 +550,23 @@
     if (!items.length && !editing) {
       box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
     }
+    var cta = WP.cta || {};
+    if (cta.label && !editing) {
+      foot.appendChild(h('a', {
+        class: 'btn main work-cta', href: safeUrl(cta.url || '#'), target: /^https?:/i.test(safeUrl(cta.url || '')) ? '_blank' : null,
+        rel: 'noopener noreferrer', text: cta.label
+      }));
+    }
+    if (!editing) {
+      var tap = h('p', { class: 'work-tap', text: S.footer || '' });
+      tap.addEventListener('click', function () {
+        tapCount++;
+        clearTimeout(tapT);
+        tapT = setTimeout(function () { tapCount = 0; }, 2000);
+        if (tapCount >= 5) { tapCount = 0; enterEdit(); }
+      });
+      foot.appendChild(tap);
+    }
     if (editing) {
       foot.appendChild(h('button', {
         class: 'addb', type: 'button', text: '+ Add project',
@@ -596,6 +616,7 @@
 
     var card = h('div', { class: 'project' }, media);
     card.setAttribute('data-pi', i);
+    if (!editing && openIdx === i) card.classList.add('picked');
     if (!editing) {
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
@@ -687,15 +708,18 @@
     var d = h('article', { class: 'pdetail' });
     var total = ensureProjects().items.length;
     var kicker = [it.meta, total > 1 ? (i + 1) + ' / ' + total : ''].filter(Boolean).join('  ·  ');
-    d.appendChild(h('div', { class: 'pdetail-bar' },
-      h('h2', { class: 'pdetail-title', text: it.title || 'Project' }),
-      h('button', { class: 'pdetail-close', type: 'button', 'aria-label': 'Close project', onclick: closeProject }, icon('close', 20))));
+
+    d.appendChild(h('button', { class: 'pdetail-close', type: 'button', 'aria-label': 'Close project', onclick: closeProject }, icon('close', 20)));
 
     var slider = mediaSlider(it);
     if (slider) d.appendChild(slider);
 
-    /* Under the picture, so the card reads as one piece while it grows. */
-    if (kicker) d.appendChild(h('p', { class: 'pdetail-kicker', text: kicker }));
+    /* The name sits under the picture, exactly where it sits on the card, so it
+       does not jump from the bottom to the top while the card is growing. */
+    d.appendChild(h('div', { class: 'pdetail-cap' },
+      h('h2', { class: 'pdetail-title', text: it.title || 'Project' }),
+      kicker ? h('p', { class: 'pdetail-kicker', text: kicker }) : null));
+
     if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
 
     if (it.url) {
@@ -1321,6 +1345,10 @@
           body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
           body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
           body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
+          section(body, 'Button at the bottom');
+          body.appendChild(fText('Label', WP.cta.label, function (v) { WP.cta.label = v; chg(); }, { ph: 'Start a project' }));
+          body.appendChild(fText('Link', WP.cta.url, function (v) { WP.cta.url = v; chg(); }, { url: true, ph: 'mailto:you@example.com' }));
+          body.appendChild(h('p', { class: 'note', text: 'Leave the label empty to hide the button.' }));
         } },
         { n: 'Colours', f: function (body) {
           body.appendChild(h('p', { class: 'note', text: 'The page background comes from Overall when "one background" is ticked.' }));
@@ -1332,9 +1360,10 @@
         { n: 'Size', f: function (body) {
           body.appendChild(fRange('Screen scale', 60, 180, 5, function () { return WP.scale; }, function (v) { WP.scale = v; }, '%'));
           body.appendChild(h('p', { class: 'note', text: 'Zooms the whole work screen: everything grows together and the grid re-flows.' }));
-          section(body, 'While a project is open');
-          body.appendChild(fRange('Fade the grid', 0, 90, 5, function () { return WP.dim; }, function (v) { WP.dim = v; }, '%'));
-          body.appendChild(h('p', { class: 'note', text: 'How much the cards behind fade while a project is open. 0% leaves them fully visible.' }));
+          section(body, 'Behind an open project');
+          body.appendChild(fRange('Dim', 0, 90, 5, function () { return WP.dim; }, function (v) { WP.dim = v; }, '%'));
+          body.appendChild(fRange('Blur', 0, 30, 1, function () { return WP.blur; }, function (v) { WP.blur = v; }, ' px'));
+          body.appendChild(h('p', { class: 'note', text: 'Both work together: dim darkens the screen behind the project, blur softens it. Set either to 0 to turn it off.' }));
           section(body, 'Opening a project');
           body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
             ensureProjects().openStyle = v; chg();
