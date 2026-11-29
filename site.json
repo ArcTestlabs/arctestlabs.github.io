@@ -115,5 +115,14 @@
     "btn": "",
     "btnText": "",
     "placeholder": ""
+  },
+  "projects": {
+    "title": "Selected work",
+    "intro": "",
+    "items": [
+      { "id": "p1", "image": "images/card-mwqfiyc0.jpg", "title": "Project one", "meta": "2025 · 3D", "url": "" },
+      { "id": "p2", "image": "images/banner-mwqf5br8.jpg", "title": "Project two", "meta": "2025 · Brand", "url": "" },
+      { "id": "p3", "image": "images/card-mwqhbv7j.jpg", "title": "Project three", "meta": "2024 · Web", "url": "" }
+    ]
   }
 }

@@ -27,7 +27,49 @@
 </head>
 <body>
 
-<div id="app" class="loading"></div>
+<!-- Three panels in one row: WORK on the left, the chooser in the middle,
+     NETWORK on the right. Moving between them slides the row sideways, so
+     they must stay in this order. -->
+<div id="stage" class="no-anim">
+
+  <section id="view-work" class="view view-work" aria-label="Work">
+    <main class="work-page">
+      <header class="work-head">
+        <p class="kicker">Testlabs Work</p>
+        <h1 class="work-title">Selected work</h1>
+        <p class="work-intro" id="work-intro"></p>
+      </header>
+      <div class="projects" id="projects"></div>
+    </main>
+  </section>
+
+  <section id="view-choose" class="view view-choose" aria-label="Choose a section">
+    <div class="choose">
+      <a class="choice choice-work" href="#work">
+        <span class="choice-num">01</span>
+        <span class="choice-label"><span>Testlabs</span><em>Work</em></span>
+        <span class="choice-note">Projects, breakdowns, the actual work</span>
+      </a>
+      <a class="choice choice-network" href="#network">
+        <span class="choice-num">02</span>
+        <span class="choice-label"><span>Testlabs</span><em>Network</em></span>
+        <span class="choice-note">Links, rates, how to reach me</span>
+      </a>
+    </div>
+  </section>
+
+  <section id="view-network" class="view view-network" aria-label="Network">
+    <div id="app" class="loading"></div>
+  </section>
+
+</div>
+
+<button class="to-choose" id="to-choose" type="button" hidden aria-label="Back to the choose screen">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+</button>
+
+<!-- Editor chrome lives outside the stage, so the sliding never clips it. -->
 <div id="ui"></div>
 
 <noscript>
@@ -36,6 +78,7 @@
   </p>
 </noscript>
 
+<script src="router.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

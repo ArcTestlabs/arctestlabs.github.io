@@ -313,16 +313,22 @@
     renderInspector();
     if (sel) requestAnimationFrame(reveal);
   }
+  /* The page scrolls inside its own panel (#view-network), not the window,
+     so anything that scrolls has to go through this. */
+  function scrollBox() {
+    return document.getElementById('view-network') || document.documentElement;
+  }
   function reveal() {
     var el = app.querySelector('.blk.sel');
     if (!el) return;
+    var box = scrollBox();
     var r = el.getBoundingClientRect();
-    var vh = window.innerHeight;
+    var vh = box.clientHeight || window.innerHeight;
     var ph = window.innerWidth >= 900 ? 0 : (insp ? insp.offsetHeight : 0);
     var top = 76, bottom = vh - ph - 16;
     if (r.top < top || r.bottom > bottom) {
       var want = top + Math.max(10, (bottom - top - r.height) / 2);
-      window.scrollBy({ top: r.top - want, behavior: 'smooth' });
+      box.scrollBy({ top: r.top - want, behavior: 'smooth' });
     }
   }
   function swap(arr, i, d) {
@@ -1322,7 +1328,7 @@
     backBtn = h('button', { class: 'backpill chrome', type: 'button', onclick: previewOff }, icon('pencil', 18), 'Back to editing');
     ui.appendChild(backBtn);
     render();
-    window.scrollTo(0, 0);
+    scrollBox().scrollTo(0, 0);
   }
   function previewOff() {
     previewing = false;
@@ -1354,7 +1360,11 @@
     previewing = false;
     sel = null;
     hideChrome();
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    /* Leaving the editor returns to the network panel, not the choose screen. */
+    try {
+      history.replaceState(null, '', location.pathname + location.search +
+        (document.getElementById('view-network') ? '#network' : ''));
+    } catch (e) {}
     render();
   }
   function exitEdit() {

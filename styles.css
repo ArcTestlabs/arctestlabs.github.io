@@ -535,3 +535,243 @@ ol.note li { margin-bottom: 4px; }
   .btn, .arrow, #app, .toast, .chk input::after { transition: none; }
   .memes > .in { animation: none; }
 }
+
+/* ==========================================================================
+   THE THREE PANELS: choose, work, network
+   One row, WORK on the left, the chooser in the middle, NETWORK on the right.
+   Choosing a side slides the row sideways. All three sit on --bg, so the slide
+   reads as one continuous surface rather than three pages swapping.
+   ========================================================================== */
+
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  transition: transform .45s cubic-bezier(.22, .61, .36, 1);
+  will-change: transform;
+}
+#stage.no-anim .view { transition: none; }
+@media (prefers-reduced-motion: reduce) { .view { transition: none; } }
+
+/* ---------- the choose screen ---------- */
+
+.choose {
+  position: relative;
+  min-height: 100%;
+  background: var(--bg);
+}
+/* The seam is the gap the two halves leave between them. It takes the shadow
+   colour, so it reads as a cut in the surface rather than a painted line. */
+.choose::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--shade);
+}
+
+/* Both halves cover the whole screen and are clipped to their own side, so the
+   diagonal is measured against the full width and the two always meet. */
+.choice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  background: var(--bg);
+  color: var(--fg);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.choice-work {
+  clip-path: polygon(0 0, 53% 0, 45% 100%, 0 100%);
+  padding: 8vh 56vw 8vh 10vw;
+}
+.choice-network {
+  clip-path: polygon(53.5% 0, 100% 0, 100% 100%, 45.5% 100%);
+  padding: 8vh 5vw 8vh 58vw;
+}
+
+/* Hover tint, drawn under the text and over the fill. */
+.choice::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ease);
+}
+@media (hover: hover) {
+  .choice:hover::after { opacity: .06; }
+}
+
+.choice > * { position: relative; z-index: 1; }
+
+.choice-num {
+  font-family: var(--font);
+  font-size: .8rem;
+  letter-spacing: .18em;
+  color: var(--muted);
+}
+.choice-label {
+  display: flex;
+  flex-direction: column;
+  gap: .06em;
+  font-family: var(--font-head);
+  font-size: clamp(2.3rem, 5vw, 4.4rem);
+  line-height: .98;
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+  text-shadow: 6px 6px 0 var(--shade);
+  transition: transform var(--ease), text-shadow var(--ease);
+}
+.choice-label em { font-style: normal; }
+@media (hover: hover) {
+  .choice:hover .choice-label {
+    transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1));
+    text-shadow: 10px 10px 0 var(--shade);
+  }
+}
+.choice-note {
+  font-size: .88rem;
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: 26ch;
+}
+.choice:focus-visible { outline: 2px solid var(--fg); outline-offset: -6px; }
+
+/* On narrow screens the halves stack and the seam runs the other way. */
+@media (max-width: 760px) {
+  .choice { justify-content: flex-start; padding: 9vh 8vw 51vh; }
+  .choice-work { clip-path: polygon(0 0, 100% 0, 100% 43%, 0 50%); }
+  .choice-network {
+    clip-path: polygon(0 50.6%, 100% 43.6%, 100% 100%, 0 100%);
+    padding: 54vh 8vw 9vh;
+  }
+}
+
+/* ---------- the work screen ---------- */
+
+.work-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 88px 24px 104px;
+}
+.kicker {
+  margin: 0;
+  font-size: .78rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.work-title {
+  margin: 8px 0 0;
+  font-family: var(--font-head);
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-weight: 700;
+  text-align: left;
+}
+.work-intro {
+  margin: 12px 0 0;
+  max-width: 48ch;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.projects {
+  margin-top: 44px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 28px;
+  align-items: start;
+}
+.project {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  transition: transform var(--ease), box-shadow var(--ease);
+}
+@media (hover: hover) {
+  .project:hover { transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1)); }
+}
+.project:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
+.project:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+
+.project-media { display: block; background: var(--ph); }
+.project-media img { display: block; width: 100%; height: auto; }
+.project-body { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.project-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.02rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.project-meta {
+  margin: 0;
+  font-size: .76rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.projects-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--muted);
+  border: 2px dashed var(--line);
+}
+
+/* ---------- back to the chooser ---------- */
+
+.to-choose {
+  position: fixed;
+  left: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--ease), box-shadow var(--ease);
+}
+@media (hover: hover) {
+  .to-choose:hover { transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1)); }
+}
+.to-choose:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
+.to-choose:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+html.editing .to-choose { display: none; }
+
+/* While editing, the inspector owns the right edge: keep the page clear of it. */
+@media (min-width: 900px) {
+  html.editing #view-network { padding-right: 340px; }
+}
