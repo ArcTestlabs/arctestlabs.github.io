@@ -1064,7 +1064,7 @@
   var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project' };
 
   function panelTabs(t, i) {
-    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'page') return [{ n: 'Screens', f: tabScreensList }, { n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -1466,6 +1466,24 @@
 
   /* The choose screen and the work screen. Every colour and size here is
      independent of the network page, because they are separate panels. */
+  /* The three screens, listed. Picking one opens its settings in this panel and
+     leaves the page exactly where it is. */
+  function tabScreensList(body) {
+    body.appendChild(h('p', { class: 'note', text: 'Pick a screen to edit it here. The page does not move.' }));
+    [['screenChoose', 'Main screen', 'Both halves, the seam, the hover wash'],
+     ['screenWork', 'Work screen', 'The projects grid and how a project opens'],
+     ['page', 'Network screen', 'The link page: banner, buttons, colours']].forEach(function (p) {
+      var on = p[0] === 'page' ? !sel : !!(sel && sel.t === p[0]);
+      body.appendChild(h('button', {
+        class: 'sbtn screenbtn' + (on ? ' primary' : ''), type: 'button',
+        onclick: function () {
+          if (p[0] === 'page') select(null); else select(p[0], 0);
+        }
+      }, h('b', { text: p[1] }), h('small', { text: p[2] })));
+    });
+    body.appendChild(h('p', { class: 'note', text: 'The Main / Work / Network chips above the tabs do the same thing from anywhere.' }));
+  }
+
   /* Motion only: the panels' settings now live on the screens themselves. */
   function tabScreens(body) {
     section(body, 'Slide between screens');
