@@ -158,17 +158,20 @@
       "note": "Projects, breakdowns, the actual work",
       "bg": "#0e0e0e",
       "fg": "",
-      "scale": 100
+      "scale": 100,
+      "image": "images/left-metal.webp"
     },
     "network": {
       "label": "Network",
       "note": "Links, rates, how to reach me",
       "bg": "",
       "fg": "",
-      "scale": 100
+      "scale": 100,
+      "image": "images/right-metal.webp"
     },
-    "bgImage": "",
-    "dim": 0
+    "dim": 0,
+    "hover": "",
+    "hoverStrength": 6
   },
   "workPage": {
     "kicker": "Testlabs Work",

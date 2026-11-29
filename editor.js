@@ -57,10 +57,11 @@
     choose: {
       brand: 'Testlabs',
       seam: '',
-      bgImage: '',
       dim: 0,
-      work: { label: 'Work', note: 'Projects, breakdowns, the actual work', bg: '', fg: '', scale: 100 },
-      network: { label: 'Network', note: 'Links, rates, how to reach me', bg: '', fg: '', scale: 100 }
+      hover: '',
+      hoverStrength: 6,
+      work: { label: 'Work', note: 'Projects, breakdowns, the actual work', bg: '', fg: '', scale: 100, image: '' },
+      network: { label: 'Network', note: 'Links, rates, how to reach me', bg: '', fg: '', scale: 100, image: '' }
     },
     /* The work screen: its own colours and sizes. */
     workPage: {
@@ -278,8 +279,13 @@
     setv('--choose-net-bg', CH.network.bg);
     setv('--choose-net-fg', CH.network.fg);
     root.style.setProperty('--choose-net-scale', sc(CH.network.scale));
-    if (CH.bgImage) root.style.setProperty('--choose-bg-image', 'url("' + imgSrc(CH.bgImage) + '")');
-    else root.style.removeProperty('--choose-bg-image');
+    [['work', '--choose-work-image'], ['network', '--choose-net-image']].forEach(function (pair) {
+      var src = CH[pair[0]].image;
+      if (src) root.style.setProperty(pair[1], 'url("' + imgSrc(src) + '")');
+      else root.style.removeProperty(pair[1]);
+    });
+    setv('--choose-hover', CH.hover);
+    root.style.setProperty('--choose-hover-strength', String(Math.max(0, Math.min(0.4, (Number(CH.hoverStrength) || 0) / 100))));
     root.style.setProperty('--choose-dim', String(Math.max(0, Math.min(0.8, (Number(CH.dim) || 0) / 100))));
     setv('--work-bg', WP.bg);
     setv('--work-fg', WP.fg);
@@ -447,7 +453,7 @@
       a.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        select(t, 0);
+        select('screenChoose', 0);
       });
     }
     return a;
@@ -462,9 +468,9 @@
     var WP = S.workPage;
 
     head.textContent = '';
-    head.appendChild(wrap('workText', 0, 'Work screen: small line', txtEl('p', 'kicker', WP.kicker, 'Testlabs Work')));
-    head.appendChild(wrap('workText', 0, 'Work screen: title', txtEl('h1', 'work-title', WP.title, 'Selected work')));
-    head.appendChild(wrap('workText', 0, 'Work screen: intro', txtEl('p', 'work-intro', WP.intro, 'A line about the work')));
+    head.appendChild(wrap('screenWork', 0, 'Work screen: small line', txtEl('p', 'kicker', WP.kicker, 'Testlabs Work')));
+    head.appendChild(wrap('screenWork', 0, 'Work screen: title', txtEl('h1', 'work-title', WP.title, 'Selected work')));
+    head.appendChild(wrap('screenWork', 0, 'Work screen: intro', txtEl('p', 'work-intro', WP.intro, 'A line about the work')));
 
     box.textContent = '';
     foot.textContent = '';
@@ -1041,10 +1047,10 @@
   }
 
   /* ---------- editor: panel ---------- */
-  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', choiceWork: 'Choose · WORK half', choiceNet: 'Choose · NETWORK half', workText: 'Work screen', project: 'Project' };
+  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project' };
 
   function panelTabs(t, i) {
-    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Screens', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -1127,59 +1133,69 @@
         } }
       ];
     }
-    if (t === 'choiceWork' || t === 'choiceNet') {
-      var half = t === 'choiceWork' ? S.choose.work : S.choose.network;
-      var isWork = t === 'choiceWork';
+    if (t === 'screenChoose') {
+      var C = S.choose;
       return [
         { n: 'Content', f: function (body) {
-          section(body, isWork ? 'Left half · WORK' : 'Right half · NETWORK');
-          body.appendChild(fText('Label', half.label, function (v) { half.label = v; chg(); }, { ph: isWork ? 'Work' : 'Network' }));
-          body.appendChild(fText('Note under the label', half.note, function (v) { half.note = v; chg(); }));
-          body.appendChild(sb('Open this screen', function () {
-            if (window.__testlabsGo) window.__testlabsGo(isWork ? 'work' : 'network');
-          }, 'primary'));
+          section(body, 'Main screen');
+          body.appendChild(fText('Brand line', C.brand, function (v) { C.brand = v; chg(); }, { ph: 'Testlabs' }));
+          section(body, 'Left half · WORK');
+          body.appendChild(fText('Label', C.work.label, function (v) { C.work.label = v; chg(); }, { ph: 'Work' }));
+          body.appendChild(fText('Note under the label', C.work.note, function (v) { C.work.note = v; chg(); }));
+          section(body, 'Right half · NETWORK');
+          body.appendChild(fText('Label', C.network.label, function (v) { C.network.label = v; chg(); }, { ph: 'Network' }));
+          body.appendChild(fText('Note under the label', C.network.note, function (v) { C.network.note = v; chg(); }));
         } },
-        { n: 'Colors', f: function (body) {
-          section(body, 'Colors');
-          body.appendChild(h('p', { class: 'note', text: 'Leave a colour on Default to follow the page colours, so one half darker than the other is just one override here.' }));
-          body.appendChild(fColor('Background', function () { return half.bg; }, function (v) { half.bg = v; }));
-          body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
-          body.appendChild(sb('Reset this half', function () {
-            half.bg = ''; half.fg = ''; half.scale = 100; chg(); renderInspector();
-          }));
+        { n: 'Halves', f: function (body) {
+          [['work', 'Left half · WORK'], ['network', 'Right half · NETWORK']].forEach(function (pair) {
+            var half = C[pair[0]];
+            section(body, pair[1]);
+            body.appendChild(fPicture('choose', function () { return half.image; }, function (p) { half.image = p; },
+              'The metal shape for this half. It is drawn full size, so it lines up with the other half across the seam.'));
+            body.appendChild(fColor('Background', function () { return half.bg; }, function (v) { half.bg = v; }));
+            body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
+            body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
+          });
         } },
-        { n: 'Size', f: function (body) {
-          section(body, 'Size');
-          body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
-          section(body, 'Both halves');
-          body.appendChild(fText('Brand line', S.choose.brand, function (v) { S.choose.brand = v; chg(); }, { ph: 'Testlabs' }));
-          body.appendChild(fColor('Seam between the halves', function () { return S.choose.seam; }, function (v) { S.choose.seam = v; }));
+        { n: 'Hover & seam', f: function (body) {
+          section(body, 'Hover highlight');
+          body.appendChild(h('p', { class: 'note', text: 'The wash that follows the mouse over a half.' }));
+          body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
+          body.appendChild(fRange('Strength', 0, 40, 1, function () { return C.hoverStrength; }, function (v) { C.hoverStrength = v; }, '%'));
+          section(body, 'Seam');
+          body.appendChild(fColor('Seam colour', function () { return C.seam; }, function (v) { C.seam = v; }));
+          section(body, 'Picture');
+          body.appendChild(fRange('Dim the halves', 0, 80, 5, function () { return C.dim; }, function (v) { C.dim = v; }, '%'));
         } }
       ];
     }
 
-    if (t === 'workText') {
+    if (t === 'screenWork') {
       var WP = S.workPage;
-      return [{ n: 'Content', f: function (body) {
-        section(body, 'Work screen');
-        body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
-        body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
-        body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
-        section(body, 'Colors');
-        body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
-        body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
-        body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
-        body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
-        body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
-        section(body, 'Size');
-        body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
-        body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
-        section(body, 'Opening a project');
-        body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
-          ensureProjects().openStyle = v; chg();
-        }));
-        body.appendChild(h('p', { class: 'note', text: 'Sheet covers the grid and closes back to it. In place grows the card where it sits.' }));
-      } }];
+      return [
+        { n: 'Content', f: function (body) {
+          section(body, 'Work screen');
+          body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
+          body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
+          body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
+        } },
+        { n: 'Colours', f: function (body) {
+          body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+          body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
+          body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
+          body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
+          body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
+        } },
+        { n: 'Size', f: function (body) {
+          body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
+          body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
+          section(body, 'Opening a project');
+          body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
+            ensureProjects().openStyle = v; chg();
+          }));
+          body.appendChild(h('p', { class: 'note', text: 'Sheet covers the grid and closes back to it. In place grows the card where it sits.' }));
+        } }
+      ];
     }
 
     if (t === 'project') {
@@ -1436,69 +1452,39 @@
 
   /* The choose screen and the work screen. Every colour and size here is
      independent of the network page, because they are separate panels. */
+  /* Motion only: the panels' settings now live on the screens themselves. */
   function tabScreens(body) {
-    var CH = S.choose, WP = S.workPage;
-
-    section(body, 'Choose screen · left half');
-    body.appendChild(h('p', { class: 'note', text: 'The WORK side. A colour left on Default follows the page colours, so set the right half darker here if that is what you want.' }));
-    body.appendChild(fText('Brand line', CH.brand, function (v) { CH.brand = v; chg(); }, { ph: 'Testlabs' }));
-    body.appendChild(fText('Label', CH.work.label, function (v) { CH.work.label = v; chg(); }, { ph: 'Work' }));
-    body.appendChild(fText('Note under the label', CH.work.note, function (v) { CH.work.note = v; chg(); }));
-    body.appendChild(fColor('Background', function () { return CH.work.bg; }, function (v) { CH.work.bg = v; }));
-    body.appendChild(fColor('Text', function () { return CH.work.fg; }, function (v) { CH.work.fg = v; }));
-    body.appendChild(fRange('Label size', 50, 250, 5, function () { return CH.work.scale; }, function (v) { CH.work.scale = v; }, '%'));
-
-    section(body, 'Choose screen · right half');
-    body.appendChild(fText('Label', CH.network.label, function (v) { CH.network.label = v; chg(); }, { ph: 'Network' }));
-    body.appendChild(fText('Note under the label', CH.network.note, function (v) { CH.network.note = v; chg(); }));
-    body.appendChild(fColor('Background', function () { return CH.network.bg; }, function (v) { CH.network.bg = v; }));
-    body.appendChild(fColor('Text', function () { return CH.network.fg; }, function (v) { CH.network.fg = v; }));
-    body.appendChild(fRange('Label size', 50, 250, 5, function () { return CH.network.scale; }, function (v) { CH.network.scale = v; }, '%'));
-
-    section(body, 'Choose screen · seam');
-    body.appendChild(fColor('Seam between the halves', function () { return CH.seam; }, function (v) { CH.seam = v; }));
-    body.appendChild(sb('Reset the choose screen', function () {
-      S.choose = clone(DEFAULT.choose);
-      chg(); renderInspector();
-    }));
-
-    section(body, 'Work screen');
-    body.appendChild(h('p', { class: 'note', text: 'Projects themselves live in site.json for now. This controls how the screen looks.' }));
-    body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
-    body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
-    body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
-    body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
-    body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
-    body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
-    body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
-    body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
-    body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
-    body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
-    body.appendChild(sb('Reset the work screen', function () {
-      S.workPage = clone(DEFAULT.workPage);
-      chg(); renderInspector();
-    }));
-
-    section(body, 'Choose screen background');
-    body.appendChild(fPicture('choose', function () { return S.choose.bgImage; }, function (p) { S.choose.bgImage = p; },
-      'Drawn behind both halves, aligned across the seam. A picture covers the half colours, so use Dim to darken it.'));
-    body.appendChild(fRange('Dim', 0, 80, 5, function () { return S.choose.dim; }, function (v) { S.choose.dim = v; }, '%'));
-
     section(body, 'Slide between screens');
     body.appendChild(fSeg('Curve',
       EASE_PRESETS.map(function (p) { return [p[0], p[1]]; }),
       presetOf(S.layout.slideEase),
       function (v) {
-        var p = null, i;
-        for (i = 0; i < EASE_PRESETS.length; i++) if (EASE_PRESETS[i][0] === v) p = EASE_PRESETS[i];
+        var p = null, k;
+        for (k = 0; k < EASE_PRESETS.length; k++) if (EASE_PRESETS[k][0] === v) p = EASE_PRESETS[k];
         if (p && p[2]) { S.layout.slideEase = p[2]; chg(); renderInspector(); }
       }));
     body.appendChild(fBezier());
     body.appendChild(h('p', { class: 'note', text: 'Drag the two dots to shape the curve. Linear feels mechanical; ease out settles gently.' }));
     body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) { S.layout.slideDur = v; }, ' ms'));
 
-    section(body, 'Back to the choose screen');
-    body.appendChild(h('p', { class: 'note', text: 'Visitors reach these screens from the left and right halves of the choose screen. Swipe, the arrow keys or the small back button move between them.' }));
+    section(body, 'Reset');
+    body.appendChild(sb('Reset the main screen colours', function () {
+      ['work', 'network'].forEach(function (k) {
+        S.choose[k].bg = '';
+        S.choose[k].fg = '';
+        S.choose[k].scale = 100;
+      });
+      S.choose.seam = '';
+      S.choose.hover = '';
+      S.choose.hoverStrength = 6;
+      S.choose.dim = 0;
+      chg(); renderInspector();
+    }));
+    body.appendChild(sb('Reset the work screen', function () {
+      S.workPage = clone(DEFAULT.workPage);
+      chg(); renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Main screen and Work screen settings are on those screens: pick them in the Main / Work / Network switch.' }));
   }
 
   function tabPagePublish(body) {
@@ -1528,6 +1514,8 @@
     if (t === 'btn') title = S.buttons[i].label || 'Untitled';
     else if (t === 'card') title = 'Card ' + (i + 1);
     else if (t === 'project') title = (ensureProjects().items[i] || {}).title || 'Project ' + (i + 1);
+    else if (t === 'screenChoose') title = 'Main screen';
+    else if (t === 'screenWork') title = 'Work screen';
     else if (t === 'cta') title = S.work.cta.label || 'Button';
     else if (t === 'name') title = S.name || 'Name';
     else if (t !== 'page') title = KIND[t];
@@ -1927,8 +1915,14 @@
       ro.observe(insp);
     }
     vswitchEl = h('div', { class: 'vswitch chrome', role: 'group', 'aria-label': 'Screens' });
-    [['choose', 'Main'], ['work', 'Work'], ['network', 'Network']].forEach(function (p) {
-      var b = h('button', { type: 'button', text: p[1], onclick: function () { if (window.__testlabsGo) window.__testlabsGo(p[0]); } });
+    [['choose', 'Main', 'screenChoose'], ['work', 'Work', 'screenWork'], ['network', 'Network', 'page']].forEach(function (p) {
+      var b = h('button', {
+        type: 'button', text: p[1],
+        onclick: function () {
+          if (window.__testlabsGo) window.__testlabsGo(p[0]);
+          if (p[2] === 'page') select(null); else select(p[2], 0);
+        }
+      });
       b.setAttribute('data-go', p[0]);
       vswitchEl.appendChild(b);
     });

@@ -595,10 +595,6 @@ ol.note li { margin-bottom: 4px; }
   overflow: hidden;
   /* An optional picture behind both halves. Each half is full size, so the same
      cover-positioned image lines up across the seam. */
-  background-image: var(--choose-bg-image, none);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
   /* Flat dim layer, above the picture and below the text. */
   box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, var(--choose-dim, 0));
 }
@@ -607,12 +603,20 @@ ol.note li { margin-bottom: 4px; }
 .choice-work {
   background-color: var(--choose-work-bg, var(--bg));
   color: var(--choose-work-fg, var(--fg));
-  clip-path: polygon(0 0, 53.6% 0, 45.4% 30%, 51.4% 30%, 43.4% 100%, 0 100%);
+  clip-path: polygon(0 0, 49.8% 0, 44.5% 51%, 54.9% 51%, 49.3% 100%, 0 100%);
+  background-image: var(--choose-work-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .choice-network {
   background-color: var(--choose-net-bg, var(--bg));
   color: var(--choose-net-fg, var(--fg));
-  clip-path: polygon(53.9% 0, 100% 0, 100% 100%, 43.7% 100%, 51.7% 30%, 45.7% 30%);
+  clip-path: polygon(50.05% 0, 44.75% 51.25%, 55.15% 51.25%, 49.55% 100%, 100% 100%, 100% 0);
+  background-image: var(--choose-net-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* Hover tint, drawn under the text and over the fill. */
@@ -620,13 +624,13 @@ ol.note li { margin-bottom: 4px; }
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--fg);
+  background: var(--choose-hover, var(--fg));
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--ease);
 }
 @media (hover: hover) {
-  .choice:hover::after { opacity: .06; }
+  .choice:hover::after { opacity: var(--choose-hover-strength, .06); }
 }
 
 /* The label block is centred on the quarter line of each half — 25% from the
@@ -811,6 +815,8 @@ html[data-view="work"] .to-choose {
   left: auto;
   right: 16px;
 }
+/* On the work screen the way back is to the right, so the arrow points right. */
+html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 
 /* While editing, the stage gives up the space the inspector takes, so panels
    reflow instead of hiding behind it. The back button stays usable. */
