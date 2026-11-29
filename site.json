@@ -100,7 +100,9 @@
     "bannerShape": "wide",
     "cardShape": "wide",
     "cards": "stack",
-    "font": "sans"
+    "font": "sans",
+    "slideEase": "cubic-bezier(.22,.61,.36,1)",
+    "slideDur": 450
   },
   "colors": {
     "bg": "#181818",
@@ -118,22 +120,65 @@
   },
   "projects": {
     "items": [
-      { "id": "p1", "image": "images/card-mwqfiyc0.jpg", "title": "Project one", "meta": "2025 · 3D", "url": "" },
-      { "id": "p2", "image": "images/banner-mwqf5br8.jpg", "title": "Project two", "meta": "2025 · Brand", "url": "" },
-      { "id": "p3", "image": "images/card-mwqhbv7j.jpg", "title": "Project three", "meta": "2024 · Web", "url": "" }
-    ]
+      {
+        "id": "p1",
+        "image": "images/card-mwqfiyc0.jpg",
+        "title": "Project one",
+        "meta": "2025 · 3D",
+        "url": "",
+        "description": "",
+        "media": []
+      },
+      {
+        "id": "p2",
+        "image": "images/banner-mwqf5br8.jpg",
+        "title": "Project two",
+        "meta": "2025 · Brand",
+        "url": "",
+        "description": "",
+        "media": []
+      },
+      {
+        "id": "p3",
+        "image": "images/card-mwqhbv7j.jpg",
+        "title": "Project three",
+        "meta": "2024 · Web",
+        "url": "",
+        "description": "",
+        "media": []
+      }
+    ],
+    "openStyle": "sheet"
   },
   "choose": {
     "brand": "Testlabs",
     "seam": "",
-    "work": { "label": "Work", "note": "Projects, breakdowns, the actual work", "bg": "#0e0e0e", "fg": "", "scale": 100 },
-    "network": { "label": "Network", "note": "Links, rates, how to reach me", "bg": "", "fg": "", "scale": 100 }
+    "work": {
+      "label": "Work",
+      "note": "Projects, breakdowns, the actual work",
+      "bg": "#0e0e0e",
+      "fg": "",
+      "scale": 100
+    },
+    "network": {
+      "label": "Network",
+      "note": "Links, rates, how to reach me",
+      "bg": "",
+      "fg": "",
+      "scale": 100
+    },
+    "bgImage": "",
+    "dim": 0
   },
   "workPage": {
     "kicker": "Testlabs Work",
     "title": "Selected work",
     "intro": "",
-    "bg": "", "fg": "", "cardBg": "", "line": "", "muted": "",
+    "bg": "",
+    "fg": "",
+    "cardBg": "",
+    "line": "",
+    "muted": "",
     "titleScale": 100,
     "cardSize": 280
   }

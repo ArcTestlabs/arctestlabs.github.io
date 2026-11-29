@@ -51,12 +51,14 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 6, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125 },
+    layout: { width: 'medium', shadowPx: 6, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450 },
     colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
       brand: 'Testlabs',
       seam: '',
+      bgImage: '',
+      dim: 0,
       work: { label: 'Work', note: 'Projects, breakdowns, the actual work', bg: '', fg: '', scale: 100 },
       network: { label: 'Network', note: 'Links, rates, how to reach me', bg: '', fg: '', scale: 100 }
     },
@@ -112,7 +114,7 @@
   var root = document.documentElement;
   var S, saved, pending = {}, editing = false, previewing = false, panelEl = null, themeSet = false, sel = null;
   var tbar = null, saveBtn = null, pageBtn = null, undoBtn = null, redoBtn = null, insp = null, inspHead = null, inspTabs = null, inspBody = null, backBtn = null, ro = null;
-  var busy = false, memCfg = null, toastEl = null, toastT = 0, tapCount = 0, tapT = 0, rq = 0, pickInput = null;
+  var busy = false, memCfg = null, toastEl = null, toastT = 0, tapCount = 0, tapT = 0, rq = 0, pickInput = null, vswitchEl = null, openIdx = -1;
   var hist = [], redoStack = [], histT = 0, tabMemo = {}, slideIdx = 0;
 
   /* ---------- helpers ---------- */
@@ -276,6 +278,9 @@
     setv('--choose-net-bg', CH.network.bg);
     setv('--choose-net-fg', CH.network.fg);
     root.style.setProperty('--choose-net-scale', sc(CH.network.scale));
+    if (CH.bgImage) root.style.setProperty('--choose-bg-image', 'url("' + imgSrc(CH.bgImage) + '")');
+    else root.style.removeProperty('--choose-bg-image');
+    root.style.setProperty('--choose-dim', String(Math.max(0, Math.min(0.8, (Number(CH.dim) || 0) / 100))));
     setv('--work-bg', WP.bg);
     setv('--work-fg', WP.fg);
     setv('--work-card-bg', WP.cardBg);
@@ -283,6 +288,8 @@
     setv('--work-muted', WP.muted);
     root.style.setProperty('--work-title-scale', sc(WP.titleScale));
     root.style.setProperty('--work-card-size', Math.max(160, Math.min(600, Number(WP.cardSize) || 280)) + 'px');
+    root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
+    root.style.setProperty('--slide-dur', (Math.max(0, Math.min(2000, Number(L.slideDur) || 450)) / 1000) + 's');
   }
   function paintBtn(el, bg, fg) {
     if (hv(bg)) {
@@ -429,11 +436,11 @@
     var c = kind === 'work' ? S.choose.work : S.choose.network;
     var t = kind === 'work' ? 'choiceWork' : 'choiceNet';
     var a = h('a', { class: 'choice choice-' + kind, href: kind === 'work' ? '#work' : '#network' },
-      h('span', { class: 'choice-num', text: kind === 'work' ? '01' : '02' }),
-      h('span', { class: 'choice-label' },
-        h('span', { text: S.choose.brand || '' }),
-        h('em', { text: c.label || '' })),
-      h('span', { class: 'choice-note', text: c.note || '' }));
+      h('span', { class: 'choice-inner' },
+        h('span', { class: 'choice-label' },
+          h('span', { text: S.choose.brand || '' }),
+          h('em', { text: c.label || '' })),
+        h('span', { class: 'choice-note', text: c.note || '' })));
     if (editing) {
       a.classList.add('editable');
       if (isSel(t, 0)) a.classList.add('sel');
@@ -462,7 +469,17 @@
     box.textContent = '';
     foot.textContent = '';
     var items = ensureProjects().items;
-    items.forEach(function (it, i) { box.appendChild(projectEl(it, i)); });
+    var style = projectsStyle();
+    items.forEach(function (it, i) {
+      box.appendChild(projectEl(it, i));
+      if (!editing && openIdx === i && style === 'inline') box.appendChild(detailEl(it, i, 'inline'));
+    });
+    var stale = document.querySelector('.pdetail-sheet');
+    if (stale) stale.remove();
+    if (!editing && openIdx >= 0 && style === 'sheet' && items[openIdx]) {
+      var viewEl = document.getElementById('view-work');
+      if (viewEl) viewEl.appendChild(detailSheet(items[openIdx], openIdx));
+    }
     if (!items.length && !editing) {
       box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
     }
@@ -513,11 +530,15 @@
       media.appendChild(h('span', { class: 'empty ph', text: 'No picture or video' }));
     }
 
-    var card;
-    if (it.url && !editing) {
-      card = h('a', { class: 'project', href: safeUrl(it.url), target: '_blank', rel: 'noopener noreferrer' }, media);
-    } else {
-      card = h('div', { class: 'project' }, media);
+    var card = h('div', { class: 'project' }, media);
+    if (!editing) {
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.addEventListener('click', function () { openProject(i); });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(i); }
+      });
+      if (openIdx === i) card.classList.add('open');
     }
     if (it.title || it.meta) {
       card.appendChild(h('span', { class: 'project-body' },
@@ -525,6 +546,151 @@
         it.meta ? h('span', { class: 'project-meta', text: it.meta }) : null));
     }
     return wrap('project', i, 'Project ' + (i + 1), card);
+  }
+
+  /* ---------- opening a project ---------- */
+  function projectsStyle() {
+    return ensureProjects().openStyle === 'inline' ? 'inline' : 'sheet';
+  }
+
+  function ensureMedia(pr) {
+    if (!Array.isArray(pr.media)) pr.media = [];
+    return pr.media;
+  }
+
+  function openProject(i) {
+    openIdx = i;
+    renderWork();
+    if (projectsStyle() === 'sheet') {
+      var sheet = document.querySelector('.pdetail-sheet');
+      if (sheet) sheet.scrollTop = 0;
+    } else {
+      var d = document.querySelector('.project-detail');
+      if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function closeProject() {
+    openIdx = -1;
+    renderWork();
+  }
+
+  function mediaEl(m) {
+    if (!m || !m.src) return null;
+    var fig = h('figure', { class: 'pmedia' });
+    if (embedSrc(m.src)) {
+      fig.appendChild(h('iframe', { src: embedSrc(m.src), allowfullscreen: 'allowfullscreen', loading: 'lazy', title: m.caption || 'Video' }));
+    } else if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(m.src)) {
+      fig.appendChild(videoEl(m.src, null));
+    } else {
+      fig.appendChild(imgEl(m.src));
+    }
+    if (m.caption) fig.appendChild(h('figcaption', { text: m.caption }));
+    return fig;
+  }
+
+  function detailBody(it) {
+    var d = h('article', { class: 'pdetail' });
+    d.appendChild(h('div', { class: 'pdetail-bar' },
+      h('div', null,
+        it.meta ? h('p', { class: 'pdetail-kicker', text: it.meta }) : null,
+        h('h2', { class: 'pdetail-title', text: it.title || 'Project' })),
+      h('button', { class: 'pdetail-close', type: 'button', 'aria-label': 'Close project', onclick: closeProject }, icon('close', 20))));
+
+    if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
+
+    var list = ensureMedia(it);
+    if (!list.length && it.image) list = [{ src: it.image }];
+    list.forEach(function (m) { var e = mediaEl(m); if (e) d.appendChild(e); });
+
+    if (it.url) {
+      d.appendChild(h('a', {
+        class: 'btn main pdetail-link', href: safeUrl(it.url), target: '_blank', rel: 'noopener noreferrer', text: 'Visit'
+      }));
+    }
+    return d;
+  }
+
+  function detailEl(it) {
+    var box = h('div', { class: 'project-detail inline' });
+    box.appendChild(detailBody(it));
+    return box;
+  }
+
+  function detailSheet(it) {
+    var sheet = h('div', { class: 'pdetail-sheet' });
+    sheet.appendChild(detailBody(it));
+    return sheet;
+  }
+
+  /* ---------- gallery editing ---------- */
+  function mediaRow(list, m, k) {
+    var row = h('div', { class: 'mrow' });
+    var th = h('span', { class: 'mthumb' });
+    if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(m.src) || embedSrc(m.src)) {
+      th.appendChild(h('span', { text: 'VID' }));
+    } else {
+      var im = h('img', { src: imgSrc(m.src), alt: '' });
+      im.addEventListener('error', function () { im.remove(); });
+      th.appendChild(im);
+    }
+    row.appendChild(th);
+    row.appendChild(h('span', { class: 'mname', text: short((m.src || '').split('/').pop() || m.src, 26) }));
+    row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () {
+      if (k > 0) { var t = list[k - 1]; list[k - 1] = list[k]; list[k] = t; chg(); renderInspector(); }
+    } }, icon('up', 16)));
+    row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () {
+      if (k < list.length - 1) { var t = list[k + 1]; list[k + 1] = list[k]; list[k] = t; chg(); renderInspector(); }
+    } }, icon('down', 16)));
+    row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Remove', onclick: function () {
+      list.splice(k, 1); chg(); renderInspector();
+    } }, icon('trash', 16)));
+    return row;
+  }
+
+  function addLinkRow(body, onAdd) {
+    var inp = h('input', { type: 'text', placeholder: 'Paste a YouTube, Vimeo or image link', autocomplete: 'off', spellcheck: 'false' });
+    body.appendChild(h('div', { class: 'mlink' }, inp,
+      h('button', { class: 'sbtn', type: 'button', text: 'Add link', onclick: function () {
+        var v = (inp.value || '').trim();
+        if (!v) return;
+        inp.value = '';
+        onAdd(v);
+      } })));
+  }
+
+  /* GIFs and videos are uploaded untouched, so animation survives. */
+  function pickMedia(kind, done) {
+    if (pickInput && pickInput.parentNode) pickInput.remove();
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = kind === 'video'
+      ? 'video/mp4,video/webm,video/quicktime,video/*'
+      : 'image/*,.gif';
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      setTimeout(function () { if (inp.parentNode) inp.remove(); }, 0);
+      if (!f) return;
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (kind === 'video' || ext === 'gif') {
+        if (f.size > 20 * 1024 * 1024) { toast('That file is over 20 MB. Use a link instead.'); return; }
+        var fr = new FileReader();
+        fr.onerror = function () { toast('I could not open that file.'); };
+        fr.onload = function () {
+          var path = (kind === 'video' ? 'videos/' : 'images/') + Date.now().toString(36) + '.' + (ext || 'bin');
+          pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
+          toast('Added. Tap Save to publish it.');
+          done(path);
+        };
+        fr.readAsDataURL(f);
+        return;
+      }
+      readPicture(f, 'card', done);
+    });
+    pickInput = inp;
+    document.body.appendChild(inp);
+    inp.click();
   }
 
   function txtEl(tag, cls, value, ph, showPh) {
@@ -1008,6 +1174,11 @@
         section(body, 'Size');
         body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
         body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
+        section(body, 'Opening a project');
+        body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
+          ensureProjects().openStyle = v; chg();
+        }));
+        body.appendChild(h('p', { class: 'note', text: 'Sheet covers the grid and closes back to it. In place grows the card where it sits.' }));
       } }];
     }
 
@@ -1025,6 +1196,20 @@
           if (pr.video) body.appendChild(sb('Remove the video', function () { pr.video = ''; chg(); renderInspector(); }));
           section(body, 'Picture');
           body.appendChild(fPicture('project', function () { return pr.image; }, function (p) { pr.image = p; }, 'Shown when there is no video, and used as the poster before a video plays.'));
+
+          section(body, 'Description');
+          body.appendChild(fArea('Description', pr.description, function (v) { pr.description = v; chg(); }, 5));
+
+          section(body, 'Gallery');
+          body.appendChild(h('p', { class: 'note', text: 'Images, GIFs, videos and links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.' }));
+          var list = ensureMedia(pr);
+          if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
+          list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
+          body.appendChild(h('div', { class: 'row' },
+            sb('Add image or GIF', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
+            sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
+          ));
+          addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
         } },
         { n: 'Text', f: function (body) {
           section(body, 'Text');
@@ -1142,6 +1327,113 @@
     body.appendChild(h('p', { class: 'note', text: 'To color one button, tap it on the page and open its Colors tab.' }));
   }
 
+  /* ---------- the slide curve ---------- */
+  var EASE_PRESETS = [
+    ['linear', 'Linear', 'linear'],
+    ['ease', 'Ease', 'ease'],
+    ['in', 'In', 'ease-in'],
+    ['out', 'Out', 'ease-out'],
+    ['inout', 'In out', 'ease-in-out'],
+    ['custom', 'Custom', '']
+  ];
+
+  function presetOf(v) {
+    for (var i = 0; i < EASE_PRESETS.length; i++) {
+      if (EASE_PRESETS[i][2] && EASE_PRESETS[i][2] === v) return EASE_PRESETS[i][0];
+    }
+    return /cubic-bezier/.test(v || '') ? 'custom' : 'ease';
+  }
+
+  function bezierParts(v) {
+    var m = /cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(v || '');
+    return m ? [+m[1], +m[2], +m[3], +m[4]] : [0.22, 0.61, 0.36, 1];
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  function fBezier() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var box = h('div', { class: 'bz' });
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200');
+    svg.setAttribute('class', 'bzsvg');
+
+    function el(name, attrs) {
+      var n = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      return n;
+    }
+
+    var grid = el('rect', { x: 0, y: 0, width: 200, height: 200, class: 'bz-grid' });
+    var mid = el('line', { x1: 0, y1: 100, x2: 200, y2: 100, class: 'bz-grid' });
+    var h1 = el('line', { x1: 0, y1: 200, x2: 0, y2: 200, class: 'bz-handle' });
+    var h2 = el('line', { x1: 200, y1: 0, x2: 200, y2: 0, class: 'bz-handle' });
+    var curve = el('path', { class: 'bz-curve', d: '' });
+    var d1 = el('circle', { r: 9, class: 'bz-dot', cx: 0, cy: 200 });
+    var d2 = el('circle', { r: 9, class: 'bz-dot', cx: 200, cy: 0 });
+    [grid, mid, h1, h2, curve, d1, d2].forEach(function (n) { svg.appendChild(n); });
+
+    var read = h('div', { class: 'bz-read' });
+    box.appendChild(svg);
+    box.appendChild(read);
+
+    var cur = bezierParts(S.layout.slideEase);
+
+    function paint() {
+      var x1 = cur[0] * 200, y1 = 200 - cur[1] * 200;
+      var x2 = cur[2] * 200, y2 = 200 - cur[3] * 200;
+      h1.setAttribute('x2', x1); h1.setAttribute('y2', y1);
+      h2.setAttribute('x2', x2); h2.setAttribute('y2', y2);
+      d1.setAttribute('cx', x1); d1.setAttribute('cy', y1);
+      d2.setAttribute('cx', x2); d2.setAttribute('cy', y2);
+      curve.setAttribute('d', 'M0,200 C' + x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' 200,0');
+      read.textContent = 'cubic-bezier(' + round2(cur[0]) + ', ' + round2(cur[1]) + ', ' +
+        round2(cur[2]) + ', ' + round2(cur[3]) + ')';
+    }
+
+    function commit() {
+      S.layout.slideEase = 'cubic-bezier(' + round2(cur[0]) + ',' + round2(cur[1]) + ',' +
+        round2(cur[2]) + ',' + round2(cur[3]) + ')';
+      changed();
+      render();
+      renderInspector();
+    }
+
+    function grab(which) {
+      return function (e) {
+        e.preventDefault();
+        var r = svg.getBoundingClientRect();
+        function move(ev) {
+          var x = (ev.clientX - r.left) / r.width;
+          var y = 1 - (ev.clientY - r.top) / r.height;
+          x = Math.max(0, Math.min(1, x));
+          y = Math.max(0, Math.min(1, y));
+          if (which === 1) { cur[0] = x; cur[1] = y; } else { cur[2] = x; cur[3] = y; }
+          paint();
+        }
+        function up() {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          commit();
+        }
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      };
+    }
+    d1.addEventListener('pointerdown', grab(1));
+    d2.addEventListener('pointerdown', grab(2));
+
+    paint();
+    return box;
+  }
+
+  function syncSwitch() {
+    var cur = document.documentElement.getAttribute('data-view') || 'choose';
+    Array.prototype.forEach.call(document.querySelectorAll('.vswitch button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-go') === cur);
+    });
+  }
+
   /* The choose screen and the work screen. Every colour and size here is
      independent of the network page, because they are separate panels. */
   function tabScreens(body) {
@@ -1186,6 +1478,24 @@
       S.workPage = clone(DEFAULT.workPage);
       chg(); renderInspector();
     }));
+
+    section(body, 'Choose screen background');
+    body.appendChild(fPicture('choose', function () { return S.choose.bgImage; }, function (p) { S.choose.bgImage = p; },
+      'Drawn behind both halves, aligned across the seam. A picture covers the half colours, so use Dim to darken it.'));
+    body.appendChild(fRange('Dim', 0, 80, 5, function () { return S.choose.dim; }, function (v) { S.choose.dim = v; }, '%'));
+
+    section(body, 'Slide between screens');
+    body.appendChild(fSeg('Curve',
+      EASE_PRESETS.map(function (p) { return [p[0], p[1]]; }),
+      presetOf(S.layout.slideEase),
+      function (v) {
+        var p = null, i;
+        for (i = 0; i < EASE_PRESETS.length; i++) if (EASE_PRESETS[i][0] === v) p = EASE_PRESETS[i];
+        if (p && p[2]) { S.layout.slideEase = p[2]; chg(); renderInspector(); }
+      }));
+    body.appendChild(fBezier());
+    body.appendChild(h('p', { class: 'note', text: 'Drag the two dots to shape the curve. Linear feels mechanical; ease out settles gently.' }));
+    body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) { S.layout.slideDur = v; }, ' ms'));
 
     section(body, 'Back to the choose screen');
     body.appendChild(h('p', { class: 'note', text: 'Visitors reach these screens from the left and right halves of the choose screen. Swipe, the arrow keys or the small back button move between them.' }));
@@ -1379,7 +1689,10 @@
   function usedPaths() {
     var u = {};
     var list = [S.logo, S.banner, S.fontFile].concat(S.work.items.map(function (x) { return x.image; }));
-    ensureProjects().items.forEach(function (p) { list.push(p.image, p.video); });
+    ensureProjects().items.forEach(function (p) {
+      list.push(p.image, p.video);
+      (Array.isArray(p.media) ? p.media : []).forEach(function (m) { list.push(m.src); });
+    });
     /* Remote links are not files in the repository, so they must not be uploaded. */
     list.forEach(function (p) { if (p && !/^https?:/i.test(p)) u[p] = 1; });
     return u;
@@ -1613,12 +1926,21 @@
       ro = new ResizeObserver(function () { root.style.setProperty('--insp-h', insp.offsetHeight + 'px'); });
       ro.observe(insp);
     }
+    vswitchEl = h('div', { class: 'vswitch chrome', role: 'group', 'aria-label': 'Screens' });
+    [['choose', 'Main'], ['work', 'Work'], ['network', 'Network']].forEach(function (p) {
+      var b = h('button', { type: 'button', text: p[1], onclick: function () { if (window.__testlabsGo) window.__testlabsGo(p[0]); } });
+      b.setAttribute('data-go', p[0]);
+      vswitchEl.appendChild(b);
+    });
+    ui.appendChild(vswitchEl);
+    syncSwitch();
     updateBar();
   }
   function hideChrome() {
     if (ro) { ro.disconnect(); ro = null; }
     if (tbar) { tbar.remove(); tbar = null; }
     if (insp) { insp.remove(); insp = null; }
+    if (vswitchEl) { vswitchEl.remove(); vswitchEl = null; }
     if (backBtn) { backBtn.remove(); backBtn = null; }
     saveBtn = null; pageBtn = null; undoBtn = null; redoBtn = null; inspHead = null; inspTabs = null; inspBody = null;
     root.style.removeProperty('--insp-h');
@@ -1705,13 +2027,17 @@
     else if (k === 'escape') {
       var back = document.querySelector('.sheet-back');
       if (back) { back.remove(); return; }
+      if (openIdx >= 0) { closeProject(); return; }
       if (sel) select(null);
     }
   });
   window.addEventListener('beforeunload', function (e) {
     if ((editing || previewing) && isDirty()) { e.preventDefault(); e.returnValue = ''; }
   });
-  window.addEventListener('hashchange', function () { if (location.hash === '#edit') enterEdit(); });
+  window.addEventListener('hashchange', function () {
+    syncSwitch();
+    if (location.hash === '#edit') enterEdit();
+  });
   app.addEventListener('click', function (e) {
     if (editing && !e.target.closest('.blk, .addb, .slidebar')) select(null);
   });

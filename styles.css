@@ -559,7 +559,7 @@ ol.note li { margin-bottom: 4px; }
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   background: var(--bg);
-  transition: transform .45s cubic-bezier(.22, .61, .36, 1);
+  transition: transform var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1));
   will-change: transform;
 }
 #stage.no-anim .view { transition: none; }
@@ -586,28 +586,33 @@ ol.note li { margin-bottom: 4px; }
 .choice {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 20px;
+  display: block;
   background: var(--bg);
   color: var(--fg);
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
+  /* An optional picture behind both halves. Each half is full size, so the same
+     cover-positioned image lines up across the seam. */
+  background-image: var(--choose-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /* Flat dim layer, above the picture and below the text. */
+  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, var(--choose-dim, 0));
 }
+/* The seam steps like the reference: down, across, then down again. The two
+   halves are offset by a hair so the gap shows the seam colour. */
 .choice-work {
-  background: var(--choose-work-bg, var(--bg));
+  background-color: var(--choose-work-bg, var(--bg));
   color: var(--choose-work-fg, var(--fg));
-  clip-path: polygon(0 0, 53% 0, 45% 100%, 0 100%);
-  padding: 8vh 56% 8vh 10%;
+  clip-path: polygon(0 0, 53.6% 0, 45.4% 30%, 51.4% 30%, 43.4% 100%, 0 100%);
 }
 .choice-network {
-  background: var(--choose-net-bg, var(--bg));
+  background-color: var(--choose-net-bg, var(--bg));
   color: var(--choose-net-fg, var(--fg));
-  clip-path: polygon(53.5% 0, 100% 0, 100% 100%, 45.5% 100%);
-  padding: 8vh 5% 8vh 58%;
+  clip-path: polygon(53.9% 0, 100% 0, 100% 100%, 43.7% 100%, 51.7% 30%, 45.7% 30%);
 }
 
 /* Hover tint, drawn under the text and over the fill. */
@@ -624,37 +629,53 @@ ol.note li { margin-bottom: 4px; }
   .choice:hover::after { opacity: .06; }
 }
 
-.choice > * { position: relative; z-index: 1; }
-
-.choice-num {
-  font-family: var(--font);
-  font-size: .8rem;
-  letter-spacing: .18em;
-  color: inherit;
-  opacity: .55;
+/* The label block is centred on the quarter line of each half — 25% from the
+   left edge, 75% from the right — as in the reference art. */
+.choice-inner {
+  position: absolute;
+  top: 50%;
+  width: min(40ch, 44%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  z-index: 1;
 }
+.choice-work .choice-inner { left: 25%; }
+.choice-network .choice-inner { left: 75%; }
+
 .choice-label {
   display: flex;
   flex-direction: column;
   gap: .06em;
   font-family: var(--font-head);
-  font-size: clamp(2.3rem, 5vw, 4.4rem);
+  font-size: clamp(2rem, 4.4vw, 3.8rem);
   line-height: .98;
   letter-spacing: -.02em;
   text-transform: uppercase;
-  text-shadow: 6px 6px 0 var(--shade);
   transition: transform var(--ease), text-shadow var(--ease);
 }
-/* Each half has its own label size, set in the editor. */
-.choice-work .choice-label { font-size: calc(clamp(2.3rem, 5vw, 4.4rem) * var(--choose-work-scale, 1)); }
-.choice-network .choice-label { font-size: calc(clamp(2.3rem, 5vw, 4.4rem) * var(--choose-net-scale, 1)); }
-.choice-label em { font-style: normal; }
-@media (hover: hover) {
-  .choice:hover .choice-label {
-    transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1));
-    text-shadow: 10px 10px 0 var(--shade);
-  }
+/* Shadow falls away from the centre of the page: down-left on the left half,
+   down-right on the right half. */
+.choice-work .choice-label {
+  font-size: calc(clamp(2rem, 4.4vw, 3.8rem) * var(--choose-work-scale, 1));
+  text-shadow: -5px 5px 0 var(--shade);
 }
+.choice-network .choice-label {
+  font-size: calc(clamp(2rem, 4.4vw, 3.8rem) * var(--choose-net-scale, 1));
+  text-shadow: 5px 5px 0 var(--shade);
+}
+.choice-label em { font-style: normal; }
+
+/* A slight zoom on hover, with the shadow stepping out a little — not far. */
+@media (hover: hover) {
+  .choice:hover .choice-label { transform: translateY(calc(var(--lift) * -1)) scale(1.02); }
+  .choice-work:hover .choice-label { text-shadow: -7px 7px 0 var(--shade); }
+  .choice-network:hover .choice-label { text-shadow: 7px 7px 0 var(--shade); }
+}
+
 .choice-note {
   font-size: .88rem;
   line-height: 1.45;
@@ -666,12 +687,11 @@ ol.note li { margin-bottom: 4px; }
 
 /* On narrow screens the halves stack and the seam runs the other way. */
 @media (max-width: 760px) {
-  .choice { justify-content: flex-start; padding: 9vh 8% 51vh; }
-  .choice-work { clip-path: polygon(0 0, 100% 0, 100% 43%, 0 50%); }
-  .choice-network {
-    clip-path: polygon(0 50.6%, 100% 43.6%, 100% 100%, 0 100%);
-    padding: 54vh 8% 9vh;
-  }
+  .choice-inner { left: 50%; width: min(40ch, 86%); }
+  .choice-work .choice-inner { top: 25%; }
+  .choice-network .choice-inner { top: 75%; }
+  .choice-work { clip-path: polygon(0 0, 100% 0, 100% 42%, 0 50.5%); }
+  .choice-network { clip-path: polygon(0 50.8%, 100% 42.3%, 100% 100%, 0 100%); }
 }
 
 /* ---------- the work screen ---------- */
@@ -785,6 +805,13 @@ ol.note li { margin-bottom: 4px; }
 .to-choose:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
 .to-choose:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 
+/* You arrive on a screen from the side you are on, so the way back sits on that
+   side too: the work screen is on the left, its way back on the right. */
+html[data-view="work"] .to-choose {
+  left: auto;
+  right: 16px;
+}
+
 /* While editing, the stage gives up the space the inspector takes, so panels
    reflow instead of hiding behind it. The back button stays usable. */
 @media (min-width: 900px) {
@@ -814,3 +841,86 @@ ol.note li { margin-bottom: 4px; }
 
 .work-foot { margin-top: 28px; }
 .work-foot .addb { max-width: 320px; }
+
+/* ---------- an open project ---------- */
+
+.project { cursor: pointer; }
+.project.open { outline: 2px solid var(--fg); outline-offset: 4px; }
+
+.pdetail {
+  background: var(--work-card-bg, var(--card));
+  border: 1px solid var(--work-line, var(--line));
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  padding: clamp(20px, 3vw, 36px);
+  min-width: 0;
+}
+.project-detail.inline { grid-column: 1 / -1; }
+
+.pdetail-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.pdetail-kicker { margin: 0; font-size: .76rem; letter-spacing: .18em; text-transform: uppercase; color: var(--work-muted, var(--muted)); }
+.pdetail-title {
+  margin: 6px 0 0;
+  font-family: var(--font-head);
+  font-size: clamp(1.5rem, 3vw, 2.3rem);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  text-align: left;
+}
+.pdetail-desc { margin: 16px 0 0; max-width: 62ch; line-height: 1.65; white-space: pre-wrap; }
+.pdetail-link { display: inline-block; width: auto; min-height: 48px; padding: 12px 26px; margin-top: 24px; }
+.pdetail-close {
+  flex: none; width: 46px; height: 46px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--work-card-bg, var(--card)); color: inherit;
+  border: 1px solid var(--work-line, var(--line)); border-radius: 0;
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  cursor: pointer;
+}
+.pdetail-close:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
+.pdetail-close:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+.pmedia { margin: 22px 0 0; }
+.pmedia img, .pmedia video {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--work-line, var(--line));
+  background: var(--ph);
+}
+.pmedia iframe {
+  display: block; width: 100%; aspect-ratio: 16 / 9;
+  border: 1px solid var(--work-line, var(--line)); background: #000;
+}
+.pmedia figcaption { margin-top: 8px; font-size: .82rem; color: var(--work-muted, var(--muted)); }
+
+.pdetail-sheet {
+  position: fixed; inset: 0; z-index: 6;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: var(--work-bg, var(--bg));
+  padding: 24px 24px 96px;
+}
+.pdetail-sheet .pdetail { max-width: 900px; margin: 0 auto; }
+
+/* ---------- editor: gallery rows ---------- */
+
+.mrow {
+  display: flex; align-items: center; gap: 8px; padding: 8px;
+  background: var(--ui-raise); border: 1px solid var(--ui-line);
+}
+.mthumb {
+  width: 48px; height: 36px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--ui-field); border: 1px solid var(--ui-line);
+  overflow: hidden; font: 700 10px var(--ui-font); color: var(--ui-muted);
+}
+.mthumb img { width: 100%; height: 100%; object-fit: cover; }
+.mname {
+  flex: 1; min-width: 0; font-size: .78rem; color: var(--ui-fg);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mrow .ib { width: 34px; height: 34px; }
+.mlink { display: flex; gap: 8px; }
+.mlink input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px;
+  background: var(--ui-field); color: var(--ui-fg);
+  border: 1px solid var(--ui-line); border-radius: 0; font: 16px var(--ui-font);
+}
+.mlink .sbtn { flex: none; }
