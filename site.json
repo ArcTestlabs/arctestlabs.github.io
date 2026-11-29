@@ -127,7 +127,7 @@
     "bg": "",
     "dim": 10,
     "hover": "",
-    "hoverStrength": 3,
+    "hoverStrength": 10,
     "work": {
       "label": "Work",
       "note": "Projects, breakdowns, the actual work",
@@ -138,7 +138,7 @@
     },
     "network": {
       "label": "Network",
-      "note": "Links, rates, how to reach me",
+      "note": "Links, rates, how to reach Us",
       "bg": "",
       "fg": "#f2f2f2",
       "scale": 110,
@@ -160,7 +160,7 @@
     "dim": 50,
     "blur": 0,
     "cta": {
-      "label": "",
+      "label": "bih",
       "url": ""
     }
   },
