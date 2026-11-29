@@ -96,13 +96,13 @@
     "bodyFont": "editundo",
     "scalePhone": 100,
     "scaleDesk": 150,
+    "slideEase": "cubic-bezier(.22,.61,.36,1)",
+    "slideDur": 450,
     "shadow": "subtle",
     "bannerShape": "wide",
     "cardShape": "wide",
     "cards": "stack",
-    "font": "sans",
-    "slideEase": "cubic-bezier(.22,.61,.36,1)",
-    "slideDur": 450
+    "font": "sans"
   },
   "colors": {
     "bg": "#181818",
@@ -117,6 +117,41 @@
     "btn": "",
     "btnText": "",
     "placeholder": ""
+  },
+  "choose": {
+    "brand": "Testlabs",
+    "seam": "",
+    "dim": 0,
+    "hover": "",
+    "hoverStrength": 6,
+    "work": {
+      "label": "Work",
+      "note": "Projects, breakdowns, the actual work",
+      "bg": "#0e0e0e",
+      "fg": "",
+      "scale": 100,
+      "image": "images/left-metal.webp"
+    },
+    "network": {
+      "label": "Network",
+      "note": "Links, how to reach US",
+      "bg": "",
+      "fg": "",
+      "scale": 100,
+      "image": "images/right-metal.webp"
+    }
+  },
+  "workPage": {
+    "kicker": "Testlabs Work",
+    "title": "Selected work",
+    "intro": "",
+    "bg": "#0e0e0e",
+    "fg": "",
+    "cardBg": "",
+    "line": "",
+    "muted": "",
+    "titleScale": 90,
+    "cardSize": 330
   },
   "projects": {
     "items": [
@@ -146,43 +181,24 @@
         "url": "",
         "description": "",
         "media": []
+      },
+      {
+        "id": "a6bpxd",
+        "image": "images/project-mx25k7yr.jpg",
+        "video": "",
+        "title": "New project",
+        "meta": "",
+        "url": "",
+        "media": [
+          {
+            "src": "videos/mx25lx4v.mp4"
+          },
+          {
+            "src": "images/mx25msgy.gif"
+          }
+        ]
       }
     ],
     "openStyle": "sheet"
-  },
-  "choose": {
-    "brand": "Testlabs",
-    "seam": "",
-    "work": {
-      "label": "Work",
-      "note": "Projects, breakdowns, the actual work",
-      "bg": "#0e0e0e",
-      "fg": "",
-      "scale": 100,
-      "image": "images/left-metal.webp"
-    },
-    "network": {
-      "label": "Network",
-      "note": "Links, rates, how to reach me",
-      "bg": "",
-      "fg": "",
-      "scale": 100,
-      "image": "images/right-metal.webp"
-    },
-    "dim": 0,
-    "hover": "",
-    "hoverStrength": 6
-  },
-  "workPage": {
-    "kicker": "Testlabs Work",
-    "title": "Selected work",
-    "intro": "",
-    "bg": "",
-    "fg": "",
-    "cardBg": "",
-    "line": "",
-    "muted": "",
-    "titleScale": 100,
-    "cardSize": 280
   }
 }
