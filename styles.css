@@ -949,7 +949,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
   position: fixed; inset: 0; z-index: 6;
   display: flex;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
-  background: var(--work-bg, var(--bg));
+  background: rgba(0, 0, 0, var(--work-dim, .35));
   padding: 48px 24px;
 }
 /* margin:auto centres the card both ways and still allows scrolling when tall */
@@ -1176,7 +1176,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 
 /* --- index --- */
 .cl-index {
-  width: min(1000px, 84vw);
+  width: min(1000px, 84%);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -1229,7 +1229,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
   flex-direction: column;
   align-items: center;
   gap: 22px;
-  width: min(640px, 88vw);
+  width: min(640px, 88%);
 }
 .cl-brand {
   margin: 0 0 6px;
@@ -1273,7 +1273,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .cl-posters {
   display: flex;
   gap: clamp(16px, 3vw, 34px);
-  width: min(1180px, 92vw);
+  width: min(1180px, 92%);
   justify-content: center;
 }
 .cl-poster {
@@ -1325,7 +1325,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .cl-poster:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
 
 @media (max-width: 760px) {
-  .cl-posters { flex-direction: column; width: min(420px, 88vw); }
+  .cl-posters { flex-direction: column; width: min(420px, 88%); }
   .cl-poster { aspect-ratio: 4 / 3; }
   .cl-row { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
@@ -1358,4 +1358,13 @@ html, body { overscroll-behavior: none; }
 
 /* cards behind an open project fade instead of vanishing */
 #view-work .work-page { transition: opacity .35s ease; }
-#view-work.has-open .work-page { opacity: calc(1 - var(--work-dim, .35)); }
+
+/* the in-place project grows in as well */
+.project-detail.inline { animation: inlineIn .4s cubic-bezier(.22, .61, .36, 1) both; }
+@keyframes inlineIn {
+  from { opacity: 0; transform: translateY(-10px) scale(.995); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-detail.inline { animation: none; }
+}

@@ -649,6 +649,7 @@
     var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
 
     card.style.transformOrigin = 'center center';
+    card.style.willChange = 'transform';
     card.style.transition = 'none';
     card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
     sheet.classList.add('growing');
@@ -1676,6 +1677,9 @@
   function usedPaths() {
     var u = {};
     var list = [S.logo, S.banner, S.fontFile].concat(S.work.items.map(function (x) { return x.image; }));
+    /* the Main screen has its own pictures; without these they are never uploaded */
+    var CH = S.choose || {};
+    list.push(CH.bg, CH.work && CH.work.image, CH.network && CH.network.image);
     ensureProjects().items.forEach(function (p) {
       list.push(p.image, p.video);
       (Array.isArray(p.media) ? p.media : []).forEach(function (m) { list.push(m.src); });
