@@ -56,7 +56,7 @@
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
       brand: 'Testlabs',
-      layout: 'index',
+      layout: 'cards',
       seam: '',
       bg: '',
       dim: 0,
@@ -64,6 +64,26 @@
       hoverStrength: 6,
       work: { label: 'Work', note: 'Projects, breakdowns, the actual work', bg: '', fg: '', scale: 100, image: '' },
       network: { label: 'Network', note: 'Links, rates, how to reach me', bg: '', fg: '', scale: 100, image: '' }
+    },
+    /* The landing screen (Cards layout). Every value is editable. */
+    landing: {
+      brand: 'Testlabs',
+      status: 'Open for work',
+      showClock: true,
+      colors: { bg: '', card: '', ink: '', shadow: '' },
+      cards: [
+        { title: 'Work', caption: 'Projects, breakdowns, the actual work', image: '', index: '01' },
+        { title: 'Network', caption: 'Links, rates, how to reach us', image: '', index: '02' }
+      ],
+      effects: {
+        hoverGrow: 1.3, hoverShrink: 0.85,
+        shadowSize: 12, shadowHover: 18,
+        parallax: 16, textHop: 10, hopStaggerMs: 45,
+        introMs: 900
+      },
+      customCursor: true,
+      ticker: true,
+      tickerWords: ['Testlabs', 'Work', 'Network', 'Brand', 'Visual']
     },
     /* The work screen: its own colours and sizes. */
     workPage: {
@@ -113,7 +133,8 @@
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
     left: '<path d="M15 5l-7 7 7 7"/>',
     right: '<path d="M9 5l7 7-7 7"/>',
-    palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>'
+    palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/>',
+    arrow: '<path d="M7 17L17 7M9 7h8v8"/>'
   };
 
   var app = document.getElementById('app');
@@ -155,6 +176,13 @@
     o.choose.work = Object.assign({}, d.choose.work, (s.choose && s.choose.work) || {});
     o.choose.network = Object.assign({}, d.choose.network, (s.choose && s.choose.network) || {});
     o.workPage = Object.assign({}, d.workPage, s.workPage || {});
+    o.landing = Object.assign({}, d.landing, s.landing || {});
+    o.landing.colors = Object.assign({}, d.landing.colors, (s.landing && s.landing.colors) || {});
+    o.landing.effects = Object.assign({}, d.landing.effects, (s.landing && s.landing.effects) || {});
+    o.landing.cards = d.landing.cards.map(function (def, k) {
+      return Object.assign({}, def, (s.landing && s.landing.cards && s.landing.cards[k]) || {});
+    });
+    if (!Array.isArray(o.landing.tickerWords)) o.landing.tickerWords = clone(d.landing.tickerWords);
     if (!Array.isArray(o.buttons)) o.buttons = [];
     if (!Array.isArray(o.work.items)) o.work.items = [];
     return o;
@@ -293,6 +321,23 @@
     setv('--choose-hover', CH.hover);
     root.style.setProperty('--choose-hover-strength', String(Math.max(0, Math.min(0.4, (Number(CH.hoverStrength) || 0) / 100))));
     root.style.setProperty('--choose-dim', String(Math.max(0, Math.min(0.8, (Number(CH.dim) || 0) / 100))));
+
+    /* the landing screen takes all of its numbers from here */
+    var LD = S.landing || DEFAULT.landing;
+    var LE = LD.effects || DEFAULT.landing.effects;
+    var LC = LD.colors || DEFAULT.landing.colors;
+    setv('--ld-bg', LC.bg);
+    setv('--ld-card', LC.card);
+    setv('--ld-ink', LC.ink);
+    setv('--ld-sh', LC.shadow);
+    root.style.setProperty('--ld-grow-fr', Math.max(1, Math.min(3, Number(LE.hoverGrow) || 1.3)) + 'fr');
+    root.style.setProperty('--ld-shrink-fr', Math.max(0.3, Math.min(1, Number(LE.hoverShrink) || 0.85)) + 'fr');
+    root.style.setProperty('--ld-shadow', Math.max(0, Math.min(60, Number(LE.shadowSize) || 12)) + 'px');
+    root.style.setProperty('--ld-shadow-hover', Math.max(0, Math.min(80, Number(LE.shadowHover) || 18)) + 'px');
+    root.style.setProperty('--ld-parallax', Math.max(0, Math.min(60, Number(LE.parallax) || 16)) + 'px');
+    root.style.setProperty('--ld-hop', Math.max(0, Math.min(40, Number(LE.textHop) || 10)) + 'px');
+    root.style.setProperty('--ld-stagger', Math.max(0, Math.min(200, Number(LE.hopStaggerMs) || 45)) + 'ms');
+    root.style.setProperty('--ld-intro', (Math.max(0, Math.min(3000, Number(LE.introMs) || 900)) / 1000) + 's');
     if (L.matchBg !== false) {
       root.style.removeProperty('--choose-page-bg');
       setv('--work-bg', C.bg);
@@ -460,7 +505,7 @@
     var host = document.querySelector('#view-choose .choose');
     if (!host) return;
     var C = S.choose;
-    var layout = (C.layout === 'tiles' || C.layout === 'posters') ? C.layout : 'index';
+    var layout = (C.layout === 'tiles' || C.layout === 'posters' || C.layout === 'cards') ? C.layout : 'index';
     host.className = 'choose layout-' + layout;
     host.textContent = '';
 
@@ -491,6 +536,12 @@
       return;
     }
 
+    if (layout === 'cards') {
+      host.appendChild(landingEl());
+      landingBoot();
+      return;
+    }
+
     if (layout === 'posters') {
       wrap = h('div', { class: 'cl-posters' });
       [['work', '#work', 'l'], ['network', '#network', 'r']].forEach(function (p) {
@@ -516,6 +567,98 @@
       wrap.appendChild(a);
     });
     host.appendChild(wrap);
+  }
+
+  /* ---------- the landing screen (Cards layout) ---------- */
+  function landingEl() {
+    var LD = S.landing || DEFAULT.landing;
+    var box = h('div', { class: 'land' + (LD.ticker === false ? ' no-tick' : '') });
+
+    box.appendChild(h('header', { class: 'ld-top' },
+      h('span', { class: 'ld-brand', text: LD.brand || 'Testlabs' }),
+      h('small', { class: 'ld-meta' },
+        h('span', { class: 'ld-status' }, h('i', { class: 'ld-dot' }), LD.status || ''),
+        LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' }))));
+
+    var grid = h('div', { class: 'ld-grid' });
+    (LD.cards || []).forEach(function (c, k) {
+      var card = h('a', {
+        class: 'ld-card ' + (k === 0 ? 'l' : 'r'),
+        href: k === 0 ? '#work' : '#network',
+        'aria-label': (c.title || '') + ', ' + (c.caption || '')
+      });
+      var pic = c.image || (k === 0 ? S.choose.work.image : S.choose.network.image);
+      if (pic) card.appendChild(h('img', { class: 'ld-metal', src: imgSrc(pic), alt: '' }));
+      card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
+      card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
+
+      var ttl = h('span', { class: 'ld-ttl' });
+      (c.title || '').split('').forEach(function (ch, j) {
+        var i = h('i', { text: ch === ' ' ? '\u00a0' : ch });
+        i.style.setProperty('--i', j);
+        ttl.appendChild(i);
+      });
+      card.appendChild(h('span', { class: 'ld-bar' }, ttl, h('span', { class: 'ld-cap', text: c.caption || '' })));
+
+      card.addEventListener('mouseenter', function () { grid.className = 'ld-grid h' + (k + 1); });
+      card.addEventListener('mouseleave', function () {
+        grid.className = 'ld-grid';
+        card.style.setProperty('--mx', 0);
+        card.style.setProperty('--my', 0);
+      });
+      card.addEventListener('mousemove', function (e) {
+        var r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5) * 2);
+        card.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5) * 2);
+      });
+      card.addEventListener('click', function (e) {
+        if (editing) {
+          e.preventDefault();
+          e.stopPropagation();
+          select('screenChoose', 0);
+          return;
+        }
+        e.preventDefault();
+        if (window.__testlabsGo) window.__testlabsGo(k === 0 ? 'work' : 'network');
+      });
+      grid.appendChild(card);
+    });
+    box.appendChild(h('main', { class: 'ld-main' }, grid));
+
+    if (LD.ticker !== false) {
+      var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
+      var line = '';
+      for (var r2 = 0; r2 < 3; r2++) line += words.join('   \u25C6   ') + '   \u25C6   ';
+      box.appendChild(h('div', { class: 'ld-tick' }, h('div', { class: 'ld-run', text: line })));
+    }
+
+    if (LD.customCursor !== false) box.appendChild(h('div', { class: 'ld-cur', 'aria-hidden': 'true' }));
+    return box;
+  }
+
+  /* one clock and one cursor listener for the whole session */
+  var ldTimer = null, ldCursorBound = false;
+  function landingBoot() {
+    if (!ldTimer) {
+      ldTimer = setInterval(function () {
+        var n = document.querySelector('.ld-clk');
+        if (!n) return;
+        try { n.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' LOCAL'; } catch (e) {}
+      }, 15000);
+    }
+    if (!ldCursorBound) {
+      ldCursorBound = true;
+      document.addEventListener('mousemove', function (e) {
+        var cu = document.querySelector('.ld-cur');
+        if (!cu) return;
+        cu.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
+        cu.classList.toggle('big', !!(e.target && e.target.closest && e.target.closest('.ld-card')));
+      });
+    }
+    var n = document.querySelector('.ld-clk');
+    if (n) {
+      try { n.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' LOCAL'; } catch (e) {}
+    }
   }
 
   /* ---------- the work screen ---------- */
@@ -1306,7 +1449,7 @@
         { n: 'Content', f: function (body) {
           section(body, 'Main screen');
           body.appendChild(fText('Brand line', C.brand, function (v) { C.brand = v; chg(); }, { ph: 'Testlabs' }));
-          body.appendChild(fSeg('Layout', [['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'index', function (v) {
+          body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
             C.layout = v; chg();
           }));
           section(body, 'Left side · WORK');
@@ -1315,6 +1458,43 @@
           section(body, 'Right side · NETWORK');
           body.appendChild(fText('Label', C.network.label, function (v) { C.network.label = v; chg(); }, { ph: 'Network' }));
           body.appendChild(fText('Note', C.network.note, function (v) { C.network.note = v; chg(); }));
+        } },
+        { n: 'Landing', f: function (body) {
+          var L = S.landing;
+          section(body, 'Top bar');
+          body.appendChild(fText('Brand', L.brand, function (v) { L.brand = v; chg(); }, { ph: 'Testlabs' }));
+          body.appendChild(fText('Status line', L.status, function (v) { L.status = v; chg(); }, { ph: 'Open for work' }));
+          body.appendChild(fSwitch('Show the clock', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
+          section(body, 'Cards');
+          [0, 1].forEach(function (k) {
+            var c = L.cards[k];
+            body.appendChild(h('p', { class: 'note', text: k === 0 ? 'Left card (opens Work)' : 'Right card (opens Network)' }));
+            body.appendChild(fText('Title', c.title, function (v) { c.title = v; chg(); }, { ph: k === 0 ? 'Work' : 'Network' }));
+            body.appendChild(fText('Caption', c.caption, function (v) { c.caption = v; chg(); }));
+            body.appendChild(fText('Number', c.index, function (v) { c.index = v; chg(); }, { ph: k === 0 ? '01' : '02' }));
+            body.appendChild(fPicture('landing', function () { return c.image; }, function (p) { c.image = p; }, 'The metal shape for this card.'));
+          });
+          section(body, 'Effects');
+          body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return L.effects.hoverGrow * 100; }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
+          body.appendChild(fRange('Other card shrink', 40, 100, 5, function () { return L.effects.hoverShrink * 100; }, function (v) { L.effects.hoverShrink = v / 100; }, '%'));
+          body.appendChild(fRange('Shadow', 0, 40, 1, function () { return L.effects.shadowSize; }, function (v) { L.effects.shadowSize = v; }, ' px'));
+          body.appendChild(fRange('Shadow on hover', 0, 60, 1, function () { return L.effects.shadowHover; }, function (v) { L.effects.shadowHover = v; }, ' px'));
+          body.appendChild(fRange('Mouse parallax', 0, 40, 1, function () { return L.effects.parallax; }, function (v) { L.effects.parallax = v; }, ' px'));
+          body.appendChild(fRange('Letter hop', 0, 30, 1, function () { return L.effects.textHop; }, function (v) { L.effects.textHop = v; }, ' px'));
+          body.appendChild(fRange('Hop delay', 0, 150, 5, function () { return L.effects.hopStaggerMs; }, function (v) { L.effects.hopStaggerMs = v; }, ' ms'));
+          body.appendChild(fRange('Intro length', 200, 2500, 50, function () { return L.effects.introMs; }, function (v) { L.effects.introMs = v; }, ' ms'));
+          section(body, 'Extras');
+          body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
+          body.appendChild(fSwitch('Scrolling ticker', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
+          body.appendChild(fText('Ticker words (comma separated)', (L.tickerWords || []).join(', '), function (v) {
+            L.tickerWords = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+            chg();
+          }));
+          section(body, 'Colours');
+          body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
+          body.appendChild(fColor('Card', function () { return L.colors.card; }, function (v) { L.colors.card = v; }));
+          body.appendChild(fColor('Text', function () { return L.colors.ink; }, function (v) { L.colors.ink = v; }));
+          body.appendChild(fColor('Shadow', function () { return L.colors.shadow; }, function (v) { L.colors.shadow = v; }));
         } },
         { n: 'Sides', f: function (body) {
           [['work', 'Left side · WORK'], ['network', 'Right side · NETWORK']].forEach(function (pair) {
