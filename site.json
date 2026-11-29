@@ -151,8 +151,8 @@
     "showClock": true,
     "colors": {
       "bg": "",
-      "card": "",
-      "ink": "",
+      "card": "#0e0e0e",
+      "ink": "#f2f2f2",
       "shadow": ""
     },
     "fonts": {
@@ -162,15 +162,15 @@
     "cards": [
       {
         "title": "Work",
-        "caption": "Projects, breakdowns, the actual work",
+        "caption": "Projects, breakdowns",
         "image": "",
-        "index": "01"
+        "index": "Arc"
       },
       {
         "title": "Network",
         "caption": "Links, rates, how to reach us",
         "image": "",
-        "index": "02"
+        "index": "Testlabs"
       }
     ],
     "effects": {
