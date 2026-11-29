@@ -56,6 +56,7 @@
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
       brand: 'Testlabs',
+      layout: 'index',
       seam: '',
       dim: 0,
       hover: '',
@@ -293,9 +294,7 @@
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
     setv('--work-muted', WP.muted);
-    root.style.setProperty('--work-title-scale', sc(WP.titleScale));
-    root.style.setProperty('--work-card-size', Math.max(160, Math.min(600, Number(WP.cardSize) || 280)) + 'px');
-    root.style.setProperty('--work-scale', String(Math.max(0.6, Math.min(1.8, (Number(WP.scale) || 100) / 100))));
+    root.style.setProperty('--work-z', String(Math.max(0.6, Math.min(1.8, (Number(WP.scale) || 100) / 100))));
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
     root.style.setProperty('--slide-dur', (Math.max(0, Math.min(2000, Number(L.slideDur) || 450)) / 1000) + 's');
   }
@@ -433,35 +432,77 @@
   }
 
   /* ---------- the choose screen ---------- */
+  function metalLayers() {
+    var box = h('div', { class: 'cl-bg', 'aria-hidden': 'true' });
+    [['work', 'l'], ['network', 'r']].forEach(function (p) {
+      var c = S.choose[p[0]];
+      var layer = h('div', { class: 'cl-metal ' + p[1] });
+      if (c.image) layer.style.backgroundImage = 'url("' + imgSrc(c.image) + '")';
+      box.appendChild(layer);
+    });
+    return box;
+  }
+
   function renderChoose() {
     var host = document.querySelector('#view-choose .choose');
     if (!host) return;
+    var C = S.choose;
+    var layout = (C.layout === 'tiles' || C.layout === 'posters') ? C.layout : 'index';
+    host.className = 'choose layout-' + layout;
     host.textContent = '';
-    host.appendChild(choiceEl('work'));
-    host.appendChild(choiceEl('network'));
-    host.appendChild(h('div', { class: 'choose-frame', 'aria-hidden': 'true' }));
-  }
 
-  function choiceEl(kind) {
-    var c = kind === 'work' ? S.choose.work : S.choose.network;
-    var t = kind === 'work' ? 'choiceWork' : 'choiceNet';
-    var a = h('a', { class: 'choice choice-' + kind, href: kind === 'work' ? '#work' : '#network' },
-      h('span', { class: 'choice-inner' },
-        h('span', { class: 'choice-label' },
-          h('span', { text: S.choose.brand || '' }),
-          h('em', { text: c.label || '' })),
-        h('span', { class: 'choice-note', text: c.note || '' }),
-        h('span', { class: 'choice-go', 'aria-hidden': 'true' }, icon('right', 18))));
-    if (editing) {
-      a.classList.add('editable');
-      if (isSel(t, 0)) a.classList.add('sel');
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        select('screenChoose', 0);
-      });
+    function pick(href, cls) {
+      var a = h('a', { class: cls, href: href });
+      if (editing) {
+        a.classList.add('editable');
+        if (isSel('screenChoose', 0)) a.classList.add('sel');
+        a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); select('screenChoose', 0); });
+      }
+      return a;
     }
-    return a;
+
+    var wrap, a;
+
+    if (layout === 'tiles') {
+      host.appendChild(metalLayers());
+      wrap = h('div', { class: 'cl-tiles' });
+      wrap.appendChild(h('p', { class: 'cl-brand', text: C.brand || '' }));
+      [['work', '#work'], ['network', '#network']].forEach(function (p) {
+        var c = C[p[0]];
+        a = pick(p[1], 'cl-tile' + (p[0] === 'network' ? ' r' : ''));
+        a.appendChild(h('b', { text: c.label || '' }));
+        a.appendChild(h('span', { text: c.note || '' }));
+        wrap.appendChild(a);
+      });
+      host.appendChild(wrap);
+      return;
+    }
+
+    if (layout === 'posters') {
+      wrap = h('div', { class: 'cl-posters' });
+      [['work', '#work', 'l'], ['network', '#network', 'r']].forEach(function (p) {
+        var c = C[p[0]];
+        a = pick(p[1], 'cl-poster ' + p[2]);
+        if (c.image) a.appendChild(h('img', { src: imgSrc(c.image), alt: '' }));
+        a.appendChild(h('b', { text: c.label || '' }));
+        a.appendChild(h('i', { text: c.note || '' }));
+        wrap.appendChild(a);
+      });
+      host.appendChild(wrap);
+      return;
+    }
+
+    host.appendChild(metalLayers());
+    wrap = h('div', { class: 'cl-index' });
+    wrap.appendChild(h('h1', { class: 'cl-word', text: C.brand || '' }));
+    [['work', '#work'], ['network', '#network']].forEach(function (p) {
+      var c = C[p[0]];
+      a = pick(p[1], 'cl-row' + (p[0] === 'network' ? ' r' : ''));
+      a.appendChild(h('b', { text: c.label || '' }));
+      a.appendChild(h('span', { text: c.note || '' }));
+      wrap.appendChild(a);
+    });
+    host.appendChild(wrap);
   }
 
   /* ---------- the work screen ---------- */
@@ -542,6 +583,7 @@
     }
 
     var card = h('div', { class: 'project' }, media);
+    card.setAttribute('data-pi', i);
     if (!editing) {
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
@@ -570,15 +612,40 @@
   }
 
   function openProject(i) {
+    /* Remember the card's box before the sheet replaces it, then grow the sheet
+       out of that exact rectangle instead of sliding in from nowhere. */
+    var src = document.querySelector('.project[data-pi="' + i + '"]');
+    var from = src ? src.getBoundingClientRect() : null;
     openIdx = i;
     renderWork();
-    if (projectsStyle() === 'sheet') {
-      var sheet = document.querySelector('.pdetail-sheet');
-      if (sheet) sheet.scrollTop = 0;
-    } else {
+
+    var style = projectsStyle();
+    if (style === 'inline') {
       var d = document.querySelector('.project-detail');
       if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
+
+    var sheet = document.querySelector('.pdetail-sheet');
+    if (!sheet) return;
+    sheet.scrollTop = 0;
+    if (!from) return;
+
+    var view = document.getElementById('view-work');
+    var box = view.getBoundingClientRect();
+    var clip = 'inset(' + Math.max(0, from.top - box.top) + 'px ' +
+      Math.max(0, box.right - from.right) + 'px ' +
+      Math.max(0, box.bottom - from.bottom) + 'px ' +
+      Math.max(0, from.left - box.left) + 'px)';
+
+    sheet.style.transition = 'none';
+    sheet.style.clipPath = clip;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        sheet.style.transition = 'clip-path .45s cubic-bezier(.22, .61, .36, 1)';
+        sheet.style.clipPath = 'inset(0px 0px 0px 0px)';
+      });
+    });
   }
 
   function closeProject() {
@@ -612,9 +679,8 @@
 
     if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
 
-    var list = ensureMedia(it);
-    if (!list.length && it.image) list = [{ src: it.image }];
-    list.forEach(function (m) { var e = mediaEl(m); if (e) d.appendChild(e); });
+    var slider = mediaSlider(it);
+    if (slider) d.appendChild(slider);
 
     if (it.url) {
       d.appendChild(h('a', {
@@ -622,42 +688,71 @@
       }));
     }
 
-    if (withNav && total > 1) {
-      d.appendChild(h('div', { class: 'pdetail-nav' },
-        h('button', {
-          class: 'pdetail-arrow', type: 'button', 'aria-label': 'Previous project', title: 'Previous project',
-          onclick: function () { openProject((i - 1 + total) % total); }
-        }, icon('left', 22)),
-        h('span', { class: 'pdetail-count', text: (i + 1) + ' / ' + total }),
-        h('button', {
-          class: 'pdetail-arrow', type: 'button', 'aria-label': 'Next project', title: 'Next project',
-          onclick: function () { openProject((i + 1) % total); }
-        }, icon('right', 22))));
-    }
     return d;
   }
 
   function detailEl(it, i) {
     var box = h('div', { class: 'project-detail inline' });
-    box.appendChild(detailBody(it, i, true));
+    box.appendChild(detailBody(it, i));
     return box;
   }
 
   function detailSheet(it, i) {
     var sheet = h('div', { class: 'pdetail-sheet' });
-    var total = ensureProjects().items.length;
-    if (total > 1) {
-      sheet.appendChild(h('button', {
-        class: 'pdetail-side prev', type: 'button', 'aria-label': 'Previous project', title: 'Previous project',
-        onclick: function () { openProject((i - 1 + total) % total); }
-      }, icon('left', 24)));
-      sheet.appendChild(h('button', {
-        class: 'pdetail-side next', type: 'button', 'aria-label': 'Next project', title: 'Next project',
-        onclick: function () { openProject((i + 1) % total); }
-      }, icon('right', 24)));
-    }
-    sheet.appendChild(detailBody(it, i, false));
+    sheet.appendChild(detailBody(it, i));
     return sheet;
+  }
+
+  /* One piece of media at a time, with the same arrows and dots as the cards
+     on the network screen. Nothing to scroll through. */
+  function mediaSlider(it) {
+    var list = ensureMedia(it);
+    if (!list.length && it.image) list = [{ src: it.image }];
+    if (!list.length) return null;
+
+    var wrapEl = h('div', { class: 'pslider' });
+    var slides = [];
+    list.forEach(function (m) {
+      var e = mediaEl(m);
+      if (!e) return;
+      e.classList.add('pslide');
+      wrapEl.appendChild(e);
+      slides.push(e);
+    });
+    if (!slides.length) return null;
+
+    var n = slides.length;
+    var idx = 0;
+    var dots = [];
+    var count = h('span', { class: 'count' });
+
+    function show(k) {
+      idx = k;
+      slides.forEach(function (el, j) { el.hidden = j !== k; });
+      dots.forEach(function (db, j) { db.classList.toggle('on', j === k); });
+      count.textContent = (k + 1) + ' / ' + n;
+    }
+
+    if (n > 1) {
+      var mid = h('div', { class: 'pslidemid' });
+      if (n <= 8) {
+        for (var k = 0; k < n; k++) {
+          (function (j) {
+            var db = h('button', { class: 'dot', type: 'button', 'aria-label': 'Media ' + (j + 1), onclick: function () { show(j); } });
+            dots.push(db);
+            mid.appendChild(db);
+          })(k);
+        }
+      } else {
+        mid.appendChild(count);
+      }
+      wrapEl.appendChild(h('div', { class: 'pslider-bar' },
+        h('button', { class: 'arrow', type: 'button', 'aria-label': 'Previous media', onclick: function () { show((idx - 1 + n) % n); } }, icon('left', 24)),
+        mid,
+        h('button', { class: 'arrow', type: 'button', 'aria-label': 'Next media', onclick: function () { show((idx + 1) % n); } }, icon('right', 24))));
+    }
+    show(0);
+    return wrapEl;
   }
 
   /* ---------- gallery editing ---------- */
@@ -1170,6 +1265,10 @@
         { n: 'Content', f: function (body) {
           section(body, 'Main screen');
           body.appendChild(fText('Brand line', C.brand, function (v) { C.brand = v; chg(); }, { ph: 'Testlabs' }));
+          body.appendChild(fSeg('Layout', [['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'index', function (v) {
+            C.layout = v; chg();
+          }));
+          body.appendChild(h('p', { class: 'note', text: 'Three ways to lay the main screen out. Everything else — words, colours, metal shapes — is shared between them.' }));
           section(body, 'Left half · WORK');
           body.appendChild(fText('Label', C.work.label, function (v) { C.work.label = v; chg(); }, { ph: 'Work' }));
           body.appendChild(fText('Note under the label', C.work.note, function (v) { C.work.note = v; chg(); }));
@@ -1219,8 +1318,7 @@
         } },
         { n: 'Size', f: function (body) {
           body.appendChild(fRange('Screen scale', 60, 180, 5, function () { return WP.scale; }, function (v) { WP.scale = v; }, '%'));
-          body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
-          body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
+          body.appendChild(h('p', { class: 'note', text: 'Zooms the whole work screen, the same way the network screen scales: everything grows together and the grid re-flows.' }));
           section(body, 'Opening a project');
           body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
             ensureProjects().openStyle = v; chg();
@@ -1898,6 +1996,17 @@
           c.width = w; c.height = hh;
           var x = c.getContext('2d');
           x.drawImage(img, 0, 0, w, hh);
+
+          /* Anything that has to sit on top of the page keeps its transparency:
+             logos and the metal shapes must never be flattened onto white. */
+          if (kind === 'logo' || kind === 'choose') {
+            var alphaPath = 'images/' + kind + '-' + Date.now().toString(36) + '.png';
+            var alphaData = c.toDataURL('image/png');
+            pending[alphaPath] = { b64: alphaData.split(',')[1], url: alphaData };
+            toast('Added with transparency kept. Tap Save to publish it.');
+            done(alphaPath);
+            return;
+          }
           var isPng = f.type === 'image/png';
           var pngData = isPng ? c.toDataURL('image/png') : null;
           var jpgData = null;

@@ -171,7 +171,8 @@
     },
     "dim": 0,
     "hover": "",
-    "hoverStrength": 6
+    "hoverStrength": 6,
+    "layout": "index"
   },
   "workPage": {
     "kicker": "Testlabs Work",
