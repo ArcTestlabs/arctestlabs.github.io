@@ -70,7 +70,8 @@
       intro: '',
       bg: '', fg: '', cardBg: '', line: '', muted: '',
       titleScale: 100,
-      cardSize: 280
+      cardSize: 280,
+      scale: 100
     }
   };
 
@@ -294,6 +295,7 @@
     setv('--work-muted', WP.muted);
     root.style.setProperty('--work-title-scale', sc(WP.titleScale));
     root.style.setProperty('--work-card-size', Math.max(160, Math.min(600, Number(WP.cardSize) || 280)) + 'px');
+    root.style.setProperty('--work-scale', String(Math.max(0.6, Math.min(1.8, (Number(WP.scale) || 100) / 100))));
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
     root.style.setProperty('--slide-dur', (Math.max(0, Math.min(2000, Number(L.slideDur) || 450)) / 1000) + 's');
   }
@@ -349,6 +351,7 @@
       return el;
     }
     return h('div', { class: 'blkbar' },
+      t === 'project' ? b('eye', 'Open this project', function () { openProject(i); }) : null,
       b('up', 'Move up', function () { swap(arr, i, -1); }, i <= 0),
       b('down', 'Move down', function () { swap(arr, i, 1); }, i >= arr.length - 1),
       b('copy', 'Duplicate', function () { dup(arr, i); }),
@@ -436,6 +439,7 @@
     host.textContent = '';
     host.appendChild(choiceEl('work'));
     host.appendChild(choiceEl('network'));
+    host.appendChild(h('div', { class: 'choose-frame', 'aria-hidden': 'true' }));
   }
 
   function choiceEl(kind) {
@@ -446,7 +450,8 @@
         h('span', { class: 'choice-label' },
           h('span', { text: S.choose.brand || '' }),
           h('em', { text: c.label || '' })),
-        h('span', { class: 'choice-note', text: c.note || '' })));
+        h('span', { class: 'choice-note', text: c.note || '' }),
+        h('span', { class: 'choice-go', 'aria-hidden': 'true' }, icon('right', 18))));
     if (editing) {
       a.classList.add('editable');
       if (isSel(t, 0)) a.classList.add('sel');
@@ -478,11 +483,11 @@
     var style = projectsStyle();
     items.forEach(function (it, i) {
       box.appendChild(projectEl(it, i));
-      if (!editing && openIdx === i && style === 'inline') box.appendChild(detailEl(it, i, 'inline'));
+      if (openIdx === i && style === 'inline') box.appendChild(detailEl(it, i, 'inline'));
     });
     var stale = document.querySelector('.pdetail-sheet');
     if (stale) stale.remove();
-    if (!editing && openIdx >= 0 && style === 'sheet' && items[openIdx]) {
+    if (openIdx >= 0 && style === 'sheet' && items[openIdx]) {
       var viewEl = document.getElementById('view-work');
       if (viewEl) viewEl.appendChild(detailSheet(items[openIdx], openIdx));
     }
@@ -595,11 +600,13 @@
     return fig;
   }
 
-  function detailBody(it, i) {
+  function detailBody(it, i, withNav) {
     var d = h('article', { class: 'pdetail' });
+    var total = ensureProjects().items.length;
+    var kicker = [it.meta, total > 1 ? (i + 1) + ' / ' + total : ''].filter(Boolean).join('  ·  ');
     d.appendChild(h('div', { class: 'pdetail-bar' },
       h('div', null,
-        it.meta ? h('p', { class: 'pdetail-kicker', text: it.meta }) : null,
+        kicker ? h('p', { class: 'pdetail-kicker', text: kicker }) : null,
         h('h2', { class: 'pdetail-title', text: it.title || 'Project' })),
       h('button', { class: 'pdetail-close', type: 'button', 'aria-label': 'Close project', onclick: closeProject }, icon('close', 20))));
 
@@ -615,8 +622,7 @@
       }));
     }
 
-    var total = ensureProjects().items.length;
-    if (total > 1) {
+    if (withNav && total > 1) {
       d.appendChild(h('div', { class: 'pdetail-nav' },
         h('button', {
           class: 'pdetail-arrow', type: 'button', 'aria-label': 'Previous project', title: 'Previous project',
@@ -633,13 +639,24 @@
 
   function detailEl(it, i) {
     var box = h('div', { class: 'project-detail inline' });
-    box.appendChild(detailBody(it, i));
+    box.appendChild(detailBody(it, i, true));
     return box;
   }
 
   function detailSheet(it, i) {
     var sheet = h('div', { class: 'pdetail-sheet' });
-    sheet.appendChild(detailBody(it, i));
+    var total = ensureProjects().items.length;
+    if (total > 1) {
+      sheet.appendChild(h('button', {
+        class: 'pdetail-side prev', type: 'button', 'aria-label': 'Previous project', title: 'Previous project',
+        onclick: function () { openProject((i - 1 + total) % total); }
+      }, icon('left', 24)));
+      sheet.appendChild(h('button', {
+        class: 'pdetail-side next', type: 'button', 'aria-label': 'Next project', title: 'Next project',
+        onclick: function () { openProject((i + 1) % total); }
+      }, icon('right', 24)));
+    }
+    sheet.appendChild(detailBody(it, i, false));
     return sheet;
   }
 
@@ -1201,6 +1218,7 @@
           body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
         } },
         { n: 'Size', f: function (body) {
+          body.appendChild(fRange('Screen scale', 60, 180, 5, function () { return WP.scale; }, function (v) { WP.scale = v; }, '%'));
           body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
           body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
           section(body, 'Opening a project');

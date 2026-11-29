@@ -636,6 +636,25 @@ ol.note li { margin-bottom: 4px; }
 
 /* The label block is centred on the quarter line of each half — 25% from the
    left edge, 75% from the right — as in the reference art. */
+.choose-frame {
+  position: absolute;
+  inset: 16px;
+  border: 1px solid var(--line);
+  opacity: .45;
+  pointer-events: none;
+  z-index: 2;
+}
+.choose-frame::before,
+.choose-frame::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line);
+}
+.choose-frame::before { left: -1px; top: -1px; border-right: 0; border-bottom: 0; }
+.choose-frame::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+
 .choice-inner {
   position: absolute;
   top: 50%;
@@ -647,6 +666,12 @@ ol.note li { margin-bottom: 4px; }
   text-align: center;
   transform: translate(-50%, -50%);
   z-index: 1;
+  animation: chooseIn .55s cubic-bezier(.22, .61, .36, 1) both;
+}
+.choice-network .choice-inner { animation-delay: .08s; }
+@keyframes chooseIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 20px)); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
 }
 .choice-work .choice-inner { left: 25%; }
 .choice-network .choice-inner { left: 75%; }
@@ -656,7 +681,7 @@ ol.note li { margin-bottom: 4px; }
   flex-direction: column;
   gap: .06em;
   font-family: var(--font-head);
-  font-size: clamp(2rem, 4.4vw, 3.8rem);
+  font-size: clamp(2.2rem, 5.2vw, 4.5rem);
   line-height: .98;
   letter-spacing: -.02em;
   text-transform: uppercase;
@@ -682,11 +707,33 @@ ol.note li { margin-bottom: 4px; }
 }
 
 .choice-note {
-  font-size: .88rem;
-  line-height: 1.45;
+  font-size: .74rem;
+  letter-spacing: .16em;
+  line-height: 1.6;
+  text-transform: uppercase;
   color: inherit;
-  opacity: .72;
-  max-width: 26ch;
+  opacity: .55;
+  max-width: 24ch;
+}
+.choice-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-top: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: inherit;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity var(--ease), transform var(--ease);
+}
+@media (hover: hover) {
+  .choice:hover .choice-go { opacity: 1; transform: none; }
+}
+@media (hover: none) {
+  .choice-go { opacity: .7; transform: none; }
 }
 .choice:focus-visible { outline: 2px solid var(--fg); outline-offset: -6px; }
 
@@ -1051,3 +1098,56 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 .sbtn.screenbtn b { font-size: .95rem; font-weight: 650; }
 .sbtn.screenbtn small { font-size: .76rem; color: var(--ui-muted); line-height: 1.3; }
 .sbtn.screenbtn.primary small { color: rgba(255, 255, 255, .85); }
+
+/* ---------- opening animation ---------- */
+.pdetail-sheet { animation: sheetIn .28s ease both; }
+@keyframes sheetIn { from { opacity: 0; } to { opacity: 1; } }
+.pdetail-sheet .pdetail,
+.project-detail.inline { animation: cardIn .42s cubic-bezier(.22, .61, .36, 1) both; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(26px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdetail-sheet, .pdetail-sheet .pdetail, .project-detail.inline, .choice-inner { animation: none; }
+}
+
+/* ---------- side arrows on the project sheet ---------- */
+.pdetail-side {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 54px; height: 54px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--work-card-bg, var(--card));
+  color: inherit;
+  border: 1px solid var(--work-line, var(--line));
+  border-radius: 0;
+  box-shadow: var(--sh) var(--sh) 0 var(--shade);
+  cursor: pointer;
+  transition: transform var(--ease), box-shadow var(--ease);
+}
+.pdetail-side.prev { left: 20px; }
+.pdetail-side.next { right: 20px; }
+.pdetail-side:active { transform: translateY(-50%) translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
+.pdetail-side:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .pdetail-side { width: 46px; height: 46px; }
+  .pdetail-side.prev { left: 8px; }
+  .pdetail-side.next { right: 8px; }
+}
+
+/* ---------- work screen scale ---------- */
+.work-page { font-size: calc(1rem * var(--work-scale, 1)); }
+
+/* the work screen scale multiplies the type and the card padding */
+.kicker { font-size: calc(.78rem * var(--work-scale, 1)); }
+.work-title { font-size: calc(clamp(1.9rem, 4vw, 3rem) * var(--work-title-scale, 1) * var(--work-scale, 1)); }
+.work-intro { font-size: calc(1rem * var(--work-scale, 1)); }
+.project-title { font-size: calc(1.02rem * var(--work-scale, 1)); }
+.project-meta { font-size: calc(.76rem * var(--work-scale, 1)); }
+.project-body { padding: calc(14px * var(--work-scale, 1)) calc(16px * var(--work-scale, 1)) calc(18px * var(--work-scale, 1)); }
+.pdetail-title { font-size: calc(clamp(1.5rem, 3vw, 2.3rem) * var(--work-scale, 1)); }
+.pdetail-desc { font-size: calc(1rem * var(--work-scale, 1)); }
+.pdetail-kicker { font-size: calc(.76rem * var(--work-scale, 1)); }
