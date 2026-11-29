@@ -1,18 +1,14 @@
 /* ------------------------------------------------------------------
    TESTLABS — which panel is showing, and the slide between them.
 
-   The three panels live in one row: WORK, then the chooser, then NETWORK.
-   Each one is moved by its distance from the active panel, so choosing a
-   side slides the whole row by exactly one panel width.
+   Nothing here draws content: editor.js builds all three screens from
+   site.json. This file only decides which panel is in front and moves it.
 
-   Routes (they are real URLs, so back and forward work):
+   Routes (real URLs, so back and forward work):
      (nothing)  the choose screen
      #work      the work screen
      #network   the network screen
      #edit      the network screen, with the editor open
-
-   Edit this file to change what the choose screen's panels contain or how
-   the work cards are built. Content itself comes from site.json.
   ------------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -51,7 +47,9 @@
     });
     if (back) back.hidden = name === 'choose';
     document.documentElement.setAttribute('data-view', name);
-    /* remember where each panel was scrolled to */
+    /* Belt and braces: never let the stage be scrolled by a fragment jump. */
+    stage.scrollLeft = 0;
+    stage.scrollTop = 0;
   }
 
   function go(name) {
@@ -59,18 +57,23 @@
     location.hash = name === 'choose' ? '' : '#' + name;
   }
 
+  /* Lets the editor switch panels without touching the URL itself. */
+  window.__testlabsGo = go;
+  window.__testlabsPlace = place;
+
   window.addEventListener('hashchange', function () { place(current()); });
 
   if (back) {
     back.addEventListener('click', function () { location.hash = ''; });
   }
 
-  /* Arrow keys move between panels, except while typing or editing. */
+  /* Arrow keys move between panels — including while editing, so the editor
+     is never a dead end. Typing in a field keeps its own arrow keys. */
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
-    if (document.documentElement.classList.contains('editing')) return;
+    if (document.querySelector('.sheet-back')) return;
     var i = ORDER.indexOf(current());
     var j = i + (e.key === 'ArrowRight' ? 1 : -1);
     if (j < 0 || j >= ORDER.length) return;
@@ -99,100 +102,6 @@
     go(ORDER[j]);
   }, { passive: true });
 
-  /* ---------- the work grid ---------- */
-
-  function el(tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
-
-  function card(it) {
-    var node = document.createElement(it.url ? 'a' : 'div');
-    node.className = 'project';
-    if (it.url) {
-      node.href = it.url;
-      node.target = '_blank';
-      node.rel = 'noopener noreferrer';
-    }
-
-    var media = el('span', 'project-media');
-    if (it.image) {
-      var img = document.createElement('img');
-      img.src = it.image;
-      img.alt = it.title || '';
-      img.loading = 'lazy';
-      media.appendChild(img);
-    }
-    node.appendChild(media);
-
-    if (it.title || it.meta) {
-      var body = el('span', 'project-body');
-      if (it.title) body.appendChild(el('span', 'project-title', it.title));
-      if (it.meta) body.appendChild(el('span', 'project-meta', it.meta));
-      node.appendChild(body);
-    }
-    return node;
-  }
-
-  function render(P) {
-    var box = document.getElementById('projects');
-    if (!box) return;
-    box.textContent = '';
-
-    var items = (P && Array.isArray(P.items)) ? P.items : [];
-    if (!items.length) {
-      box.appendChild(el('p', 'projects-empty', 'No projects yet.'));
-      return;
-    }
-    items.forEach(function (it) { box.appendChild(card(it)); });
-  }
-
-  /* The words on the two other screens come from site.json too, so a visitor
-     who lands on /#work or / directly still sees the right labels. */
-  function paintChoose(d) {
-    if (!d) return;
-
-    var C = d.choose;
-    if (C) {
-      var brand = C.brand || 'Testlabs';
-      Array.prototype.forEach.call(document.querySelectorAll('#view-choose .choice-label > span'), function (n) {
-        n.textContent = brand;
-      });
-      [[C.work, '#view-choose .choice-work'], [C.network, '#view-choose .choice-network']].forEach(function (pair) {
-        var c = pair[0];
-        var root = document.querySelector(pair[1]);
-        if (!c || !root) return;
-        var em = root.querySelector('.choice-label > em');
-        if (em && c.label) em.textContent = c.label;
-        var note = root.querySelector('.choice-note');
-        if (note && c.note) note.textContent = c.note;
-      });
-    }
-
-    var WP = d.workPage;
-    if (!WP) return;
-    var k = document.querySelector('#view-work .kicker');
-    if (k && WP.kicker) k.textContent = WP.kicker;
-    var t = document.querySelector('#view-work .work-title');
-    if (t && WP.title) t.textContent = WP.title;
-    var intro = document.getElementById('work-intro');
-    if (intro) {
-      intro.textContent = WP.intro || '';
-      intro.hidden = !WP.intro;
-    }
-  }
-
-  fetch('site.json?v=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      render(d && d.projects);
-      paintChoose(d);
-    })
-    .catch(function () { render(null); });
-
-  /* ---------- start ---------- */
   place(current());
   requestAnimationFrame(function () {
     requestAnimationFrame(function () { stage.classList.remove('no-anim'); });

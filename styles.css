@@ -546,7 +546,9 @@ ol.note li { margin-bottom: 4px; }
 #stage {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* clip, not hidden: hidden still let the browser scroll the stage sideways
+     when the URL hash pointed at an element inside another panel. */
+  overflow: clip;
   background: var(--bg);
 }
 
@@ -576,7 +578,7 @@ ol.note li { margin-bottom: 4px; }
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--shade);
+  background: var(--choose-seam, var(--shade));
 }
 
 /* Both halves cover the whole screen and are clipped to their own side, so the
@@ -596,12 +598,16 @@ ol.note li { margin-bottom: 4px; }
   overflow: hidden;
 }
 .choice-work {
+  background: var(--choose-work-bg, var(--bg));
+  color: var(--choose-work-fg, var(--fg));
   clip-path: polygon(0 0, 53% 0, 45% 100%, 0 100%);
-  padding: 8vh 56vw 8vh 10vw;
+  padding: 8vh 56% 8vh 10%;
 }
 .choice-network {
+  background: var(--choose-net-bg, var(--bg));
+  color: var(--choose-net-fg, var(--fg));
   clip-path: polygon(53.5% 0, 100% 0, 100% 100%, 45.5% 100%);
-  padding: 8vh 5vw 8vh 58vw;
+  padding: 8vh 5% 8vh 58%;
 }
 
 /* Hover tint, drawn under the text and over the fill. */
@@ -624,7 +630,8 @@ ol.note li { margin-bottom: 4px; }
   font-family: var(--font);
   font-size: .8rem;
   letter-spacing: .18em;
-  color: var(--muted);
+  color: inherit;
+  opacity: .55;
 }
 .choice-label {
   display: flex;
@@ -638,6 +645,9 @@ ol.note li { margin-bottom: 4px; }
   text-shadow: 6px 6px 0 var(--shade);
   transition: transform var(--ease), text-shadow var(--ease);
 }
+/* Each half has its own label size, set in the editor. */
+.choice-work .choice-label { font-size: calc(clamp(2.3rem, 5vw, 4.4rem) * var(--choose-work-scale, 1)); }
+.choice-network .choice-label { font-size: calc(clamp(2.3rem, 5vw, 4.4rem) * var(--choose-net-scale, 1)); }
 .choice-label em { font-style: normal; }
 @media (hover: hover) {
   .choice:hover .choice-label {
@@ -648,23 +658,28 @@ ol.note li { margin-bottom: 4px; }
 .choice-note {
   font-size: .88rem;
   line-height: 1.45;
-  color: var(--muted);
+  color: inherit;
+  opacity: .72;
   max-width: 26ch;
 }
 .choice:focus-visible { outline: 2px solid var(--fg); outline-offset: -6px; }
 
 /* On narrow screens the halves stack and the seam runs the other way. */
 @media (max-width: 760px) {
-  .choice { justify-content: flex-start; padding: 9vh 8vw 51vh; }
+  .choice { justify-content: flex-start; padding: 9vh 8% 51vh; }
   .choice-work { clip-path: polygon(0 0, 100% 0, 100% 43%, 0 50%); }
   .choice-network {
     clip-path: polygon(0 50.6%, 100% 43.6%, 100% 100%, 0 100%);
-    padding: 54vh 8vw 9vh;
+    padding: 54vh 8% 9vh;
   }
 }
 
 /* ---------- the work screen ---------- */
 
+#view-work {
+  background: var(--work-bg, var(--bg));
+  color: var(--work-fg, var(--fg));
+}
 .work-page {
   max-width: 1120px;
   margin: 0 auto;
@@ -675,12 +690,12 @@ ol.note li { margin-bottom: 4px; }
   font-size: .78rem;
   letter-spacing: .2em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--work-muted, var(--muted));
 }
 .work-title {
   margin: 8px 0 0;
   font-family: var(--font-head);
-  font-size: clamp(1.9rem, 4vw, 3rem);
+  font-size: calc(clamp(1.9rem, 4vw, 3rem) * var(--work-title-scale, 1));
   line-height: 1.05;
   letter-spacing: -.02em;
   font-weight: 700;
@@ -689,21 +704,21 @@ ol.note li { margin-bottom: 4px; }
 .work-intro {
   margin: 12px 0 0;
   max-width: 48ch;
-  color: var(--muted);
+  color: var(--work-muted, var(--muted));
   line-height: 1.55;
 }
 
 .projects {
   margin-top: 44px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--work-card-size, 280px), 1fr));
   gap: 28px;
   align-items: start;
 }
 .project {
   display: block;
-  background: var(--card);
-  border: 1px solid var(--line);
+  background: var(--work-card-bg, var(--card));
+  border: 1px solid var(--work-line, var(--line));
   box-shadow: var(--sh) var(--sh) 0 var(--shade);
   color: inherit;
   text-decoration: none;
@@ -731,15 +746,15 @@ ol.note li { margin-bottom: 4px; }
   font-size: .76rem;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--work-muted, var(--muted));
 }
 .projects-empty {
   grid-column: 1 / -1;
   margin: 0;
   padding: 40px 24px;
   text-align: center;
-  color: var(--muted);
-  border: 2px dashed var(--line);
+  color: var(--work-muted, var(--muted));
+  border: 2px dashed var(--work-line, var(--line));
 }
 
 /* ---------- back to the chooser ---------- */
@@ -769,9 +784,33 @@ ol.note li { margin-bottom: 4px; }
 }
 .to-choose:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
 .to-choose:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
-html.editing .to-choose { display: none; }
 
-/* While editing, the inspector owns the right edge: keep the page clear of it. */
+/* While editing, the stage gives up the space the inspector takes, so panels
+   reflow instead of hiding behind it. The back button stays usable. */
 @media (min-width: 900px) {
-  html.editing #view-network { padding-right: 340px; }
+  html.editing #stage { right: 340px; }
 }
+@media (max-width: 899px) {
+  html.editing #stage { bottom: var(--insp-h, 320px); }
+}
+
+/* In the editor each half of the choose screen is clickable, like any block
+   on the network page. Blue here means editor, never the page. */
+.choice.editable { cursor: pointer; }
+.choice.editable:hover { outline: 2px solid rgba(59, 130, 246, .45); outline-offset: -8px; }
+.choice.sel { outline: 2px solid var(--ui-accent); outline-offset: -8px; }
+
+/* Video in a project card. */
+.project-media video,
+.project-media iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #000;
+  object-fit: cover;
+}
+.project-media video { height: auto; }
+
+.work-foot { margin-top: 28px; }
+.work-foot .addb { max-width: 320px; }

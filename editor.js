@@ -118,6 +118,12 @@
   /* ---------- helpers ---------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function uid() { return Math.random().toString(36).slice(2, 8); }
+  /* Projects live only in site.json, so they may be missing on an old file. */
+  function ensureProjects() {
+    if (!S.projects || typeof S.projects !== 'object') S.projects = {};
+    if (!Array.isArray(S.projects.items)) S.projects.items = [];
+    return S.projects;
+  }
   function hv(v) { return /^#[0-9a-f]{6}$/i.test(v || ''); }
   function onColor(hex) {
     var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
@@ -213,6 +219,7 @@
     var ok = true;
     if (sel.t === 'btn') ok = !!S.buttons[sel.i];
     else if (sel.t === 'card') ok = !!S.work.items[sel.i];
+    else if (sel.t === 'project') ok = !!ensureProjects().items[sel.i];
     else if (sel.t === 'banner') ok = S.show.banner;
     else if (sel.t === 'logo') ok = S.show.logo;
     else if (sel.t === 'name') ok = S.show.name;
@@ -322,7 +329,7 @@
   /* ---------- selection ---------- */
   function isSel(t, i) { return !!sel && sel.t === t && sel.i === (i || 0); }
   function blockBar(t, i) {
-    var arr = t === 'btn' ? S.buttons : S.work.items;
+    var arr = t === 'btn' ? S.buttons : (t === 'project' ? ensureProjects().items : S.work.items);
     function b(name, label, fn, off) {
       var el = h('button', { class: 'bb', type: 'button', 'aria-label': label, onclick: function (e) { e.stopPropagation(); fn(); } }, icon(name, 16));
       el.disabled = !!off;
@@ -339,8 +346,8 @@
     var on = isSel(t, i);
     var w = h('div', { class: 'blk t-' + t + (fit ? ' fit' : '') + (on ? ' sel' : ''), 'data-label': label });
     w.appendChild(el);
-    if (on && (t === 'btn' || t === 'card')) w.appendChild(blockBar(t, i));
-    w.addEventListener('click', function (e) { e.stopPropagation(); select(t, i); });
+    if (on && (t === 'btn' || t === 'card' || t === 'project')) w.appendChild(blockBar(t, i));
+    w.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); select(t, i); });
     return w;
   }
   function select(t, i) {
@@ -409,27 +416,115 @@
     if (o) o.setAttribute('content', bio);
   }
 
-  /* The choose screen and the work screen are separate panels, so their words
-     are pushed here whenever the content changes rather than drawn by render(). */
-  function paintScreens() {
-    var CH = S.choose || DEFAULT.choose, WP = S.workPage || DEFAULT.workPage;
-    function setText(sel, txt) {
-      var n = document.querySelector(sel);
-      if (n && n.textContent !== txt) n.textContent = txt;
+  /* ---------- the choose screen ---------- */
+  function renderChoose() {
+    var host = document.querySelector('#view-choose .choose');
+    if (!host) return;
+    host.textContent = '';
+    host.appendChild(choiceEl('work'));
+    host.appendChild(choiceEl('network'));
+  }
+
+  function choiceEl(kind) {
+    var c = kind === 'work' ? S.choose.work : S.choose.network;
+    var t = kind === 'work' ? 'choiceWork' : 'choiceNet';
+    var a = h('a', { class: 'choice choice-' + kind, href: kind === 'work' ? '#work' : '#network' },
+      h('span', { class: 'choice-num', text: kind === 'work' ? '01' : '02' }),
+      h('span', { class: 'choice-label' },
+        h('span', { text: S.choose.brand || '' }),
+        h('em', { text: c.label || '' })),
+      h('span', { class: 'choice-note', text: c.note || '' }));
+    if (editing) {
+      a.classList.add('editable');
+      if (isSel(t, 0)) a.classList.add('sel');
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        select(t, 0);
+      });
     }
-    setText('#view-choose .choice-work .choice-label > span', CH.brand || '');
-    setText('#view-choose .choice-network .choice-label > span', CH.brand || '');
-    setText('#view-choose .choice-work .choice-label > em', CH.work.label || '');
-    setText('#view-choose .choice-network .choice-label > em', CH.network.label || '');
-    setText('#view-choose .choice-work .choice-note', CH.work.note || '');
-    setText('#view-choose .choice-network .choice-note', CH.network.note || '');
-    setText('#view-work .kicker', WP.kicker || '');
-    setText('#view-work .work-title', WP.title || '');
-    var intro = document.getElementById('work-intro');
-    if (intro) {
-      intro.textContent = WP.intro || '';
-      intro.hidden = !WP.intro;
+    return a;
+  }
+
+  /* ---------- the work screen ---------- */
+  function renderWork() {
+    var head = document.getElementById('work-head');
+    var box = document.getElementById('projects');
+    var foot = document.getElementById('work-foot');
+    if (!head || !box || !foot) return;
+    var WP = S.workPage;
+
+    head.textContent = '';
+    head.appendChild(wrap('workText', 0, 'Work screen: small line', txtEl('p', 'kicker', WP.kicker, 'Testlabs Work')));
+    head.appendChild(wrap('workText', 0, 'Work screen: title', txtEl('h1', 'work-title', WP.title, 'Selected work')));
+    head.appendChild(wrap('workText', 0, 'Work screen: intro', txtEl('p', 'work-intro', WP.intro, 'A line about the work')));
+
+    box.textContent = '';
+    foot.textContent = '';
+    var items = ensureProjects().items;
+    items.forEach(function (it, i) { box.appendChild(projectEl(it, i)); });
+    if (!items.length && !editing) {
+      box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
     }
+    if (editing) {
+      foot.appendChild(h('button', {
+        class: 'addb', type: 'button', text: '+ Add project',
+        onclick: function () {
+          ensureProjects().items.push({ id: uid(), image: '', video: '', title: 'New project', meta: '', url: '' });
+          changed();
+          select('project', ensureProjects().items.length - 1);
+        }
+      }));
+    }
+  }
+
+  function embedSrc(u) {
+    if (!u) return '';
+    var yt = u.match(/(?:youtu\.be\/|[?&]v=)([\w-]{6,})/);
+    if (yt) return 'https://www.youtube.com/embed/' + yt[1];
+    var vm = u.match(/vimeo\.com\/(\d+)/);
+    if (vm) return 'https://player.vimeo.com/video/' + vm[1];
+    return '';
+  }
+
+  function videoEl(src, poster) {
+    var v = h('video', { controls: 'controls', playsinline: 'playsinline', preload: 'metadata' });
+    v.src = imgSrc(src);
+    if (poster) v.setAttribute('poster', imgSrc(poster));
+    return v;
+  }
+
+  function projectEl(it, i) {
+    var media = h('span', { class: 'project-media' });
+    if (it.video) {
+      if (embedSrc(it.video)) {
+        media.appendChild(h('iframe', {
+          src: embedSrc(it.video),
+          allowfullscreen: 'allowfullscreen',
+          loading: 'lazy',
+          title: it.title || 'Video'
+        }));
+      } else {
+        media.appendChild(videoEl(it.video, it.image));
+      }
+    } else if (it.image) {
+      media.appendChild(imgEl(it.image));
+    } else if (editing) {
+      media.appendChild(h('span', { class: 'empty ph', text: 'No picture or video' }));
+    }
+
+    var card;
+    if (it.url && !editing) {
+      card = h('a', { class: 'project', href: safeUrl(it.url), target: '_blank', rel: 'noopener noreferrer' }, media);
+    } else {
+      card = h('div', { class: 'project' }, media);
+    }
+    if (it.title || it.meta) {
+      card.appendChild(h('span', { class: 'project-body' },
+        h('span', { class: 'project-title', text: it.title || '' }),
+        it.meta ? h('span', { class: 'project-meta', text: it.meta }) : null));
+    }
+    return wrap('project', i, 'Project ' + (i + 1), card);
   }
 
   function txtEl(tag, cls, value, ph, showPh) {
@@ -444,7 +539,6 @@
     applyLayout();
     document.title = S.name || 'Testlabs';
     syncMeta();
-    paintScreens();
     root.classList.toggle('editing', editing);
     app.textContent = '';
     panelEl = null;
@@ -508,6 +602,8 @@
     col.appendChild(foot);
 
     app.appendChild(col);
+    renderChoose();
+    renderWork();
   }
 
   function buttonEl(b, i) {
@@ -779,7 +875,7 @@
   }
 
   /* ---------- editor: panel ---------- */
-  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer' };
+  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', choiceWork: 'Choose · WORK half', choiceNet: 'Choose · NETWORK half', workText: 'Work screen', project: 'Project' };
 
   function panelTabs(t, i) {
     if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Screens', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
@@ -862,6 +958,81 @@
           body.appendChild(fArea('Comment below the picture', it.below, function (v) { it.below = v; chg(); }, 2));
           body.appendChild(fText('Rating (optional)', it.score, function (v) { it.score = v; chg(); }, { ph: '10/10' }));
           arrange(body, S.work.items, i, 'card');
+        } }
+      ];
+    }
+    if (t === 'choiceWork' || t === 'choiceNet') {
+      var half = t === 'choiceWork' ? S.choose.work : S.choose.network;
+      var isWork = t === 'choiceWork';
+      return [
+        { n: 'Content', f: function (body) {
+          section(body, isWork ? 'Left half · WORK' : 'Right half · NETWORK');
+          body.appendChild(fText('Label', half.label, function (v) { half.label = v; chg(); }, { ph: isWork ? 'Work' : 'Network' }));
+          body.appendChild(fText('Note under the label', half.note, function (v) { half.note = v; chg(); }));
+          body.appendChild(sb('Open this screen', function () {
+            if (window.__testlabsGo) window.__testlabsGo(isWork ? 'work' : 'network');
+          }, 'primary'));
+        } },
+        { n: 'Colors', f: function (body) {
+          section(body, 'Colors');
+          body.appendChild(h('p', { class: 'note', text: 'Leave a colour on Default to follow the page colours, so one half darker than the other is just one override here.' }));
+          body.appendChild(fColor('Background', function () { return half.bg; }, function (v) { half.bg = v; }));
+          body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
+          body.appendChild(sb('Reset this half', function () {
+            half.bg = ''; half.fg = ''; half.scale = 100; chg(); renderInspector();
+          }));
+        } },
+        { n: 'Size', f: function (body) {
+          section(body, 'Size');
+          body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
+          section(body, 'Both halves');
+          body.appendChild(fText('Brand line', S.choose.brand, function (v) { S.choose.brand = v; chg(); }, { ph: 'Testlabs' }));
+          body.appendChild(fColor('Seam between the halves', function () { return S.choose.seam; }, function (v) { S.choose.seam = v; }));
+        } }
+      ];
+    }
+
+    if (t === 'workText') {
+      var WP = S.workPage;
+      return [{ n: 'Content', f: function (body) {
+        section(body, 'Work screen');
+        body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
+        body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
+        body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
+        section(body, 'Colors');
+        body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+        body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
+        body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
+        body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
+        body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
+        section(body, 'Size');
+        body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
+        body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
+      } }];
+    }
+
+    if (t === 'project') {
+      var pr = ensureProjects().items[i];
+      if (!pr) return [];
+      return [
+        { n: 'Media', f: function (body) {
+          section(body, 'Video');
+          body.appendChild(fText('Video link', pr.video, function (v) { pr.video = v; chg(); }, { url: true, ph: 'https://youtu.be/… or a .mp4' }));
+          body.appendChild(sb('Choose video file', function () {
+            pickVideo(function (p) { pr.video = p; chg(); renderInspector(); });
+          }, 'primary'));
+          body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to 20 MB.' }));
+          if (pr.video) body.appendChild(sb('Remove the video', function () { pr.video = ''; chg(); renderInspector(); }));
+          section(body, 'Picture');
+          body.appendChild(fPicture('project', function () { return pr.image; }, function (p) { pr.image = p; }, 'Shown when there is no video, and used as the poster before a video plays.'));
+        } },
+        { n: 'Text', f: function (body) {
+          section(body, 'Text');
+          body.appendChild(fText('Title', pr.title, function (v) { pr.title = v; chg(); }, { ph: 'Project name' }));
+          body.appendChild(fText('Small line', pr.meta, function (v) { pr.meta = v; chg(); }, { ph: '2025 · 3D' }));
+          body.appendChild(fText('Link (optional)', pr.url, function (v) { pr.url = v; chg(); }, { url: true, ph: 'https://…' }));
+          arrange(body, ensureProjects().items, i, 'project');
+          body.appendChild(h('p', { class: 'note', text: 'Tap the work screen title to change the card width and the screen colours.' }));
         } }
       ];
     }
@@ -1046,6 +1217,7 @@
     var title = 'Page settings';
     if (t === 'btn') title = S.buttons[i].label || 'Untitled';
     else if (t === 'card') title = 'Card ' + (i + 1);
+    else if (t === 'project') title = (ensureProjects().items[i] || {}).title || 'Project ' + (i + 1);
     else if (t === 'cta') title = S.work.cta.label || 'Button';
     else if (t === 'name') title = S.name || 'Name';
     else if (t !== 'page') title = KIND[t];
@@ -1206,7 +1378,10 @@
   }
   function usedPaths() {
     var u = {};
-    [S.logo, S.banner, S.fontFile].concat(S.work.items.map(function (x) { return x.image; })).forEach(function (p) { if (p) u[p] = 1; });
+    var list = [S.logo, S.banner, S.fontFile].concat(S.work.items.map(function (x) { return x.image; }));
+    ensureProjects().items.forEach(function (p) { list.push(p.image, p.video); });
+    /* Remote links are not files in the repository, so they must not be uploaded. */
+    list.forEach(function (p) { if (p && !/^https?:/i.test(p)) u[p] = 1; });
     return u;
   }
 
@@ -1316,6 +1491,35 @@
         var path = 'fonts/custom-' + Date.now().toString(36) + '.' + ext;
         pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
         toast('Font added. Tap Save to publish it.');
+        done(path);
+      };
+      fr.readAsDataURL(f);
+    });
+    pickInput = inp;
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  function pickVideo(done) {
+    if (pickInput && pickInput.parentNode) pickInput.remove();
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'video/mp4,video/webm,video/quicktime,video/*';
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      setTimeout(function () { if (inp.parentNode) inp.remove(); }, 0);
+      if (!f) return;
+      if (f.size > 20 * 1024 * 1024) {
+        toast('That video is over 20 MB. Use a YouTube or Vimeo link for big files.');
+        return;
+      }
+      var ext = (f.name.split('.').pop() || 'mp4').toLowerCase();
+      var fr = new FileReader();
+      fr.onerror = function () { toast('I could not open that video.'); };
+      fr.onload = function () {
+        var path = 'videos/' + Date.now().toString(36) + '.' + ext;
+        pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
+        toast('Video added. Tap Save to publish it.');
         done(path);
       };
       fr.readAsDataURL(f);
