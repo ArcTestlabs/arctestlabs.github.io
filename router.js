@@ -137,15 +137,7 @@
   }
 
   function render(P) {
-    var titleEl = document.querySelector('.work-title');
-    var introEl = document.getElementById('work-intro');
     var box = document.getElementById('projects');
-
-    if (titleEl && P && P.title) titleEl.textContent = P.title;
-    if (introEl) {
-      introEl.textContent = (P && P.intro) || '';
-      introEl.hidden = !(P && P.intro);
-    }
     if (!box) return;
     box.textContent = '';
 
@@ -157,9 +149,47 @@
     items.forEach(function (it) { box.appendChild(card(it)); });
   }
 
+  /* The words on the two other screens come from site.json too, so a visitor
+     who lands on /#work or / directly still sees the right labels. */
+  function paintChoose(d) {
+    if (!d) return;
+
+    var C = d.choose;
+    if (C) {
+      var brand = C.brand || 'Testlabs';
+      Array.prototype.forEach.call(document.querySelectorAll('#view-choose .choice-label > span'), function (n) {
+        n.textContent = brand;
+      });
+      [[C.work, '#view-choose .choice-work'], [C.network, '#view-choose .choice-network']].forEach(function (pair) {
+        var c = pair[0];
+        var root = document.querySelector(pair[1]);
+        if (!c || !root) return;
+        var em = root.querySelector('.choice-label > em');
+        if (em && c.label) em.textContent = c.label;
+        var note = root.querySelector('.choice-note');
+        if (note && c.note) note.textContent = c.note;
+      });
+    }
+
+    var WP = d.workPage;
+    if (!WP) return;
+    var k = document.querySelector('#view-work .kicker');
+    if (k && WP.kicker) k.textContent = WP.kicker;
+    var t = document.querySelector('#view-work .work-title');
+    if (t && WP.title) t.textContent = WP.title;
+    var intro = document.getElementById('work-intro');
+    if (intro) {
+      intro.textContent = WP.intro || '';
+      intro.hidden = !WP.intro;
+    }
+  }
+
   fetch('site.json?v=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) { render(d && d.projects); })
+    .then(function (d) {
+      render(d && d.projects);
+      paintChoose(d);
+    })
     .catch(function () { render(null); });
 
   /* ---------- start ---------- */

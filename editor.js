@@ -52,7 +52,23 @@
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
     layout: { width: 'medium', shadowPx: 6, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125 },
-    colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' }
+    colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
+    /* The choose screen: two halves, each with its own words, colours and size. */
+    choose: {
+      brand: 'Testlabs',
+      seam: '',
+      work: { label: 'Work', note: 'Projects, breakdowns, the actual work', bg: '', fg: '', scale: 100 },
+      network: { label: 'Network', note: 'Links, rates, how to reach me', bg: '', fg: '', scale: 100 }
+    },
+    /* The work screen: its own colours and sizes. */
+    workPage: {
+      kicker: 'Testlabs Work',
+      title: 'Selected work',
+      intro: '',
+      bg: '', fg: '', cardBg: '', line: '', muted: '',
+      titleScale: 100,
+      cardSize: 280
+    }
   };
 
   var GRAYS = ['#ffffff', '#f2f2f2', '#d9d9d9', '#bfbfbf', '#8f8f8f', '#707070', '#4a4a4a', '#2b2b2b', '#181818', '#0e0e0e', '#000000'];
@@ -120,6 +136,10 @@
     o.colors = Object.assign({}, d.colors, s.colors || {});
     o.work = Object.assign({}, d.work, s.work || {});
     o.work.cta = Object.assign({}, d.work.cta, (s.work && s.work.cta) || {});
+    o.choose = Object.assign({}, d.choose, s.choose || {});
+    o.choose.work = Object.assign({}, d.choose.work, (s.choose && s.choose.work) || {});
+    o.choose.network = Object.assign({}, d.choose.network, (s.choose && s.choose.network) || {});
+    o.workPage = Object.assign({}, d.workPage, s.workPage || {});
     if (!Array.isArray(o.buttons)) o.buttons = [];
     if (!Array.isArray(o.work.items)) o.work.items = [];
     return o;
@@ -238,6 +258,24 @@
     if (hv(C.mainText)) root.style.setProperty('--ink-fg', C.mainText);
     else if (hv(C.main)) root.style.setProperty('--ink-fg', onColor(C.main));
     else root.style.removeProperty('--ink-fg');
+
+    /* The choose screen and the work screen carry their own settings. */
+    var CH = S.choose || DEFAULT.choose, WP = S.workPage || DEFAULT.workPage;
+    function sc(v) { return String(Math.max(0.3, Math.min(2.5, (Number(v) || 100) / 100))); }
+    setv('--choose-seam', CH.seam);
+    setv('--choose-work-bg', CH.work.bg);
+    setv('--choose-work-fg', CH.work.fg);
+    root.style.setProperty('--choose-work-scale', sc(CH.work.scale));
+    setv('--choose-net-bg', CH.network.bg);
+    setv('--choose-net-fg', CH.network.fg);
+    root.style.setProperty('--choose-net-scale', sc(CH.network.scale));
+    setv('--work-bg', WP.bg);
+    setv('--work-fg', WP.fg);
+    setv('--work-card-bg', WP.cardBg);
+    setv('--work-line', WP.line);
+    setv('--work-muted', WP.muted);
+    root.style.setProperty('--work-title-scale', sc(WP.titleScale));
+    root.style.setProperty('--work-card-size', Math.max(160, Math.min(600, Number(WP.cardSize) || 280)) + 'px');
   }
   function paintBtn(el, bg, fg) {
     if (hv(bg)) {
@@ -371,6 +409,29 @@
     if (o) o.setAttribute('content', bio);
   }
 
+  /* The choose screen and the work screen are separate panels, so their words
+     are pushed here whenever the content changes rather than drawn by render(). */
+  function paintScreens() {
+    var CH = S.choose || DEFAULT.choose, WP = S.workPage || DEFAULT.workPage;
+    function setText(sel, txt) {
+      var n = document.querySelector(sel);
+      if (n && n.textContent !== txt) n.textContent = txt;
+    }
+    setText('#view-choose .choice-work .choice-label > span', CH.brand || '');
+    setText('#view-choose .choice-network .choice-label > span', CH.brand || '');
+    setText('#view-choose .choice-work .choice-label > em', CH.work.label || '');
+    setText('#view-choose .choice-network .choice-label > em', CH.network.label || '');
+    setText('#view-choose .choice-work .choice-note', CH.work.note || '');
+    setText('#view-choose .choice-network .choice-note', CH.network.note || '');
+    setText('#view-work .kicker', WP.kicker || '');
+    setText('#view-work .work-title', WP.title || '');
+    var intro = document.getElementById('work-intro');
+    if (intro) {
+      intro.textContent = WP.intro || '';
+      intro.hidden = !WP.intro;
+    }
+  }
+
   function txtEl(tag, cls, value, ph, showPh) {
     var el = h(tag, cls ? { class: cls } : null);
     if (value) el.textContent = value;
@@ -383,6 +444,7 @@
     applyLayout();
     document.title = S.name || 'Testlabs';
     syncMeta();
+    paintScreens();
     root.classList.toggle('editing', editing);
     app.textContent = '';
     panelEl = null;
@@ -720,7 +782,7 @@
   var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer' };
 
   function panelTabs(t, i) {
-    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }, { n: 'Fonts', f: tabPageFonts }, { n: 'Colors', f: tabPageColors }, { n: 'Screens', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -907,6 +969,55 @@
       chg(); renderInspector();
     }));
     body.appendChild(h('p', { class: 'note', text: 'To color one button, tap it on the page and open its Colors tab.' }));
+  }
+
+  /* The choose screen and the work screen. Every colour and size here is
+     independent of the network page, because they are separate panels. */
+  function tabScreens(body) {
+    var CH = S.choose, WP = S.workPage;
+
+    section(body, 'Choose screen · left half');
+    body.appendChild(h('p', { class: 'note', text: 'The WORK side. A colour left on Default follows the page colours, so set the right half darker here if that is what you want.' }));
+    body.appendChild(fText('Brand line', CH.brand, function (v) { CH.brand = v; chg(); }, { ph: 'Testlabs' }));
+    body.appendChild(fText('Label', CH.work.label, function (v) { CH.work.label = v; chg(); }, { ph: 'Work' }));
+    body.appendChild(fText('Note under the label', CH.work.note, function (v) { CH.work.note = v; chg(); }));
+    body.appendChild(fColor('Background', function () { return CH.work.bg; }, function (v) { CH.work.bg = v; }));
+    body.appendChild(fColor('Text', function () { return CH.work.fg; }, function (v) { CH.work.fg = v; }));
+    body.appendChild(fRange('Label size', 50, 250, 5, function () { return CH.work.scale; }, function (v) { CH.work.scale = v; }, '%'));
+
+    section(body, 'Choose screen · right half');
+    body.appendChild(fText('Label', CH.network.label, function (v) { CH.network.label = v; chg(); }, { ph: 'Network' }));
+    body.appendChild(fText('Note under the label', CH.network.note, function (v) { CH.network.note = v; chg(); }));
+    body.appendChild(fColor('Background', function () { return CH.network.bg; }, function (v) { CH.network.bg = v; }));
+    body.appendChild(fColor('Text', function () { return CH.network.fg; }, function (v) { CH.network.fg = v; }));
+    body.appendChild(fRange('Label size', 50, 250, 5, function () { return CH.network.scale; }, function (v) { CH.network.scale = v; }, '%'));
+
+    section(body, 'Choose screen · seam');
+    body.appendChild(fColor('Seam between the halves', function () { return CH.seam; }, function (v) { CH.seam = v; }));
+    body.appendChild(sb('Reset the choose screen', function () {
+      S.choose = clone(DEFAULT.choose);
+      chg(); renderInspector();
+    }));
+
+    section(body, 'Work screen');
+    body.appendChild(h('p', { class: 'note', text: 'Projects themselves live in site.json for now. This controls how the screen looks.' }));
+    body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
+    body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
+    body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
+    body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+    body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
+    body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
+    body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
+    body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
+    body.appendChild(fRange('Title size', 50, 250, 5, function () { return WP.titleScale; }, function (v) { WP.titleScale = v; }, '%'));
+    body.appendChild(fRange('Card width', 180, 560, 10, function () { return WP.cardSize; }, function (v) { WP.cardSize = v; }, ' px'));
+    body.appendChild(sb('Reset the work screen', function () {
+      S.workPage = clone(DEFAULT.workPage);
+      chg(); renderInspector();
+    }));
+
+    section(body, 'Back to the choose screen');
+    body.appendChild(h('p', { class: 'note', text: 'Visitors reach these screens from the left and right halves of the choose screen. Swipe, the arrow keys or the small back button move between them.' }));
   }
 
   function tabPagePublish(body) {
