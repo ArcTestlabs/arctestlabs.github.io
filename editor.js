@@ -51,13 +51,14 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450, slideMode: 'slide' },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450, slideMode: 'slide', matchBg: true },
     colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
       brand: 'Testlabs',
       layout: 'index',
       seam: '',
+      bg: '',
       dim: 0,
       hover: '',
       hoverStrength: 6,
@@ -72,7 +73,8 @@
       bg: '', fg: '', cardBg: '', line: '', muted: '',
       titleScale: 100,
       cardSize: 280,
-      scale: 100
+      scale: 100,
+      dim: 35
     }
   };
 
@@ -289,7 +291,14 @@
     setv('--choose-hover', CH.hover);
     root.style.setProperty('--choose-hover-strength', String(Math.max(0, Math.min(0.4, (Number(CH.hoverStrength) || 0) / 100))));
     root.style.setProperty('--choose-dim', String(Math.max(0, Math.min(0.8, (Number(CH.dim) || 0) / 100))));
-    setv('--work-bg', WP.bg);
+    if (L.matchBg !== false) {
+      root.style.removeProperty('--choose-page-bg');
+      setv('--work-bg', C.bg);
+    } else {
+      setv('--choose-page-bg', CH.bg);
+      setv('--work-bg', WP.bg);
+    }
+    root.style.setProperty('--work-dim', String(Math.max(0, Math.min(0.9, (Number(WP.dim) || 0) / 100))));
     setv('--work-fg', WP.fg);
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
@@ -525,7 +534,9 @@
     var style = projectsStyle();
     items.forEach(function (it, i) {
       box.appendChild(projectEl(it, i));
-      if (openIdx === i && style === 'inline') box.appendChild(detailEl(it, i, 'inline'));
+      if (openIdx === i && style === 'inline') box.appendChild(detailEl(it, i));
+      var hv = document.getElementById('view-work');
+      if (hv) hv.classList.toggle('has-open', openIdx >= 0 && style !== 'inline');
     });
     var stale = document.querySelector('.pdetail-sheet');
     if (stale) stale.remove();
@@ -1177,10 +1188,11 @@
   }
 
   /* ---------- editor: panel ---------- */
-  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project' };
+  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project', overall: 'Everything shared' };
 
   function panelTabs(t, i) {
-    if (t === 'page') return [{ n: 'Screens', f: tabScreensList }, { n: 'Overall', f: tabOverall }, { n: 'Network', f: tabPageLayout }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'overall') return [{ n: 'Look', f: tabLook }, { n: 'Type', f: tabPageFonts }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -1272,34 +1284,30 @@
           body.appendChild(fSeg('Layout', [['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'index', function (v) {
             C.layout = v; chg();
           }));
-          body.appendChild(h('p', { class: 'note', text: 'Three ways to lay the main screen out. Everything else — words, colours, metal shapes — is shared between them.' }));
-          section(body, 'Left half · WORK');
+          section(body, 'Left side · WORK');
           body.appendChild(fText('Label', C.work.label, function (v) { C.work.label = v; chg(); }, { ph: 'Work' }));
-          body.appendChild(fText('Note under the label', C.work.note, function (v) { C.work.note = v; chg(); }));
-          section(body, 'Right half · NETWORK');
+          body.appendChild(fText('Note', C.work.note, function (v) { C.work.note = v; chg(); }));
+          section(body, 'Right side · NETWORK');
           body.appendChild(fText('Label', C.network.label, function (v) { C.network.label = v; chg(); }, { ph: 'Network' }));
-          body.appendChild(fText('Note under the label', C.network.note, function (v) { C.network.note = v; chg(); }));
+          body.appendChild(fText('Note', C.network.note, function (v) { C.network.note = v; chg(); }));
         } },
-        { n: 'Halves', f: function (body) {
-          [['work', 'Left half · WORK'], ['network', 'Right half · NETWORK']].forEach(function (pair) {
+        { n: 'Sides', f: function (body) {
+          [['work', 'Left side · WORK'], ['network', 'Right side · NETWORK']].forEach(function (pair) {
             var half = C[pair[0]];
             section(body, pair[1]);
             body.appendChild(fPicture('choose', function () { return half.image; }, function (p) { half.image = p; },
-              'The metal shape for this half. It is drawn full size, so it lines up with the other half across the seam.'));
-            body.appendChild(fColor('Background', function () { return half.bg; }, function (v) { half.bg = v; }));
+              'The metal shape for this side. Drawn full size, and kept transparent.'));
             body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
             body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
           });
         } },
-        { n: 'Hover & seam', f: function (body) {
+        { n: 'Hover', f: function (body) {
           section(body, 'Hover highlight');
-          body.appendChild(h('p', { class: 'note', text: 'The wash that follows the mouse over a half.' }));
+          body.appendChild(h('p', { class: 'note', text: 'The wash that follows the mouse over a side.' }));
           body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
           body.appendChild(fRange('Strength', 0, 40, 1, function () { return C.hoverStrength; }, function (v) { C.hoverStrength = v; }, '%'));
-          section(body, 'Seam');
-          body.appendChild(fColor('Seam colour', function () { return C.seam; }, function (v) { C.seam = v; }));
           section(body, 'Picture');
-          body.appendChild(fRange('Dim the halves', 0, 80, 5, function () { return C.dim; }, function (v) { C.dim = v; }, '%'));
+          body.appendChild(fRange('Dim the sides', 0, 80, 5, function () { return C.dim; }, function (v) { C.dim = v; }, '%'));
         } }
       ];
     }
@@ -1314,7 +1322,7 @@
           body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
         } },
         { n: 'Colours', f: function (body) {
-          body.appendChild(fColor('Background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+          body.appendChild(h('p', { class: 'note', text: 'The page background comes from Overall when "one background" is ticked.' }));
           body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
           body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
           body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
@@ -1322,12 +1330,14 @@
         } },
         { n: 'Size', f: function (body) {
           body.appendChild(fRange('Screen scale', 60, 180, 5, function () { return WP.scale; }, function (v) { WP.scale = v; }, '%'));
-          body.appendChild(h('p', { class: 'note', text: 'Zooms the whole work screen, the same way the network screen scales: everything grows together and the grid re-flows.' }));
+          body.appendChild(h('p', { class: 'note', text: 'Zooms the whole work screen: everything grows together and the grid re-flows.' }));
+          section(body, 'While a project is open');
+          body.appendChild(fRange('Fade the grid', 0, 90, 5, function () { return WP.dim; }, function (v) { WP.dim = v; }, '%'));
+          body.appendChild(h('p', { class: 'note', text: 'How much the cards behind fade while a project is open. 0% leaves them fully visible.' }));
           section(body, 'Opening a project');
           body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
             ensureProjects().openStyle = v; chg();
           }));
-          body.appendChild(h('p', { class: 'note', text: 'Sheet covers the grid and closes back to it. In place grows the card where it sits.' }));
         } }
       ];
     }
@@ -1449,12 +1459,9 @@
 
   function tabPageColors(body) {
     var C = S.colors;
-    section(body, 'Base');
-    body.appendChild(fSeg('Starting colors', [['auto', 'Device'], ['light', 'Light'], ['dark', 'Dark']], S.layout.theme, function (v) { S.layout.theme = v; chg(); }));
-    body.appendChild(h('p', { class: 'note', text: 'Solid colors only. Everything starts as grayscale. Pick any color below, or tap Default to go back.' }));
-    section(body, 'Page');
-    body.appendChild(fColor('Page background', function () { return C.bg; }, function (v) { C.bg = v; }));
-    body.appendChild(fColor('Empty picture area', function () { return C.placeholder; }, function (v) { C.placeholder = v; }));
+    section(body, 'Theme');
+    body.appendChild(fSeg('Device theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], S.layout.theme, function (v) { S.layout.theme = v; chg(); }));
+    body.appendChild(h('p', { class: 'note', text: 'This only picks which palette the site uses. It is not the background colour — that is above.' }));
     section(body, 'Text');
     body.appendChild(fColor('Name and titles', function () { return C.head; }, function (v) { C.head = v; }));
     body.appendChild(fColor('Text', function () { return C.text; }, function (v) { C.text = v; }));
@@ -1462,8 +1469,6 @@
     section(body, 'Boxes');
     body.appendChild(fColor('Cards and boxes', function () { return C.card; }, function (v) { C.card = v; }));
     body.appendChild(fColor('Borders', function () { return C.line; }, function (v) { C.line = v; }));
-    section(body, 'Shadow');
-    body.appendChild(fColor('Shadow color', function () { return C.shadow; }, function (v) { C.shadow = v; }));
     section(body, 'Buttons');
     body.appendChild(fColor('Button fill', function () { return C.btn; }, function (v) { C.btn = v; }));
     body.appendChild(fColor('Button text', function () { return C.btnText; }, function (v) { C.btnText = v; }));
@@ -1474,195 +1479,6 @@
       Object.keys(C).forEach(function (k) { C[k] = ''; });
       chg(); renderInspector();
     }));
-    body.appendChild(h('p', { class: 'note', text: 'To color one button, tap it on the page and open its Colors tab.' }));
-  }
-
-  /* ---------- the slide curve ---------- */
-  var EASE_PRESETS = [
-    ['linear', 'Linear', 'linear'],
-    ['ease', 'Ease', 'ease'],
-    ['in', 'In', 'ease-in'],
-    ['out', 'Out', 'ease-out'],
-    ['inout', 'In out', 'ease-in-out'],
-    ['custom', 'Custom', '']
-  ];
-
-  function presetOf(v) {
-    for (var i = 0; i < EASE_PRESETS.length; i++) {
-      if (EASE_PRESETS[i][2] && EASE_PRESETS[i][2] === v) return EASE_PRESETS[i][0];
-    }
-    return /cubic-bezier/.test(v || '') ? 'custom' : 'ease';
-  }
-
-  function bezierParts(v) {
-    var m = /cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(v || '');
-    return m ? [+m[1], +m[2], +m[3], +m[4]] : [0.22, 0.61, 0.36, 1];
-  }
-
-  function round2(n) { return Math.round(n * 100) / 100; }
-
-  function fBezier() {
-    var NS = 'http://www.w3.org/2000/svg';
-    var box = h('div', { class: 'bz' });
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 200 200');
-    svg.setAttribute('class', 'bzsvg');
-
-    function el(name, attrs) {
-      var n = document.createElementNS(NS, name);
-      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-      return n;
-    }
-
-    var grid = el('rect', { x: 0, y: 0, width: 200, height: 200, class: 'bz-grid' });
-    var mid = el('line', { x1: 0, y1: 100, x2: 200, y2: 100, class: 'bz-grid' });
-    var h1 = el('line', { x1: 0, y1: 200, x2: 0, y2: 200, class: 'bz-handle' });
-    var h2 = el('line', { x1: 200, y1: 0, x2: 200, y2: 0, class: 'bz-handle' });
-    var curve = el('path', { class: 'bz-curve', d: '' });
-    var d1 = el('circle', { r: 9, class: 'bz-dot', cx: 0, cy: 200 });
-    var d2 = el('circle', { r: 9, class: 'bz-dot', cx: 200, cy: 0 });
-    [grid, mid, h1, h2, curve, d1, d2].forEach(function (n) { svg.appendChild(n); });
-
-    var read = h('div', { class: 'bz-read' });
-    box.appendChild(svg);
-    box.appendChild(read);
-
-    var cur = bezierParts(S.layout.slideEase);
-
-    function paint() {
-      var x1 = cur[0] * 200, y1 = 200 - cur[1] * 200;
-      var x2 = cur[2] * 200, y2 = 200 - cur[3] * 200;
-      h1.setAttribute('x2', x1); h1.setAttribute('y2', y1);
-      h2.setAttribute('x2', x2); h2.setAttribute('y2', y2);
-      d1.setAttribute('cx', x1); d1.setAttribute('cy', y1);
-      d2.setAttribute('cx', x2); d2.setAttribute('cy', y2);
-      curve.setAttribute('d', 'M0,200 C' + x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' 200,0');
-      read.textContent = 'cubic-bezier(' + round2(cur[0]) + ', ' + round2(cur[1]) + ', ' +
-        round2(cur[2]) + ', ' + round2(cur[3]) + ')';
-    }
-
-    function commit() {
-      S.layout.slideEase = 'cubic-bezier(' + round2(cur[0]) + ',' + round2(cur[1]) + ',' +
-        round2(cur[2]) + ',' + round2(cur[3]) + ')';
-      changed();
-      render();
-      renderInspector();
-    }
-
-    function grab(which) {
-      return function (e) {
-        e.preventDefault();
-        var r = svg.getBoundingClientRect();
-        function move(ev) {
-          var x = (ev.clientX - r.left) / r.width;
-          var y = 1 - (ev.clientY - r.top) / r.height;
-          x = Math.max(0, Math.min(1, x));
-          y = Math.max(0, Math.min(1, y));
-          if (which === 1) { cur[0] = x; cur[1] = y; } else { cur[2] = x; cur[3] = y; }
-          paint();
-        }
-        function up() {
-          window.removeEventListener('pointermove', move);
-          window.removeEventListener('pointerup', up);
-          commit();
-        }
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
-      };
-    }
-    d1.addEventListener('pointerdown', grab(1));
-    d2.addEventListener('pointerdown', grab(2));
-
-    paint();
-    return box;
-  }
-
-  function syncSwitch() {
-    var cur = document.documentElement.getAttribute('data-view') || 'choose';
-    Array.prototype.forEach.call(document.querySelectorAll('.vswitch button'), function (b) {
-      b.classList.toggle('on', b.getAttribute('data-go') === cur);
-    });
-  }
-
-  /* The choose screen and the work screen. Every colour and size here is
-     independent of the network page, because they are separate panels. */
-  /* Everything that is shared by all three screens lives here: the shadow, the
-     fonts, the colours and how the screens move between each other. */
-  function tabOverall(body) {
-    var L = S.layout, C = S.colors;
-    section(body, 'Shadow, everywhere');
-    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
-    body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
-    body.appendChild(h('p', { class: 'note', text: 'One distance for the main screen, the work screen and the network screen.' }));
-    tabPageFonts(body);
-    tabPageColors(body);
-    tabScreens(body);
-  }
-
-  /* The three screens, listed. Picking one opens its settings in this panel and
-     leaves the page exactly where it is. */
-  function tabScreensList(body) {
-    body.appendChild(h('p', { class: 'note', text: 'Pick a screen to edit it here. The page does not move.' }));
-    [['screenChoose', 'Main screen', 'Both halves, the seam, the hover wash'],
-     ['screenWork', 'Work screen', 'The projects grid and how a project opens'],
-     ['page', 'Network screen', 'The link page: banner, buttons, colours']].forEach(function (p) {
-      var on = p[0] === 'page' ? !sel : !!(sel && sel.t === p[0]);
-      body.appendChild(h('button', {
-        class: 'sbtn screenbtn' + (on ? ' primary' : ''), type: 'button',
-        onclick: function () {
-          if (p[0] === 'page') select(null); else select(p[0], 0);
-        }
-      }, h('b', { text: p[1] }), h('small', { text: p[2] })));
-    });
-    body.appendChild(h('p', { class: 'note', text: 'The Main / Work / Network chips above the tabs do the same thing from anywhere.' }));
-  }
-
-  /* Motion only: the panels' settings now live on the screens themselves. */
-  function tabScreens(body) {
-    section(body, 'Between screens');
-    body.appendChild(fSeg('Style', [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom']], S.layout.slideMode || 'slide', function (v) {
-      S.layout.slideMode = v;
-      /* set the attribute now: applying the layout is deferred to the next
-         frame, and placement has to read the new mode immediately */
-      document.documentElement.setAttribute('data-slide', v);
-      chg();
-      if (window.__testlabsPlace) {
-        window.__testlabsPlace(document.documentElement.getAttribute('data-view') || 'choose');
-      }
-      renderInspector();
-    }));
-    body.appendChild(h('p', { class: 'note', text: 'Slide pushes the screens sideways. Fade cross-dissolves. Zoom settles in from slightly smaller.' }));
-    section(body, 'Slide between screens');
-    body.appendChild(fSeg('Curve',
-      EASE_PRESETS.map(function (p) { return [p[0], p[1]]; }),
-      presetOf(S.layout.slideEase),
-      function (v) {
-        var p = null, k;
-        for (k = 0; k < EASE_PRESETS.length; k++) if (EASE_PRESETS[k][0] === v) p = EASE_PRESETS[k];
-        if (p && p[2]) { S.layout.slideEase = p[2]; chg(); renderInspector(); }
-      }));
-    body.appendChild(fBezier());
-    body.appendChild(h('p', { class: 'note', text: 'Drag the two dots to shape the curve. Linear feels mechanical; ease out settles gently.' }));
-    body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) { S.layout.slideDur = v; }, ' ms'));
-
-    section(body, 'Reset');
-    body.appendChild(sb('Reset the main screen colours', function () {
-      ['work', 'network'].forEach(function (k) {
-        S.choose[k].bg = '';
-        S.choose[k].fg = '';
-        S.choose[k].scale = 100;
-      });
-      S.choose.seam = '';
-      S.choose.hover = '';
-      S.choose.hoverStrength = 6;
-      S.choose.dim = 0;
-      chg(); renderInspector();
-    }));
-    body.appendChild(sb('Reset the work screen', function () {
-      S.workPage = clone(DEFAULT.workPage);
-      chg(); renderInspector();
-    }));
-    body.appendChild(h('p', { class: 'note', text: 'Main screen and Work screen settings are on those screens: pick them in the Main / Work / Network switch.' }));
   }
 
   function tabPagePublish(body) {
@@ -1692,6 +1508,7 @@
     if (t === 'btn') title = S.buttons[i].label || 'Untitled';
     else if (t === 'card') title = 'Card ' + (i + 1);
     else if (t === 'project') title = (ensureProjects().items[i] || {}).title || 'Project ' + (i + 1);
+    else if (t === 'overall') title = 'Everything shared';
     else if (t === 'screenChoose') title = 'Main screen';
     else if (t === 'screenWork') title = 'Work screen';
     else if (t === 'cta') title = S.work.cta.label || 'Button';
@@ -2100,11 +1917,11 @@
     inspTabs = h('div', { class: 'tabs', role: 'tablist' });
     inspBody = h('div', { class: 'insp-body' });
     screenswEl = h('div', { class: 'screensw chrome', role: 'group', 'aria-label': 'Screens' });
-    [['Main', 'screenChoose', 'choose'], ['Work', 'screenWork', 'work'], ['Network', 'page', 'network']].forEach(function (p) {
+    [['Overall', 'overall', null], ['Main', 'screenChoose', 'choose'], ['Work', 'screenWork', 'work'], ['Network', 'page', 'network']].forEach(function (p) {
       var b = h('button', {
         type: 'button', text: p[0],
         onclick: function () {
-          if (window.__testlabsGo) window.__testlabsGo(p[2]);
+          if (p[2] && window.__testlabsGo) window.__testlabsGo(p[2]);
           if (p[1] === 'page') select(null); else select(p[1], 0);
         }
       });
@@ -2244,4 +2061,172 @@
     app.classList.remove('loading');
     if (location.hash === '#edit') enterEdit();
   });
+  /* ---------- restored: motion helpers, Overall and Motion tabs ---------- */
+  var EASE_PRESETS = [
+    ['linear', 'Linear', 'linear'],
+    ['ease', 'Ease', 'ease'],
+    ['in', 'In', 'ease-in'],
+    ['out', 'Out', 'ease-out'],
+    ['inout', 'In out', 'ease-in-out'],
+    ['custom', 'Custom', '']
+  ];
+
+  function presetOf(v) {
+    for (var i = 0; i < EASE_PRESETS.length; i++) {
+      if (EASE_PRESETS[i][2] && EASE_PRESETS[i][2] === v) return EASE_PRESETS[i][0];
+    }
+    return /cubic-bezier/.test(v || '') ? 'custom' : 'ease';
+  }
+
+  function bezierParts(v) {
+    var m = /cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(v || '');
+    return m ? [+m[1], +m[2], +m[3], +m[4]] : [0.22, 0.61, 0.36, 1];
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  function fBezier() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var box = h('div', { class: 'bz' });
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 200 200');
+    svg.setAttribute('class', 'bzsvg');
+
+    function el(name, attrs) {
+      var n = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      return n;
+    }
+
+    var grid = el('rect', { x: 0, y: 0, width: 200, height: 200, class: 'bz-grid' });
+    var mid = el('line', { x1: 0, y1: 100, x2: 200, y2: 100, class: 'bz-grid' });
+    var h1 = el('line', { x1: 0, y1: 200, x2: 0, y2: 200, class: 'bz-handle' });
+    var h2 = el('line', { x1: 200, y1: 0, x2: 200, y2: 0, class: 'bz-handle' });
+    var curve = el('path', { class: 'bz-curve', d: '' });
+    var d1 = el('circle', { r: 9, class: 'bz-dot', cx: 0, cy: 200 });
+    var d2 = el('circle', { r: 9, class: 'bz-dot', cx: 200, cy: 0 });
+    [grid, mid, h1, h2, curve, d1, d2].forEach(function (n) { svg.appendChild(n); });
+
+    var read = h('div', { class: 'bz-read' });
+    box.appendChild(svg);
+    box.appendChild(read);
+
+    var cur = bezierParts(S.layout.slideEase);
+
+    function paint() {
+      var x1 = cur[0] * 200, y1 = 200 - cur[1] * 200;
+      var x2 = cur[2] * 200, y2 = 200 - cur[3] * 200;
+      h1.setAttribute('x2', x1); h1.setAttribute('y2', y1);
+      h2.setAttribute('x2', x2); h2.setAttribute('y2', y2);
+      d1.setAttribute('cx', x1); d1.setAttribute('cy', y1);
+      d2.setAttribute('cx', x2); d2.setAttribute('cy', y2);
+      curve.setAttribute('d', 'M0,200 C' + x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' 200,0');
+      read.textContent = 'cubic-bezier(' + round2(cur[0]) + ', ' + round2(cur[1]) + ', ' +
+        round2(cur[2]) + ', ' + round2(cur[3]) + ')';
+    }
+
+    function commit() {
+      S.layout.slideEase = 'cubic-bezier(' + round2(cur[0]) + ',' + round2(cur[1]) + ',' +
+        round2(cur[2]) + ',' + round2(cur[3]) + ')';
+      changed();
+      render();
+      renderInspector();
+    }
+
+    function grab(which) {
+      return function (e) {
+        e.preventDefault();
+        var r = svg.getBoundingClientRect();
+        function move(ev) {
+          var x = (ev.clientX - r.left) / r.width;
+          var y = 1 - (ev.clientY - r.top) / r.height;
+          x = Math.max(0, Math.min(1, x));
+          y = Math.max(0, Math.min(1, y));
+          if (which === 1) { cur[0] = x; cur[1] = y; } else { cur[2] = x; cur[3] = y; }
+          paint();
+        }
+        function up() {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          commit();
+        }
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      };
+    }
+    d1.addEventListener('pointerdown', grab(1));
+    d2.addEventListener('pointerdown', grab(2));
+
+    paint();
+    return box;
+  }
+
+  function syncSwitch() {
+    var want = sel ? sel.t : 'page';
+    Array.prototype.forEach.call(document.querySelectorAll('.screensw button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-screen') === want);
+    });
+  }
+
+  /* Everything shared by every screen. */
+  function tabLook(body) {
+    var L = S.layout, C = S.colors;
+    section(body, 'Background');
+    body.appendChild(fColor('Background colour', function () { return C.bg; }, function (v) { C.bg = v; }));
+    body.appendChild(fSwitch('Use one background on every screen', L.matchBg !== false, function (v) {
+      L.matchBg = v; chg(); renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Ticked: main, work and network share this background. Unticked: each screen can keep its own.' }));
+    body.appendChild(fColor('Empty picture area', function () { return C.placeholder; }, function (v) { C.placeholder = v; }));
+    section(body, 'Shadow, everywhere');
+    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
+    body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
+    body.appendChild(h('p', { class: 'note', text: 'One distance and one colour for the main, work and network screens.' }));
+    tabPageColors(body);
+  }
+
+  /* Motion between the three screens. */
+  function tabScreens(body) {
+    section(body, 'Between screens');
+    body.appendChild(fSeg('Style', [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom']], S.layout.slideMode || 'slide', function (v) {
+      S.layout.slideMode = v;
+      document.documentElement.setAttribute('data-slide', v);
+      chg();
+      if (window.__testlabsPlace) {
+        window.__testlabsPlace(document.documentElement.getAttribute('data-view') || 'choose');
+      }
+      renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Slide pushes the screens sideways. Fade cross-dissolves. Zoom settles in from slightly smaller.' }));
+    section(body, 'Curve');
+    body.appendChild(fSeg('Easing',
+      EASE_PRESETS.map(function (p) { return [p[0], p[1]]; }),
+      presetOf(S.layout.slideEase),
+      function (v) {
+        var p = null, k;
+        for (k = 0; k < EASE_PRESETS.length; k++) if (EASE_PRESETS[k][0] === v) p = EASE_PRESETS[k];
+        if (p && p[2]) { S.layout.slideEase = p[2]; chg(); renderInspector(); }
+      }));
+    body.appendChild(fBezier());
+    body.appendChild(h('p', { class: 'note', text: 'Drag the two dots to shape the curve.' }));
+    body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) { S.layout.slideDur = v; }, ' ms'));
+    section(body, 'Reset');
+    body.appendChild(sb('Reset the main screen colours', function () {
+      ['work', 'network'].forEach(function (k) {
+        S.choose[k].bg = '';
+        S.choose[k].fg = '';
+        S.choose[k].scale = 100;
+      });
+      S.choose.hover = '';
+      S.choose.hoverStrength = 6;
+      S.choose.dim = 0;
+      chg(); renderInspector();
+    }));
+    body.appendChild(sb('Reset the work screen', function () {
+      S.workPage = clone(DEFAULT.workPage);
+      chg(); renderInspector();
+    }));
+  }
+
+
 })();

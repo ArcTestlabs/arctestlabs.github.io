@@ -1352,3 +1352,10 @@ html, body { overscroll-behavior: none; }
 /* never let a full grid overflow the screen */
 .projects { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
 .work-page { width: 100%; }
+
+/* the choose screen can carry its own background when matching is off */
+.choose { background-color: var(--choose-page-bg, var(--bg)); }
+
+/* cards behind an open project fade instead of vanishing */
+#view-work .work-page { transition: opacity .35s ease; }
+#view-work.has-open .work-page { opacity: calc(1 - var(--work-dim, .35)); }

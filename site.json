@@ -103,7 +103,8 @@
     "font": "sans",
     "slideEase": "cubic-bezier(.22,.61,.36,1)",
     "slideDur": 450,
-    "slideMode": "slide"
+    "slideMode": "slide",
+    "matchBg": true
   },
   "colors": {
     "bg": "#181818",
@@ -173,7 +174,8 @@
     "dim": 0,
     "hover": "",
     "hoverStrength": 6,
-    "layout": "index"
+    "layout": "index",
+    "bg": ""
   },
   "workPage": {
     "kicker": "Testlabs Work",
@@ -186,6 +188,7 @@
     "muted": "",
     "titleScale": 100,
     "cardSize": 280,
-    "scale": 100
+    "scale": 100,
+    "dim": 35
   }
 }
