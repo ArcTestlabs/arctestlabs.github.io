@@ -1580,6 +1580,10 @@ html, body { overscroll-behavior: none; }
 .ld-run { display: inline-block; animation: ldrun 28s linear infinite; }
 @keyframes ldrun { to { transform: translateX(-50%); } }
 
+/* The cursor is TWO sibling layers, never parent and child: a mixed element
+   cannot have a readable label inside it, because the child inherits the blend.
+   .ld-cur    = the box (background, border, shadow, blend)
+   .ld-cur-txt = the label (text only, own blend) */
 .ld-cur {
   position: fixed;
   left: 0;
@@ -1587,26 +1591,42 @@ html, body { overscroll-behavior: none; }
   width: 14px;
   height: 14px;
   margin: -7px 0 0 -7px;
-  background: #fff;
-  mix-blend-mode: difference;
+  box-sizing: border-box;
+  background: var(--cur-bg, #fff);
+  border: var(--cur-border, none);
+  box-shadow: var(--cur-shadow, none);
+  mix-blend-mode: var(--cur-blend, difference);
   pointer-events: none;
   z-index: 99;
   display: none;
-  transition: width .2s, height .2s;
+  transition: width .2s, height .2s, background-color .2s, border-color .2s, box-shadow .2s;
 }
 .ld-cur.big { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
-.ld-cur.big::after {
-  content: "OPEN";
-  position: absolute;
-  inset: 0;
-  display: grid;
+
+.ld-cur-txt {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: none;
   place-items: center;
-  color: #000;
+  pointer-events: none;
+  z-index: 100;
+  white-space: nowrap;
+  color: var(--cur-text, #fff);
+  mix-blend-mode: var(--cur-text-blend, difference);
   font-family: var(--font-head);
   font-size: 15px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity .2s ease, color .2s ease;
 }
+.ld-cur-txt.big { opacity: 1; }
+
 @media (pointer: fine) {
   .ld-cur { display: block; }
+  .ld-cur-txt { display: grid; }
   .ld-card { cursor: none; }
 }
 
@@ -1667,7 +1687,7 @@ html:not(.wk-done) .projects .project {
 .to-choose svg, .pdetail-close svg { pointer-events: none; }
 
 /* one cursor for the whole site */
-.ld-cur.big::after { content: attr(data-label); }
+/* the label is its own layer now — see .ld-cur-txt above */
 
 /* one ticker for the whole site, under the screen strip */
 .gtick {

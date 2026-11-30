@@ -669,7 +669,8 @@
     var cursorOn = ldFlag(LD, 'customCursor', true);
     var bothOn = (LD.cards || []).every(function (c) { return c.cursorOn !== false; });
     if (cursorOn && bothOn) {
-      grid.setAttribute('data-cursor', LD.cursorCardLabel || LD.cursorLabel || 'HIRE');
+      grid.setAttribute('data-cursor', 'invert');
+      grid.setAttribute('data-cursor-label', LD.cursorCardLabel || LD.cursorLabel || 'HIRE');
     }
     (LD.cards || []).forEach(function (c, k) {
       var card = h('a', {
@@ -684,7 +685,8 @@
         card.appendChild(mi);
       }
       if (cursorOn && c.cursorOn !== false && !bothOn) {
-        card.setAttribute('data-cursor', c.cursorText || LD.cursorLabel || 'HIRE');
+        card.setAttribute('data-cursor', c.cursorStyle || 'invert');
+        card.setAttribute('data-cursor-label', c.cursorText || LD.cursorLabel || 'HIRE');
       }
       card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
       card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
@@ -740,20 +742,87 @@
   }
 
   /* ---------- one cursor and one ticker for the whole site ---------- */
-  var gCur = null;
+  var gCur = null, gTxt = null;
+  /* ---------- cursor styles: edit this object, nothing else ----------
+     Every property drives the cursor through CSS variables:
+       bg/blend/border/shadow .... the box layer  (.ld-cur)
+       text/textBlend ............ the label layer (.ld-cur-txt)
+
+     NOTE on `invert`: the label is a separate layer composited ON TOP of the
+     blended box. With mix-blend-mode: difference, black is a no-op, so a #000
+     label would be invisible — which is exactly the old bug. White + difference
+     reproduces the exact pixels the single-layer cursor had before. */
+  var CURSOR_STYLES = {
+    invert: { bg: '#fff', blend: 'difference', border: 'none', shadow: 'none', text: '#fff', textBlend: 'difference' },
+    solid: { bg: '#fff', blend: 'normal', border: '2px solid #000', shadow: '3px 3px 0 #000', text: '#000', textBlend: 'normal' },
+    black: { bg: '#000', blend: 'normal', border: '2px solid #fff', shadow: '3px 3px 0 #fff', text: '#fff', textBlend: 'normal' },
+    accent: { bg: '#ff3b3b', blend: 'normal', border: '2px solid #000', shadow: '3px 3px 0 #000', text: '#000', textBlend: 'normal' }
+  };
+  var CURSOR_DEFAULT = 'invert';
+
+  function cursorStyleOf(name) {
+    return CURSOR_STYLES[name] || CURSOR_STYLES[CURSOR_DEFAULT];
+  }
+
+  /* data-cursor="solid"        -> style (label from data-cursor-label)
+     data-cursor="HIRE"         -> old markup: unknown style, so it is the label
+     data-cursor-label="HIRE"   -> label only, default style */
+  function cursorTarget(node) {
+    while (node && node.nodeType === 1) {
+      var style = node.getAttribute('data-cursor');
+      var label = node.getAttribute('data-cursor-label');
+      if (style != null || label != null) {
+        var known = style && CURSOR_STYLES[style] ? style : '';
+        var text = label != null ? label : (known ? '' : (style || ''));
+        return { style: known || CURSOR_DEFAULT, label: text || '' };
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function paintCursor(t) {
+    if (!gCur) return;
+    var st = cursorStyleOf(t && t.style);
+    gCur.style.setProperty('--cur-bg', st.bg);
+    gCur.style.setProperty('--cur-blend', st.blend || 'normal');
+    gCur.style.setProperty('--cur-border', st.border || 'none');
+    gCur.style.setProperty('--cur-shadow', st.shadow || 'none');
+    if (gTxt) {
+      gTxt.style.setProperty('--cur-text', st.text);
+      gTxt.style.setProperty('--cur-text-blend', st.textBlend || 'normal');
+    }
+  }
+
+  function showCursorTarget(t) {
+    if (!gCur) return;
+    paintCursor(t);
+    gCur.classList.toggle('big', !!t);
+    if (gTxt) {
+      var text = t ? (t.label || '') : '';
+      gTxt.textContent = text;
+      gTxt.classList.toggle('big', !!t && !!text);
+    }
+  }
+
   function syncCursor() {
     var LD = S.landing || DEFAULT.landing;
     var on = ldFlag(LD, 'customCursor', true);
     if (!on) {
       if (gCur) { gCur.remove(); gCur = null; }
+      if (gTxt) { gTxt.remove(); gTxt = null; }
       document.documentElement.classList.remove('ld-has-cursor');
       return;
     }
     if (!gCur) {
       gCur = h('div', { class: 'ld-cur', 'aria-hidden': 'true' });
       document.body.appendChild(gCur);
+      gTxt = h('div', { class: 'ld-cur-txt', 'aria-hidden': 'true' });
+      document.body.appendChild(gTxt);
+      paintCursor(null);
     }
     gCur.style.display = editing ? 'none' : '';
+    if (gTxt) gTxt.style.display = editing ? 'none' : '';
     document.documentElement.classList.add('ld-has-cursor');
   }
 
@@ -802,14 +871,23 @@
     }
     if (!ldCursorBound && !TOUCH) {
       ldCursorBound = true;
-      document.addEventListener('mousemove', function (e) {
-        var cu = document.querySelector('.ld-cur');
-        if (!cu) return;
-        cu.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
-        var t = e.target && e.target.closest ? e.target.closest('[data-cursor]') : null;
-        cu.classList.toggle('big', !!t);
-        cu.setAttribute('data-label', t ? (t.getAttribute('data-cursor') || '') : '');
-      });
+      function moveCursor(x, y) {
+        var tf = 'translate3d(' + x + 'px,' + y + 'px,0)';
+        if (gCur) gCur.style.transform = tf;
+        if (gTxt) gTxt.style.transform = tf;
+      }
+      document.addEventListener('pointermove', function (e) {
+        moveCursor(e.clientX, e.clientY);
+      }, { passive: true });
+      /* delegated: works for elements the page creates later */
+      document.addEventListener('pointerover', function (e) {
+        var t = cursorTarget(e.target);
+        moveCursor(e.clientX, e.clientY);
+        showCursorTarget(t);
+      }, { passive: true });
+      document.addEventListener('pointerout', function (e) {
+        showCursorTarget(cursorTarget(e.relatedTarget));
+      }, { passive: true });
     }
     var n = document.querySelector('.ld-clk');
     if (n) {
@@ -862,7 +940,8 @@
       paintBtn(bel, bt.bg, bt.fg);
       if (/^https?:/i.test(safeUrl(bt.url || ''))) { bel.target = '_blank'; bel.rel = 'noopener noreferrer'; }
       if (ldFlag(LDw, 'customCursor', true) && bt.cursorOn) {
-        bel.setAttribute('data-cursor', bt.cursorText || LDw.cursorLabel || 'HIRE');
+        bel.setAttribute('data-cursor', bt.cursorStyle || 'invert');
+        bel.setAttribute('data-cursor-label', bt.cursorText || LDw.cursorLabel || 'HIRE');
       }
       foot.appendChild(wrap('workBtn', bi, 'Button: ' + short(bt.label, 16), bel));
     });
@@ -1333,7 +1412,9 @@
     S.buttons.forEach(function (b, i) {
       var be = buttonEl(b, i);
       if (!editing && b.cursorOn) {
-        be.setAttribute('data-cursor', b.cursorText || (S.landing && S.landing.cursorLabel) || 'HIRE');
+        var cst = b.cursorStyle || (/professional/i.test(b.label || '') ? 'solid' : 'invert');
+        be.setAttribute('data-cursor', cst);
+        be.setAttribute('data-cursor-label', b.cursorText || (S.landing && S.landing.cursorLabel) || 'HIRE');
       }
       links.appendChild(be);
     });
@@ -1924,6 +2005,9 @@
         section(body, 'Cursor');
         body.appendChild(fSwitch('Custom cursor on this button', !!wb.cursorOn, function (v) { wb.cursorOn = v; chg(); renderInspector(); }));
         body.appendChild(fText('Cursor text', wb.cursorText, function (v) { wb.cursorText = v; chg(); }, { ph: 'HIRE' }));
+        body.appendChild(fSeg('Cursor style', [['invert', 'Invert'], ['solid', 'Solid white'], ['black', 'Solid black'], ['accent', 'Accent']], wb.cursorStyle || 'invert', function (v) {
+          wb.cursorStyle = v; chg();
+        }));
         section(body, 'Style');
         body.appendChild(fSeg('Style', [['normal', 'Normal'], ['main', 'Main (filled)']], wb.style || 'normal', function (v) { wb.style = v; chg(); }));
         tabItemColors(body, wb, 'button');
@@ -1994,6 +2078,9 @@
     section(body, 'Cursor');
     body.appendChild(fSwitch('Custom cursor on this button', !!b.cursorOn, function (v) { b.cursorOn = v; chg(); renderInspector(); }));
     body.appendChild(fText('Cursor text', b.cursorText, function (v) { b.cursorText = v; chg(); }, { ph: 'HIRE' }));
+    body.appendChild(fSeg('Cursor style', [['invert', 'Invert'], ['solid', 'Solid white'], ['black', 'Solid black'], ['accent', 'Accent']], b.cursorStyle || 'invert', function (v) {
+      b.cursorStyle = v; chg();
+    }));
     section(body, 'Style');
     body.appendChild(fSeg('Style', [['normal', 'Normal'], ['main', 'Main (filled)']], b.style, function (v) { b.style = v; chg(); }));
     arrange(body, S.buttons, i, 'button');
