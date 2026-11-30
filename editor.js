@@ -1010,7 +1010,7 @@
     card.style.transformOrigin = 'center center';
     card.style.willChange = 'transform';
     card.style.transition = 'none';
-    card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
+    card.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
     sheet.classList.add('growing');
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -1042,16 +1042,20 @@
     }
 
     /* the same move as opening, played backwards, in the same time */
-    var scale = Math.max(0.05, to.width / from.width);
+    var sx = to.width / from.width;
+    var sy = to.height / from.height;
+    var scale = Math.max(0.05, Math.min(sx, sy));
     var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
     var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
 
     sheet.classList.add('closing');
     card.style.transformOrigin = 'center center';
-    card.style.willChange = 'transform, opacity';
-    card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1), opacity .38s ease';
-    card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
-    card.style.opacity = '0.2';
+    card.style.willChange = 'transform';
+    /* The card stays hidden until the last frame. The sheet is opaque and ends
+       exactly on the card's rectangle, so swapping them cannot be seen: no
+       empty slot in the grid, and no second card showing through the sheet. */
+    card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1)';
+    card.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + Math.max(0.05, sx) + ',' + Math.max(0.05, sy) + ')';
 
     var done = false;
     function finish() {
