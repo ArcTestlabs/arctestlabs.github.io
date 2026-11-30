@@ -1412,7 +1412,7 @@ html, body { overscroll-behavior: none; }
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--ld-bg, #0e0e0e);
+  background: var(--ld-bg, var(--bg));
   color: var(--ld-ink, #ffffff);
   font-family: var(--ld-font-main, var(--font-head));
   overflow: hidden;

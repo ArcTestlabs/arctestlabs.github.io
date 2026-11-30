@@ -84,8 +84,9 @@
         customCursor: true, ticker: true
       },
       customCursor: true,
-      cursorCardLabel: 'OPEN',
-      cursorCtaLabel: 'VIEW',
+      cursorLabel: 'HIRE',
+      cursorCardLabel: '',
+      cursorCtaLabel: '',
       ctaCursor: true,
       ticker: true,
       tickerEverywhere: true,
@@ -614,6 +615,11 @@
         LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' }))));
 
     var grid = h('div', { class: 'ld-grid' });
+    /* the whole grid is one cursor zone, so moving Work -> Network never
+       drops out of the open state */
+    if (ldFlag(LD, 'customCursor', true)) {
+      grid.setAttribute('data-cursor', LD.cursorCardLabel || LD.cursorLabel || 'HIRE');
+    }
     (LD.cards || []).forEach(function (c, k) {
       var card = h('a', {
         class: 'ld-card ' + (k === 0 ? 'l' : 'r'),
@@ -626,7 +632,6 @@
         if (c.imagePosition) mi.style.objectPosition = c.imagePosition;
         card.appendChild(mi);
       }
-      if (ldFlag(LD, 'customCursor', true)) card.setAttribute('data-cursor', LD.cursorCardLabel || 'OPEN');
       card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
       card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
 
@@ -703,8 +708,9 @@
     }
     var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
     var unit = words.join('   \u25C6   ') + '   \u25C6   ';
+    /* each half must be wider than the screen, or a gap appears at the loop */
     var half = '';
-    while (half.length < 200) half += unit;
+    while (half.length < 600) half += unit;
     var line = half + half;
     if (!gTick) {
       gTick = h('div', { class: 'gtick', 'aria-hidden': 'true' }, h('div', { class: 'ld-run' }));
@@ -786,8 +792,8 @@
         rel: 'noopener noreferrer', text: cta.label
       });
       var LDc = S.landing || DEFAULT.landing;
-      if (ldFlag(LDc, 'customCursor', true) && ldFlag(LDc, 'ctaCursor', true)) {
-        ctaLink.setAttribute('data-cursor', LDc.cursorCtaLabel || 'VIEW');
+      if (ldFlag(LDc, 'customCursor', true) && ldFlag(LDc, 'ctaCursor', true) && cta.cursorOn !== false) {
+        ctaLink.setAttribute('data-cursor', cta.cursorText || LDc.cursorCtaLabel || LDc.cursorLabel || 'HIRE');
       }
       foot.appendChild(ctaLink);
     }
@@ -1163,7 +1169,13 @@
     }
 
     var links = h('div', { class: 'links' });
-    S.buttons.forEach(function (b, i) { links.appendChild(buttonEl(b, i)); });
+    S.buttons.forEach(function (b, i) {
+      var be = buttonEl(b, i);
+      if (!editing && b.cursorOn) {
+        be.setAttribute('data-cursor', b.cursorText || (S.landing && S.landing.cursorLabel) || 'HIRE');
+      }
+      links.appendChild(be);
+    });
     if (editing) {
       links.appendChild(h('button', {
         class: 'addb', type: 'button', text: '+ Add button',
@@ -1603,9 +1615,9 @@
           body.appendChild(fRange('Intro length', 200, 2500, 50, function () { return L.effects.introMs; }, function (v) { L.effects.introMs = v; }, ' ms'));
           section(body, 'Extras');
           body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
-          body.appendChild(fText('Words on the card cursor', L.cursorCardLabel, function (v) { L.cursorCardLabel = v; chg(); }, { ph: 'OPEN' }));
+          body.appendChild(fText('Cursor text (whole site)', L.cursorLabel, function (v) { L.cursorLabel = v; chg(); }, { ph: 'HIRE' }));
           body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));
-          body.appendChild(fText('Words on the button cursor', L.cursorCtaLabel, function (v) { L.cursorCtaLabel = v; chg(); }, { ph: 'VIEW' }));
+          body.appendChild(h('p', { class: 'note', text: 'Each button can turn the cursor on and give its own text, in that button\'s panel.' }));
           body.appendChild(fSwitch('Ticker on every screen', L.tickerEverywhere !== false, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
           body.appendChild(fRange('Ticker speed', 4, 80, 2, function () { return L.tickerSpeed; }, function (v) { L.tickerSpeed = v; }, ' s'));
           body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
@@ -1654,6 +1666,8 @@
           section(body, 'Button at the bottom');
           body.appendChild(fText('Label', WP.cta.label, function (v) { WP.cta.label = v; chg(); }, { ph: 'Start a project' }));
           body.appendChild(fText('Link', WP.cta.url, function (v) { WP.cta.url = v; chg(); }, { url: true, ph: 'mailto:you@example.com' }));
+          body.appendChild(fSwitch('Custom cursor on this button', WP.cta.cursorOn !== false, function (v) { WP.cta.cursorOn = v; chg(); renderInspector(); }));
+          body.appendChild(fText('Cursor text for this button', WP.cta.cursorText, function (v) { WP.cta.cursorText = v; chg(); }, { ph: 'HIRE' }));
           body.appendChild(h('p', { class: 'note', text: 'Leave the label empty to hide the button.' }));
         } },
         { n: 'Colours', f: function (body) {
@@ -1745,6 +1759,9 @@
       b.type = v; linkRow.hidden = v === 'work'; chg();
     }));
     body.appendChild(linkRow);
+    section(body, 'Cursor');
+    body.appendChild(fSwitch('Custom cursor on this button', !!b.cursorOn, function (v) { b.cursorOn = v; chg(); renderInspector(); }));
+    body.appendChild(fText('Cursor text', b.cursorText, function (v) { b.cursorText = v; chg(); }, { ph: 'HIRE' }));
     section(body, 'Style');
     body.appendChild(fSeg('Style', [['normal', 'Normal'], ['main', 'Main (filled)']], b.style, function (v) { b.style = v; chg(); }));
     arrange(body, S.buttons, i, 'button');

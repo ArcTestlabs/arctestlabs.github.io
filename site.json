@@ -204,12 +204,11 @@
   },
   "landing": {
     "customCursor": true,
-    "cursorCardLabel": "OPEN",
-    "cursorCtaLabel": "VIEW",
     "ctaCursor": true,
     "ticker": true,
     "tickerEverywhere": true,
     "tickerSpeed": 28,
-    "tickerReverse": false
+    "tickerReverse": false,
+    "cursorLabel": "HIRE"
   }
 }
