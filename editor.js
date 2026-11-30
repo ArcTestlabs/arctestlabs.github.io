@@ -828,15 +828,7 @@
     items.forEach(function (it, i) {
       box.appendChild(projectEl(it, i));
       if (openIdx === i && style === 'inline') box.appendChild(detailEl(it, i));
-      var hv = document.getElementById('view-work');
-      if (hv) hv.classList.toggle('has-open', openIdx >= 0 && style !== 'inline');
     });
-    var stale = document.querySelector('.pdetail-sheet');
-    if (stale) stale.remove();
-    if (openIdx >= 0 && style === 'sheet' && items[openIdx]) {
-      var viewEl = document.getElementById('view-work');
-      if (viewEl) viewEl.appendChild(detailSheet(items[openIdx], openIdx));
-    }
     if (!items.length && !editing) {
       box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
     }
@@ -930,9 +922,9 @@
     if (!editing) {
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
-      card.addEventListener('click', function () { openProject(i); });
+      card.addEventListener('click', function () { openProject(i, card); });
       card.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(i); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(i, card); }
       });
       if (openIdx === i) card.classList.add('open');
     }
@@ -972,19 +964,57 @@
     if (view) view.classList.remove('has-open');
   }
 
-  function openProject(i) {
-    var items = ensureProjects().items;
-    if (!items[i] || openIdx === i) return;
-    var src = document.querySelector('.project[data-pi="' + i + '"]');
-    var from = src ? src.getBoundingClientRect() : null;
+  /* Claude's expanding preview. It grows the real box (left/top/width/height)
+     so the text reflows at full size instead of being scaled up. */
+  var ptInst = null;
+  function ptProjects() {
+    return ensureProjects().items.map(function (p) {
+      return {
+        id: p.id || '',
+        title: p.title || 'Project',
+        meta: p.meta || '',
+        img: p.image ? imgSrc(p.image) : '',
+        description: p.description || '',
+        gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) { return m && m.src; })
+          .map(function (m) { return { src: imgSrc(m.src), caption: m.caption || '' }; })
+      };
+    });
+  }
+  function ptApi() {
+    if (!window.ProjectTransition) return null;
+    if (!ptInst) {
+      ptInst = window.ProjectTransition.create({
+        maxWidth: 760,
+        duration: 460
+      });
+    }
+    return ptInst;
+  }
 
+  function openProject(i, cardEl) {
+    var items = ensureProjects().items;
+    if (!items[i]) return;
+
+    var src = cardEl || document.querySelector('.project[data-pi="' + i + '"]');
+    var style = projectsStyle();
+    var it = items[i];
+    var view = document.getElementById('view-work');
+
+    if (style !== 'inline') {
+      var api = ptApi();
+      if (api) {
+        closeDetail();
+        openIdx = -1;
+        api.setProjects(ptProjects());
+        api.open(i, src);
+        return;
+      }
+    }
+
+    if (openIdx === i) return;
     closeDetail();
     openIdx = i;
     if (src && !editing) src.classList.add('picked');
-
-    var style = projectsStyle();
-    var view = document.getElementById('view-work');
-    var it = items[i];
 
     if (style === 'inline') {
       var d = detailEl(it, i);
@@ -999,29 +1029,11 @@
     var sheet = detailSheet(it, i);
     view.appendChild(sheet);
     view.classList.add('has-open');
-
-    var card = sheet.querySelector('.pdetail');
-    if (!card || !from) return;
-    var to = card.getBoundingClientRect();
-    if (!to.width) return;
-    var scale = Math.max(0.05, from.width / to.width);
-    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
-    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
-    card.style.transformOrigin = 'center center';
-    card.style.willChange = 'transform';
-    card.style.transition = 'none';
-    card.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
-    sheet.classList.add('growing');
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1)';
-        card.style.transform = 'none';
-        setTimeout(function () { sheet.classList.remove('growing'); }, 160);
-      });
-    });
   }
 
   function closeProject() {
+    var api = ptApi();
+    if (api && api.isOpen()) { api.close(); openIdx = -1; return; }
     var sheet = document.querySelector('.pdetail-sheet');
     var card = sheet ? sheet.querySelector('.pdetail') : null;
     var src = openIdx >= 0 ? document.querySelector('.project[data-pi="' + openIdx + '"]') : null;

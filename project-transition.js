@@ -1,0 +1,224 @@
+/* project-transition.js  (v2: expanding preview)
+   Click a project card: the page dims and blurs behind it, and the card itself
+   grows (not full screen) into a centered preview box with the details.
+   Close (Back, Esc, click outside): content fades, the box shrinks back into
+   its card, the dim fades out. Plain JavaScript, no libraries.
+   Creates window.ProjectTransition. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.ProjectTransition = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function rectOf(n) { var r = n.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; }
+  function px(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
+  function wait(a) { return a && a.finished ? a.finished.catch(function () {}) : Promise.resolve(); }
+  function letters(node, text) {
+    node.textContent = '';
+    String(text).split('').forEach(function (ch, k) { var i = document.createElement('i'); i.textContent = ch === ' ' ? ' ' : ch; i.style.setProperty('--i', k); node.appendChild(i); });
+  }
+
+  function create(opts) {
+    opts = opts || {};
+    var cfg = {
+      root: opts.root || document.body,
+      cardFor: opts.cardFor || null,
+      render: opts.render || null,
+      onBack: opts.onBack || null,
+      onChange: opts.onChange || null,
+      maxWidth: opts.maxWidth || 720,
+      duration: opts.duration || 460
+    };
+    var projects = [], cur = null, isOpen = false, busy = false, returnFocus = null;
+
+    var dim = el('div', 'pv-dim');
+    var pv = el('div', 'pv');
+    pv.setAttribute('role', 'dialog'); pv.setAttribute('aria-modal', 'true'); pv.setAttribute('aria-hidden', 'true'); pv.tabIndex = -1;
+    var sc = el('div', 'pv-scroll');
+    var imgBox = el('div', 'pv-img'), img = el('img'); imgBox.appendChild(img);
+    var body = el('div', 'pv-body');
+    sc.appendChild(imgBox); sc.appendChild(body); pv.appendChild(sc);
+    cfg.root.appendChild(dim); cfg.root.appendChild(pv);
+
+    function dur(ms) { return reduced() ? 0 : ms; }
+    function emit(name) { var i = cur ? cur.i : -1; document.dispatchEvent(new CustomEvent(name, { detail: { index: i, project: projects[i] || null } })); }
+    function indexOf(ref) {
+      if (typeof ref === 'number') return ref >= 0 && ref < projects.length ? ref : -1;
+      for (var k = 0; k < projects.length; k++) if (projects[k].id === ref) return k;
+      return -1;
+    }
+    function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
+
+    function fill(i) {
+      var p = projects[i], card = cur && cur.card, ci = card && card.querySelector('img');
+      var src = p.img || (ci && ci.getAttribute('src')) || '';
+      if (src) { img.setAttribute('src', src); img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+      img.alt = p.title || '';
+      body.textContent = '';
+      if (cfg.render) cfg.render(body, p, i, projects.length);
+      else {
+        body.appendChild(el('div', 'pv-eyebrow pv-in', ['PROJECT ' + pad(i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  ·  ')));
+        var h = el('h2', 'pv-title pv-in'); letters(h, p.title || ''); body.appendChild(h);
+        if (p.description) body.appendChild(el('p', 'pv-desc pv-in', p.description));
+        if ((p.facts || []).length) {
+          var fw = el('div', 'pv-facts pv-in');
+          p.facts.forEach(function (f) { var d = el('div', 'pv-fact'); d.appendChild(el('b', null, f.label)); d.appendChild(el('span', null, f.value)); fw.appendChild(d); });
+          body.appendChild(fw);
+        }
+        if ((p.gallery || []).length) {
+          var gw = el('div', 'pv-shots pv-in'), pos = ['left center', 'right center', 'center'];
+          p.gallery.forEach(function (s, k) {
+            var fig = el('figure', 'pv-shot' + (s.src ? '' : ' ph')), im = el('img');
+            im.src = s.src || src; im.alt = s.caption || '';
+            if (!s.src) im.style.objectPosition = pos[k % 3];
+            fig.appendChild(im); if (s.caption) fig.appendChild(el('figcaption', null, s.caption)); gw.appendChild(fig);
+          });
+          body.appendChild(gw);
+        }
+        var nav = el('div', 'pv-nav pv-in');
+        var back = el('button', 'pv-btn pv-back', '← Back'); back.type = 'button'; back.addEventListener('click', requestBack); nav.appendChild(back);
+        if (projects.length > 1) { var nx = el('button', 'pv-btn pv-next', 'Next →'); nx.type = 'button'; nx.addEventListener('click', function () { go(1); }); nav.appendChild(nx); }
+        body.appendChild(nav);
+      }
+      [].forEach.call(body.querySelectorAll('.pv-in'), function (n, k) { n.style.setProperty('--n', k); });
+      pv.setAttribute('aria-label', p.title || 'Project');
+    }
+
+    /* final centered box: measured at the final width so the height fits the content */
+    function target() {
+      var vw = window.innerWidth, vh = window.innerHeight, m = vw < 560 ? 12 : 24;
+      var w = Math.min(cfg.maxWidth, vw - m * 2 - 12);
+      pv.style.left = '0px'; pv.style.top = '0px'; pv.style.width = w + 'px'; pv.style.height = 'auto';
+      sc.style.position = 'relative';
+      var natural = sc.offsetHeight + 4;
+      sc.style.position = '';
+      var h = Math.min(natural, vh - m * 2 - 12);
+      return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
+    }
+    function playIn() {
+      body.classList.add('show');
+      pv.classList.remove('pv-play'); void pv.offsetWidth; pv.classList.add('pv-play');
+      clearTimeout(playIn.t); playIn.t = setTimeout(function () { pv.classList.remove('pv-play'); }, 1500);
+    }
+    function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
+
+    function open(ref, srcEl) {
+      if (busy || isOpen) return Promise.resolve(false);
+      var i = indexOf(ref); if (i < 0) return Promise.resolve(false);
+      busy = true;
+      var card = srcEl || (cfg.cardFor ? cfg.cardFor(i) : null);
+      cur = { i: i, card: card };
+      returnFocus = document.activeElement;
+      fill(i); sc.scrollTop = 0; body.classList.remove('show');
+      var to = target(), t = dur(cfg.duration);
+      var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
+      var f = px(from), e = px(to);
+      pv.classList.add('on'); dim.classList.add('on'); pv.setAttribute('aria-hidden', 'false');
+      pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
+      hideCard(card, true);
+      emit('pt:open');
+      var a1 = pv.animate([f, e], { duration: t, easing: EASE, fill: 'both' });
+      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t, easing: 'linear', fill: 'both' });
+      return Promise.all([wait(a1), wait(a2)]).then(function () {
+        a1.cancel(); a2.cancel(); dim.style.opacity = 1;
+        busy = false; isOpen = true;
+        try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
+        playIn(); emit('pt:opened'); return true;
+      });
+    }
+
+    function close() {
+      if (!isOpen || busy) return Promise.resolve(false);
+      busy = true; emit('pt:close');
+      var card = cur.card, t = dur(cfg.duration);
+      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(140), easing: 'linear', fill: 'forwards' });
+      return wait(fo).then(function () {
+        body.classList.remove('show'); fo.cancel();
+        sc.scrollTop = 0;
+        var from = rectOf(pv), to = null;
+        if (card && card.isConnected) { hideCard(card, false); to = rectOf(card); hideCard(card, true); }
+        var a1 = to ? pv.animate([px(from), px(to)], { duration: t, easing: EASE, fill: 'both' })
+                    : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, fill: 'both' });
+        var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, easing: 'linear', fill: 'both' });
+        return Promise.all([wait(a1), wait(a2)]).then(function () {
+          a1.cancel(); a2.cancel();
+          pv.classList.remove('on', 'pv-play'); dim.classList.remove('on'); dim.style.opacity = 0;
+          pv.setAttribute('aria-hidden', 'true');
+          hideCard(card, false);
+          busy = false; isOpen = false;
+          var fx = card || returnFocus; try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+          emit('pt:closed'); cur = null; return true;
+        });
+      });
+    }
+
+    function go(delta) {
+      if (!isOpen || busy || projects.length < 2) return Promise.resolve(false);
+      busy = true;
+      var i = (cur.i + delta + projects.length) % projects.length, t = dur(300);
+      var from = rectOf(pv);
+      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(120), fill: 'forwards' });
+      return wait(fo).then(function () {
+        hideCard(cur.card, false);
+        cur.i = i; cur.card = cfg.cardFor ? cfg.cardFor(i) : null; hideCard(cur.card, true);
+        body.classList.remove('show'); fo.cancel();
+        fill(i); sc.scrollTop = 0;
+        var to = target(), e = px(to);
+        pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
+        var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
+        return wait(a).then(function () {
+          a.cancel(); busy = false; playIn(); emit('pt:change');
+          if (cfg.onChange) cfg.onChange(projects[i], i);
+          try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
+          return true;
+        });
+      });
+    }
+
+    function bind(cards, opt) {
+      [].forEach.call(cards, function (c, i) {
+        if (c._ptClick) { c.removeEventListener('click', c._ptClick); c.removeEventListener('keydown', c._ptKey); }
+        c.setAttribute('data-pt-card', '');
+        if (!c.hasAttribute('tabindex')) c.setAttribute('tabindex', '0');
+        if (!c.hasAttribute('role')) c.setAttribute('role', 'button');
+        c._ptClick = function (e) { e.preventDefault(); if (opt && opt.onRequestOpen) opt.onRequestOpen(i, c, e); else open(i, c); };
+        c._ptKey = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
+        c.addEventListener('click', c._ptClick); c.addEventListener('keydown', c._ptKey);
+      });
+    }
+    function onKey(e) {
+      if (!isOpen && !busy) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!busy) requestBack(); }
+      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) { e.stopImmediatePropagation(); go(e.key === 'ArrowRight' ? 1 : -1); }
+      else if (e.key === 'Tab' && isOpen) {
+        var f = [].slice.call(pv.querySelectorAll('button, a[href], [tabindex="0"]')); if (!f.length) return;
+        var a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      }
+    }
+    document.addEventListener('keydown', onKey, true);
+    dim.addEventListener('click', function () { if (isOpen && !busy) requestBack(); });
+    window.addEventListener('resize', function () {
+      if (!isOpen || busy) return; var e = px(target());
+      pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
+    });
+
+    function setProjects(list) { projects = (Array.isArray(list) ? list : (list && list.projects) || []).filter(function (p) { return p && p.id; }); }
+    setProjects(opts.projects);
+    var ready = Promise.resolve();
+    if (opts.url) ready = fetch(opts.url).then(function (r) { return r.json(); }).then(setProjects);
+
+    return {
+      ready: ready, open: open, close: close, go: go, bind: bind, setProjects: setProjects,
+      list: function () { return projects.slice(); }, isOpen: function () { return isOpen; },
+      destroy: function () { document.removeEventListener('keydown', onKey, true); pv.remove(); dim.remove(); }
+    };
+  }
+  return { create: create };
+});
