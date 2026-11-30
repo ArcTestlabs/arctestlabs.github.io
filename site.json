@@ -96,7 +96,7 @@
     "workSize": 100,
     "logoSize": 96,
     "headFont": "editundo",
-    "bodyFont": "editundo",
+    "bodyFont": "tiny5",
     "scalePhone": 100,
     "scaleDesk": 150,
     "slideEase": "cubic-bezier(.75,0,.2,1)",
@@ -250,6 +250,22 @@
   "projects": {
     "items": [
       {
+        "id": "vxsdby",
+        "image": "images/project-mx2paro7.jpg",
+        "video": "",
+        "title": "Credit is art",
+        "meta": "2026 · Uncredited collab",
+        "url": "",
+        "media": [
+          {
+            "src": "images/card-mx3vbxjk.jpg"
+          },
+          {
+            "src": "images/card-mx3vcmsl.jpg"
+          }
+        ]
+      },
+      {
         "id": "p1",
         "image": "images/card-mwqfiyc0.jpg",
         "title": "Project one",
@@ -273,15 +289,6 @@
         "video": "",
         "title": "New project",
         "meta": "799097",
-        "url": "",
-        "media": []
-      },
-      {
-        "id": "vxsdby",
-        "image": "images/project-mx2paro7.jpg",
-        "video": "",
-        "title": "New project",
-        "meta": "",
         "url": "",
         "media": []
       },
