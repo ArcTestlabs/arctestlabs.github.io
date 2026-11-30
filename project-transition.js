@@ -133,6 +133,7 @@
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
       var f = px(from), e = px(to);
       pv.classList.add('on'); dim.classList.add('on', 'pv-anim'); pv.setAttribute('aria-hidden', 'false');
+      sc.style.overflowY = 'hidden';
       pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
       hideCard(card, true);
       emit('pt:open');
@@ -140,6 +141,7 @@
       var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t, easing: 'linear', fill: 'both' });
       return Promise.all([wait(a1), wait(a2)]).then(function () {
         a1.cancel(); a2.cancel(); dim.classList.remove('pv-anim'); dim.style.opacity = 1;
+        sc.style.overflowY = '';
         busy = false; isOpen = true;
         try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
         playIn(); emit('pt:opened'); return true;
@@ -149,6 +151,7 @@
     function close() {
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
+      sc.style.overflowY = 'hidden';
       var card = cur.card, t = dur(cfg.duration);
       var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(140), easing: 'linear', fill: 'forwards' });
       return wait(fo).then(function () {
@@ -164,6 +167,7 @@
           /* hide first, then release: cancelling while still visible made the
              box flash back to its full size for one frame */
           pv.classList.remove('on', 'pv-play');
+          sc.style.overflowY = '';
           if (to) {
             pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
             pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
