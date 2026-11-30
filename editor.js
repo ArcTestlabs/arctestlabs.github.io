@@ -52,7 +52,7 @@
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
     layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true },
-    colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
+    colors: { bg: '#0e0e0e', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
       brand: 'Testlabs',
@@ -980,8 +980,15 @@
       };
     });
   }
+  var ptWarned = false;
   function ptApi() {
-    if (!window.ProjectTransition) return null;
+    if (!window.ProjectTransition) {
+      if (!ptWarned) {
+        ptWarned = true;
+        toast('project-transition.js is missing — upload it for the smooth project transition.');
+      }
+      return null;
+    }
     if (!ptInst) {
       ptInst = window.ProjectTransition.create({
         maxWidth: 760,
