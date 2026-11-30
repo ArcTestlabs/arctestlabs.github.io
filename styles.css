@@ -1778,3 +1778,10 @@ html.ld-has-cursor:not(.editing) * { cursor: none !important; }
 /* keep the moving box cheap to paint */
 .pv { contain: layout paint; }
 .pv-img { contain: paint; }
+
+/* No scrollbars anywhere on the public site for now. Scrolling still works;
+   native bars are hidden and the site does not draw its own yet. */
+html:not(.editing) * { scrollbar-width: none; -ms-overflow-style: none; }
+html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.pv-scroll, .pv-scroll * { scrollbar-width: none; -ms-overflow-style: none; }
+.pv-scroll::-webkit-scrollbar, .pv-scroll::-webkit-scrollbar * { width: 0; height: 0; display: none; }
