@@ -96,7 +96,7 @@
     "workSize": 100,
     "logoSize": 96,
     "headFont": "editundo",
-    "bodyFont": "tiny5",
+    "bodyFont": "editundo",
     "scalePhone": 100,
     "scaleDesk": 150,
     "slideEase": "cubic-bezier(.75,0,.2,1)",
