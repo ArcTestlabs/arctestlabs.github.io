@@ -89,6 +89,8 @@
       ctaCursor: true,
       ticker: true,
       tickerEverywhere: true,
+      tickerSpeed: 28,
+      tickerReverse: false,
       tickerWords: ['Testlabs', 'Work', 'Network', 'Brand', 'Visual']
     },
     /* The work screen: its own colours and sizes. */
@@ -700,14 +702,18 @@
       return;
     }
     var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
-    var line = '';
-    for (var r = 0; r < 3; r++) line += words.join('   \u25C6   ') + '   \u25C6   ';
+    var unit = words.join('   \u25C6   ') + '   \u25C6   ';
+    var half = '';
+    while (half.length < 200) half += unit;
+    var line = half + half;
     if (!gTick) {
       gTick = h('div', { class: 'gtick', 'aria-hidden': 'true' }, h('div', { class: 'ld-run' }));
       document.body.appendChild(gTick);
     }
     var run = gTick.firstChild;
     if (run.textContent !== line) run.textContent = line;
+    run.style.animationDuration = Math.max(4, Math.min(120, Number(LD.tickerSpeed) || 28)) + 's';
+    run.style.animationDirection = ldFlag(LD, 'tickerReverse', false) ? 'reverse' : 'normal';
     document.documentElement.classList.add('has-tick');
   }
 
@@ -769,6 +775,9 @@
     }
     if (!items.length && !editing) {
       box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
+    }
+    if (!document.documentElement.classList.contains('wk-done')) {
+      setTimeout(function () { document.documentElement.classList.add('wk-done'); }, 1400);
     }
     var cta = WP.cta || {};
     if (cta.label && !editing) {
@@ -876,50 +885,70 @@
     return pr.media;
   }
 
+  function closeDetail() {
+    var sheet = document.querySelector('.pdetail-sheet');
+    if (sheet) sheet.remove();
+    var inline = document.querySelector('.project-detail.inline');
+    if (inline) inline.remove();
+    Array.prototype.forEach.call(document.querySelectorAll('.project.picked'), function (c) {
+      c.classList.remove('picked');
+    });
+    var view = document.getElementById('view-work');
+    if (view) view.classList.remove('has-open');
+  }
+
   function openProject(i) {
-    /* The card itself grows to the middle: measure where it sits, render the
-       detail, then start the detail exactly over the card and release it. */
+    var items = ensureProjects().items;
+    if (!items[i] || openIdx === i) return;
     var src = document.querySelector('.project[data-pi="' + i + '"]');
     var from = src ? src.getBoundingClientRect() : null;
-    openIdx = i;
-    renderWork();
 
-    if (projectsStyle() === 'inline') {
-      var inline = document.querySelector('.project-detail');
-      if (inline) inline.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    closeDetail();
+    openIdx = i;
+    if (src && !editing) src.classList.add('picked');
+
+    var style = projectsStyle();
+    var view = document.getElementById('view-work');
+    var it = items[i];
+
+    if (style === 'inline') {
+      var d = detailEl(it, i);
+      if (src && src.parentNode) src.parentNode.insertBefore(d, src.nextSibling);
+      else if (view) view.appendChild(d);
+      if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (view) view.classList.remove('has-open');
       return;
     }
 
-    var sheet = document.querySelector('.pdetail-sheet');
-    var card = sheet ? sheet.querySelector('.pdetail') : null;
-    if (!sheet || !card || !from) return;
-    sheet.scrollTop = 0;
+    if (!view) return;
+    var sheet = detailSheet(it, i);
+    view.appendChild(sheet);
+    view.classList.add('has-open');
 
+    var card = sheet.querySelector('.pdetail');
+    if (!card || !from) return;
     var to = card.getBoundingClientRect();
-    if (!to.width || !to.height) return;
+    if (!to.width) return;
     var scale = Math.max(0.05, from.width / to.width);
     var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
     var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
-
     card.style.transformOrigin = 'center center';
     card.style.willChange = 'transform';
     card.style.transition = 'none';
     card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
     sheet.classList.add('growing');
-
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1)';
         card.style.transform = 'none';
-        /* let the close button and caption fade in behind the growth */
         setTimeout(function () { sheet.classList.remove('growing'); }, 160);
       });
     });
   }
 
   function closeProject() {
+    closeDetail();
     openIdx = -1;
-    renderWork();
   }
 
   function mediaEl(m) {
@@ -1578,6 +1607,10 @@
           body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));
           body.appendChild(fText('Words on the button cursor', L.cursorCtaLabel, function (v) { L.cursorCtaLabel = v; chg(); }, { ph: 'VIEW' }));
           body.appendChild(fSwitch('Ticker on every screen', L.tickerEverywhere !== false, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
+          body.appendChild(fRange('Ticker speed', 4, 80, 2, function () { return L.tickerSpeed; }, function (v) { L.tickerSpeed = v; }, ' s'));
+          body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
+            L.tickerReverse = (v === 'rtl'); chg(); renderInspector();
+          }));
           body.appendChild(fSwitch('Scrolling ticker', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
           body.appendChild(fText('Ticker words (comma separated)', (L.tickerWords || []).join(', '), function (v) {
             L.tickerWords = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);

@@ -1637,9 +1637,9 @@ html, body { overscroll-behavior: none; }
   to { clip-path: inset(-30px -30px -30px -30px); }
 }
 
-.work-head { animation: wkwipe .8s steps(9) both; }
+html:not(.wk-done) .work-head { animation: wkwipe .8s steps(9) both; }
 
-.projects .project {
+html:not(.wk-done) .projects .project {
   animation: wkwipe .7s steps(8) both;
   animation-delay: calc(var(--pi, 0) * 60ms);
 }

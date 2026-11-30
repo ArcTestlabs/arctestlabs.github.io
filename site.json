@@ -92,22 +92,22 @@
     "bannerSize": 100,
     "workSize": 100,
     "logoSize": 96,
-    "headFont": "tiny5",
+    "headFont": "editundo",
     "bodyFont": "editundo",
     "scalePhone": 100,
     "scaleDesk": 150,
-    "slideEase": "cubic-bezier(.75,0,.2,1)",
-    "slideDur": 800,
-    "slideMode": "slide",
-    "matchBg": true,
     "shadow": "subtle",
     "bannerShape": "wide",
     "cardShape": "wide",
     "cards": "stack",
-    "font": "sans"
+    "font": "sans",
+    "slideEase": "cubic-bezier(.75,0,.2,1)",
+    "slideDur": 800,
+    "slideMode": "slide",
+    "matchBg": true
   },
   "colors": {
-    "bg": "#0e0e0e",
+    "bg": "#181818",
     "card": "",
     "text": "",
     "muted": "#d9d9d9",
@@ -119,111 +119,6 @@
     "btn": "",
     "btnText": "",
     "placeholder": ""
-  },
-  "choose": {
-    "brand": "Testlabs",
-    "layout": "cards",
-    "seam": "",
-    "bg": "",
-    "dim": 0,
-    "hover": "#ffffff",
-    "hoverStrength": 6,
-    "work": {
-      "label": "Work",
-      "note": "Projects, breakdowns",
-      "bg": "#0e0e0e",
-      "fg": "",
-      "scale": 100,
-      "image": "images/left-metal.webp"
-    },
-    "network": {
-      "label": "Network",
-      "note": "Links, how to reach us",
-      "bg": "",
-      "fg": "",
-      "scale": 100,
-      "image": "images/right-metal.webp"
-    }
-  },
-  "landing": {
-    "brand": "Testlabs",
-    "status": "Open for work",
-    "showClock": true,
-    "colors": {
-      "bg": "",
-      "card": "",
-      "ink": "",
-      "shadow": ""
-    },
-    "fonts": {
-      "main": "Edit Undo",
-      "caption": "Silkscreen"
-    },
-    "cards": [
-      {
-        "title": "Work",
-        "caption": "Projects, breakdowns, the actual work",
-        "image": "",
-        "index": "01"
-      },
-      {
-        "title": "Network",
-        "caption": "Links, rates, how to reach us",
-        "image": "",
-        "index": "02"
-      }
-    ],
-    "effects": {
-      "hoverGrow": 1.3,
-      "hoverShrink": 0.85,
-      "shadowSize": 12,
-      "shadowHover": 18,
-      "parallax": 16,
-      "textHop": 10,
-      "hopStaggerMs": 45,
-      "introMs": 900,
-      "slideMs": 800,
-      "customCursor": true,
-      "ticker": true
-    },
-    "customCursor": true,
-    "cursorCardLabel": "OPEN",
-    "cursorCtaLabel": "VIEW",
-    "ctaCursor": true,
-    "ticker": true,
-    "tickerEverywhere": true,
-    "tickerWords": [
-      "Testlabs",
-      "Work",
-      "Network",
-      "Brand",
-      "Visual"
-    ]
-  },
-  "workPage": {
-    "kicker": "Testlabs Work",
-    "title": "Selected work",
-    "intro": "",
-    "bg": "",
-    "fg": "",
-    "cardBg": "",
-    "line": "",
-    "muted": "",
-    "titleScale": 100,
-    "cardSize": 280,
-    "scale": 100,
-    "dim": 35,
-    "blur": 0,
-    "hop": {
-      "amount": 10,
-      "staggerMs": 40,
-      "durationMs": 500,
-      "steps": 3
-    },
-    "cta": {
-      "label": "",
-      "url": ""
-    }
   },
   "projects": {
     "items": [
@@ -256,5 +151,65 @@
       }
     ],
     "openStyle": "sheet"
+  },
+  "choose": {
+    "brand": "Testlabs",
+    "seam": "",
+    "work": {
+      "label": "Work",
+      "note": "Projects, breakdowns, the actual work",
+      "bg": "#0e0e0e",
+      "fg": "",
+      "scale": 100,
+      "image": "images/left-metal.webp"
+    },
+    "network": {
+      "label": "Network",
+      "note": "Links, rates, how to reach me",
+      "bg": "",
+      "fg": "",
+      "scale": 100,
+      "image": "images/right-metal.webp"
+    },
+    "dim": 0,
+    "hover": "",
+    "hoverStrength": 6,
+    "layout": "cards",
+    "bg": ""
+  },
+  "workPage": {
+    "kicker": "Testlabs Work",
+    "title": "Selected work",
+    "intro": "",
+    "bg": "",
+    "fg": "",
+    "cardBg": "",
+    "line": "",
+    "muted": "",
+    "titleScale": 100,
+    "cardSize": 280,
+    "scale": 100,
+    "dim": 35,
+    "blur": 0,
+    "cta": {
+      "label": "",
+      "url": ""
+    },
+    "hop": {
+      "amount": 10,
+      "staggerMs": 40,
+      "durationMs": 500,
+      "steps": 3
+    }
+  },
+  "landing": {
+    "customCursor": true,
+    "cursorCardLabel": "OPEN",
+    "cursorCtaLabel": "VIEW",
+    "ctaCursor": true,
+    "ticker": true,
+    "tickerEverywhere": true,
+    "tickerSpeed": 28,
+    "tickerReverse": false
   }
 }
