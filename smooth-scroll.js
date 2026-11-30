@@ -25,7 +25,33 @@
     requestAnimationFrame(raf);
     wrapper.__lenis = l;
     made.push(l);
+    watch(wrapper, l);
     return l;
+  }
+
+  function watch(wrapper, l) {
+    var timer = null;
+    function bump() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        try { l.resize(); } catch (e) {}
+      }, 80);
+    }
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(bump);
+      ro.observe(wrapper);
+      if (wrapper.firstElementChild) ro.observe(wrapper.firstElementChild);
+    }
+    if (window.MutationObserver) {
+      new MutationObserver(bump).observe(wrapper, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['hidden', 'style', 'class', 'src']
+      });
+    }
+    window.addEventListener('resize', bump);
+    window.addEventListener('orientationchange', bump);
+    wrapper.__resize = bump;
+    return bump;
   }
 
   /* Every screen is its own scroll box: Work, the landing, Network. */
@@ -63,8 +89,14 @@
     if (sc && sc.__lenis) sc.__lenis.stop();
   });
 
+  function refreshAll() {
+    made.forEach(function (l) { try { l.resize(); } catch (e) {} });
+  }
+
   window.smoothPage = {
     instances: made,
-    refresh: function () { bindViews(); }
+    refresh: function () { bindViews(); refreshAll(); },
+    /* ask every box to re-measure before a scroll is calculated */
+    resync: refreshAll
   };
 })();

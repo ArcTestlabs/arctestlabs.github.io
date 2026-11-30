@@ -1372,6 +1372,58 @@
     renderWork();
   }
 
+  /* Scroll the newly opened panel into view and keep it there while the page
+     settles. Nothing is hard-coded: the target is re-measured against the box
+     that is actually on screen, and Lenis is re-measured before every move. */
+  function revealPanel(panelEl) {
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var view = panelEl.closest('.view') || document.getElementById('view-network');
+    var glide = view && view.__lenis;
+
+    function measure() {
+      var vTop = view.getBoundingClientRect().top;
+      var want = panelEl.getBoundingClientRect().top - vTop + view.scrollTop - 8;
+      var max = Math.max(0, view.scrollHeight - view.clientHeight);
+      return Math.max(0, Math.min(max, Math.round(want)));
+    }
+    function ease(t) { return 1 - Math.pow(1 - t, 3); }
+
+    if (!glide) {
+      panelEl.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+
+    try { glide.resize(); } catch (e) {}
+
+    requestAnimationFrame(function () {
+      glide.scrollTo(measure(), {
+        duration: calm ? 0 : 0.9,
+        easing: ease,
+        force: true
+      });
+
+      /* pictures above and inside the panel land at different times, so the
+         page keeps changing height: follow the panel until it stops moving.
+         Any wheel, key or touch means the visitor took over — stop following. */
+      var done = false, ticks = 0;
+      function stop() { done = true; clearInterval(timer); }
+      function interrupt() { stop(); }
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) {
+        window.addEventListener(ev, interrupt, { once: true, passive: true });
+      });
+
+      var timer = setInterval(function () {
+        if (done || panelEl.hidden) { clearInterval(timer); return; }
+        if (++ticks > 16) { clearInterval(timer); return; }
+        try { glide.resize(); } catch (e) {}
+        var now = measure();
+        if (Math.abs(view.scrollTop - now) > 6) {
+          glide.scrollTo(now, { duration: calm ? 0 : 0.25, easing: ease, force: true });
+        }
+      }, 120);
+    });
+  }
+
   function buttonEl(b, i) {
     var cls = 'btn' + (b.style === 'main' ? ' main' : '');
     var el;
@@ -1389,24 +1441,7 @@
         panelEl.hidden = !open;
         el.setAttribute('aria-expanded', open ? 'true' : 'false');
         el.textContent = open ? 'Close' : (b.label || 'Work with me');
-        if (open) {
-          var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          var view = panelEl.closest('.view');
-          var glide = view && view.__lenis;
-          if (glide) {
-            /* Lenis owns the scroll box: let it drive, or the native smooth
-               scroll fights it and the page snaps back. */
-            var top = panelEl.getBoundingClientRect().top
-                    - view.getBoundingClientRect().top
-                    + view.scrollTop - 8;
-            glide.scrollTo(Math.max(0, Math.round(top)), {
-              duration: calm ? 0 : 1.1,
-              easing: function (t) { return 1 - Math.pow(1 - t, 3); }
-            });
-          } else {
-            panelEl.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-          }
-        }
+        if (open) revealPanel(panelEl);
       });
       return el;
     }
