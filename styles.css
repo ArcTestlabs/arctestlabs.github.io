@@ -1800,3 +1800,84 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .pv-arrow[hidden] { display: none; }
 .pv-prev { left: 14px; }
 .pv-next { right: 14px; }
+
+/* ==========================================================================
+   PHONES — every rule below sits inside a mobile-only query.
+   Desktop (hover: hover) + (pointer: fine) and widths above 760px never
+   match any of this, so the desktop build is untouched.
+   ========================================================================== */
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+
+  /* ---- 1. the landing screen scrolls instead of being clipped ---- */
+  .choose.layout-cards { display: block; }
+  .choose.layout-cards .land {
+    position: static;
+    inset: auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .land .ld-main { flex: 0 0 auto; align-items: stretch; padding: 10px 12px 18px; }
+  .ld-grid { height: auto; gap: 12px; }
+
+  /* ---- 2. no hover effects on touch (a tap must not lift a card) ---- */
+  .ld-card:hover,
+  .ld-card:focus-visible {
+    transform: none;
+    box-shadow: 7px 7px 0 var(--ld-sh, #000);
+  }
+  .ld-card:hover .ld-arr { transform: none; }
+  .ld-card:hover .ld-ttl i { animation: none; }
+  .btn:hover,
+  .arrow:hover,
+  .project:hover,
+  .to-choose:hover,
+  .cl-tile:hover,
+  .cl-poster:hover { transform: none; box-shadow: 6px 6px 0 var(--shade); }
+  .cl-row:hover { padding-left: 0; }
+
+  /* ---- 3. the only press: 2px, shadow halves, 80ms ---- */
+  .ld-card:active { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--ld-sh, #000); transition-duration: .08s; }
+  .project:active { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--shade); transition-duration: .08s; }
+  .btn:active, .arrow:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shade); transition-duration: .08s; }
+  .to-choose:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; transition-duration: .08s; }
+  .pv-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; transition-duration: .08s; }
+  .pv-arrow:active { transform: translateY(-50%) translate(2px, 2px); box-shadow: 2px 2px 0 #000; transition-duration: .08s; }
+
+  /* ---- 4. smaller scale: titles ~72%, shadows ~60%, tighter spacing ---- */
+  .ld-top { padding: 12px 14px 0; font-size: 1rem; text-shadow: 2px 2px 0 var(--ld-sh, #000); }
+  .ld-meta { font-size: 10px; gap: 10px; }
+  .ld-card { height: 38vh; height: 38dvh; box-shadow: 7px 7px 0 var(--ld-sh, #000); }
+  .ld-idx { left: 12px; top: 10px; font-size: 10px; }
+  .ld-arr { right: 12px; top: 10px; }
+  .ld-arr svg { width: 18px; height: 18px; }
+  .ld-bar { padding: 0 12px 12px; gap: 6px; }
+  .ld-ttl { font-size: clamp(21px, 5.4vw, 46px); text-shadow: 2px 2px 0 var(--ld-sh, #000); }
+  .ld-cap { font-size: 8px; line-height: 1.4; text-shadow: 1px 1px 0 var(--ld-sh, #000); }
+  .ld-tick { font-size: 10px; padding: 8px 0; }
+
+  .work-page { zoom: 1; padding: 22px 14px 44px; }
+  .work-title { font-size: 1.4rem; }
+  .kicker { font-size: .7rem; }
+  .work-intro { font-size: .9rem; margin-top: 8px; }
+  .projects { margin-top: 22px; gap: 14px; }
+  .project { box-shadow: 6px 6px 0 var(--shade); }
+  .project-body { padding: 10px 12px 12px; }
+  .project-title { font-size: .78rem; }
+  .project-meta { font-size: .68rem; }
+  .work-foot { margin-top: 22px; gap: 10px; }
+  .work-cta { min-height: 44px; padding: 10px 22px; font-size: .86rem; }
+
+  .col { padding-block: 18px 40px; }
+  .btn { font-size: .9rem; padding: 12px 14px; box-shadow: 6px 6px 0 var(--shade); }
+
+  .pv { box-shadow: 6px 6px 0 var(--pt-sh); }
+  .pv-body { padding: 14px 14px 18px; }
+  .pv-title { font-size: clamp(22px, 6vw, 32px); text-shadow: 2px 2px 0 var(--pt-sh); }
+  .pv-desc { font-size: 11px; }
+  .pv-btn { font-size: 16px; padding: 7px 12px; box-shadow: 4px 4px 0 #000; }
+  .pv-arrow { width: 44px; height: 44px; box-shadow: 4px 4px 0 #000; }
+  .pv-arrow svg { width: 20px; height: 20px; }
+  .pv-prev { left: 8px; }
+  .pv-next { right: 8px; }
+}

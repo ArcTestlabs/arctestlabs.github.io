@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="boot">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,6 +28,13 @@
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css">
 
+<!-- Nothing paints until the first render with real data. -->
+<style>
+  html.boot { background: #0e0e0e; }
+  html.boot body { opacity: 0; }
+  body { transition: opacity .18s linear; }
+</style>
+
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -46,18 +53,9 @@
   </section>
 
   <section id="view-choose" class="view view-choose" aria-label="Choose a section">
-    <div class="choose">
-      <a class="choice choice-work" href="#work">
-        <span class="choice-num">01</span>
-        <span class="choice-label"><span>Testlabs</span><em>Work</em></span>
-        <span class="choice-note">Projects, breakdowns, the actual work</span>
-      </a>
-      <a class="choice choice-network" href="#network">
-        <span class="choice-num">02</span>
-        <span class="choice-label"><span>Testlabs</span><em>Network</em></span>
-        <span class="choice-note">Links, rates, how to reach me</span>
-      </a>
-    </div>
+    <!-- renderChoose() fills this with the current layout from site.json.
+         Keep the .choose element: it is the host it draws into. -->
+    <div class="choose"></div>
   </section>
 
   <section id="view-network" class="view view-network" aria-label="Network">

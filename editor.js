@@ -643,6 +643,9 @@
   }
 
   /* ---------- the landing screen (Cards layout) ---------- */
+  /* Phones get no mouse-only effects: no hover resize, no parallax. */
+  var TOUCH = !!(window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches);
+
   function ldFlag(LD, name, dflt) {
     if (LD.effects && typeof LD.effects[name] === 'boolean') return LD.effects[name];
     if (typeof LD[name] === 'boolean') return LD[name];
@@ -694,17 +697,20 @@
       });
       card.appendChild(h('span', { class: 'ld-bar' }, ttl, h('span', { class: 'ld-cap', text: c.caption || '' })));
 
-      card.addEventListener('mouseenter', function () { grid.className = 'ld-grid h' + (k + 1); });
-      card.addEventListener('mouseleave', function () {
-        grid.className = 'ld-grid';
-        card.style.setProperty('--mx', 0);
-        card.style.setProperty('--my', 0);
-      });
-      card.addEventListener('mousemove', function (e) {
-        var r = card.getBoundingClientRect();
-        card.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5) * 2);
-        card.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5) * 2);
-      });
+      /* the resize and the parallax are pointer effects: phones get neither */
+      if (!TOUCH) {
+        card.addEventListener('mouseenter', function () { grid.className = 'ld-grid h' + (k + 1); });
+        card.addEventListener('mouseleave', function () {
+          grid.className = 'ld-grid';
+          card.style.setProperty('--mx', 0);
+          card.style.setProperty('--my', 0);
+        });
+        card.addEventListener('mousemove', function (e) {
+          var r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5) * 2);
+          card.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5) * 2);
+        });
+      }
       card.addEventListener('keydown', function (e) {
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
@@ -794,7 +800,7 @@
         try { n.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' LOCAL'; } catch (e) {}
       }, 15000);
     }
-    if (!ldCursorBound) {
+    if (!ldCursorBound && !TOUCH) {
       ldCursorBound = true;
       document.addEventListener('mousemove', function (e) {
         var cu = document.querySelector('.ld-cur');
@@ -2663,11 +2669,24 @@
       .catch(function () { return null; });
     return Promise.race([req, timeout]);
   }
+  function revealBoot() {
+    /* two frames: the first painted frame is already the real page */
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        document.documentElement.classList.remove('boot');
+      });
+    });
+  }
+
+  /* safety net: never leave the page hidden if something goes wrong */
+  setTimeout(revealBoot, 6000);
+
   loadPublic().then(function (data) {
     S = merge(DEFAULT, data || {});
     saved = JSON.stringify(S);
     render();
     app.classList.remove('loading');
+    revealBoot();
     if (location.hash === '#edit') enterEdit();
   });
   /* ---------- restored: motion helpers, Overall and Motion tabs ---------- */
