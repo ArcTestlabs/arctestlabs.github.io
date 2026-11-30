@@ -255,21 +255,12 @@
         "media": []
       },
       {
-        "id": "p2",
-        "image": "images/banner-mwqf5br8.jpg",
-        "title": "Project two",
-        "meta": "2025 · Brand",
+        "id": "0ldbbk",
+        "image": "images/project-mx2qqm2e.jpg",
+        "video": "",
+        "title": "New project",
+        "meta": "",
         "url": "",
-        "description": "",
-        "media": []
-      },
-      {
-        "id": "p3",
-        "image": "images/card-mwqhbv7j.jpg",
-        "title": "Project three",
-        "meta": "2024 · Web",
-        "url": "",
-        "description": "",
         "media": []
       },
       {
@@ -293,15 +284,6 @@
       {
         "id": "jftbkx",
         "image": "images/project-mx2pbanj.jpg",
-        "video": "",
-        "title": "New project",
-        "meta": "",
-        "url": "",
-        "media": []
-      },
-      {
-        "id": "0ldbbk",
-        "image": "images/project-mx2qqm2e.jpg",
         "video": "",
         "title": "New project",
         "meta": "",
