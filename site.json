@@ -195,7 +195,7 @@
     "ctaCursor": true,
     "ticker": true,
     "tickerEverywhere": true,
-    "tickerSpeed": 64,
+    "tickerSpeed": 40,
     "tickerReverse": false,
     "tickerText": "Testlabs   ◆   Work   ◆   Network   ◆   Brand   ◆   Visual",
     "tickerWords": [
