@@ -1607,10 +1607,14 @@ html, body { overscroll-behavior: none; }
   position: fixed;
   left: 0;
   top: 0;
-  width: 0;
-  height: 0;
+  /* same box as the grown cursor, so the text sits dead centre on the
+     pointer: a 0x0 grid would start the text AT the point instead. */
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
   display: none;
   place-items: center;
+  text-align: center;
   pointer-events: none;
   z-index: 100;
   white-space: nowrap;
