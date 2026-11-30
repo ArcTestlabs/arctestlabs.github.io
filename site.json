@@ -171,7 +171,8 @@
         "title": "Network",
         "caption": "how to reach us",
         "image": "",
-        "index": "02"
+        "index": "02",
+        "cursorText": "GO"
       }
     ],
     "effects": {
