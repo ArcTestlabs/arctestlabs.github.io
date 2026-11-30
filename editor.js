@@ -1022,8 +1022,48 @@
   }
 
   function closeProject() {
-    closeDetail();
-    openIdx = -1;
+    var sheet = document.querySelector('.pdetail-sheet');
+    var card = sheet ? sheet.querySelector('.pdetail') : null;
+    var src = openIdx >= 0 ? document.querySelector('.project[data-pi="' + openIdx + '"]') : null;
+
+    /* the inline look has no zoom, so it simply folds away */
+    if (!sheet || !card || !src || !card.style) {
+      closeDetail();
+      openIdx = -1;
+      return;
+    }
+
+    var from = card.getBoundingClientRect();
+    var to = src.getBoundingClientRect();
+    if (!from.width || !to.width) {
+      closeDetail();
+      openIdx = -1;
+      return;
+    }
+
+    /* the same move as opening, played backwards, in the same time */
+    var scale = Math.max(0.05, to.width / from.width);
+    var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+
+    sheet.classList.add('closing');
+    card.style.transformOrigin = 'center center';
+    card.style.willChange = 'transform, opacity';
+    card.style.transition = 'transform .5s cubic-bezier(.22, .61, .36, 1), opacity .38s ease';
+    card.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')';
+    card.style.opacity = '0.2';
+
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      closeDetail();
+      openIdx = -1;
+    }
+    card.addEventListener('transitionend', function (e) {
+      if (e.propertyName === 'transform') finish();
+    });
+    setTimeout(finish, 540);
   }
 
   function mediaEl(m) {
@@ -2498,6 +2538,17 @@
       if (sel) select(null);
     }
   });
+  /* On the live site, Escape closes an open project with the same animation
+     instead of leaving the work screen. */
+  document.addEventListener('keydown', function (e) {
+    if (editing) return;
+    if (e.key === 'Escape' && openIdx >= 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeProject();
+    }
+  }, true);
+
   window.addEventListener('beforeunload', function (e) {
     if ((editing || previewing) && isDirty()) { e.preventDefault(); e.returnValue = ''; }
   });

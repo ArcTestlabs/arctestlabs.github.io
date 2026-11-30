@@ -1694,3 +1694,7 @@ html.editing .gtick { display: none; }
 
 /* keep the back button clear of the site-wide ticker */
 html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
+
+/* the sheet fades away as the card travels back into the grid */
+.pdetail-sheet { transition: background-color .45s ease, -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease; }
+.pdetail-sheet.closing { background-color: rgba(0, 0, 0, 0); }
