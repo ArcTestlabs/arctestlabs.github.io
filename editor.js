@@ -90,8 +90,9 @@
       ctaCursor: true,
       ticker: true,
       tickerEverywhere: true,
-      tickerSpeed: 28,
+      tickerSpeed: 64,
       tickerReverse: false,
+      tickerText: 'Testlabs   ◆   Work   ◆   Network   ◆   Brand   ◆   Visual',
       tickerWords: ['Testlabs', 'Work', 'Network', 'Brand', 'Visual']
     },
     /* The work screen: its own colours and sizes. */
@@ -106,6 +107,7 @@
       dim: 35,
       blur: 0,
       hop: { amount: 10, staggerMs: 40, durationMs: 500, steps: 3 },
+      buttons: [],
       cta: { label: '', url: '' }
     }
   };
@@ -167,6 +169,41 @@
     return S.projects;
   }
   function hv(v) { return /^#[0-9a-f]{6}$/i.test(v || ''); }
+  /* Accepts #abc, abc, #aabbcc, aabbcc. Returns #aabbcc or '' if unusable. */
+  /* make every stored colour a clean #rrggbb so nothing breaks on load */
+  function fixColorsAll(o) {
+    var COLOUR_KEYS = ['bg', 'fg', 'card', 'line', 'muted', 'ph', 'shade', 'accent', 'page', 'shadow', 'ink'];
+    function walk(obj) {
+      if (!obj || typeof obj !== 'object') return;
+      Object.keys(obj).forEach(function (k) {
+        var v = obj[k];
+        if (typeof v === 'string' && /color|bg|fg|ink|shadow|shade|muted|line/i.test(k)) {
+          if (v) {
+            var c = normHex(v);
+            obj[k] = c || '';
+          }
+        } else if (Array.isArray(v)) {
+          v.forEach(walk);
+        } else if (v && typeof v === 'object') {
+          walk(v);
+        }
+      });
+    }
+    walk(o.colors);
+    walk(o.choose && o.choose.colors);
+    walk(o.landing && o.landing.colors);
+    (o.buttons || []).forEach(function (b) { if (b.bg) b.bg = normHex(b.bg) || ''; if (b.fg) b.fg = normHex(b.fg) || ''; });
+    ((o.workPage && o.workPage.buttons) || []).forEach(function (b) { if (b.bg) b.bg = normHex(b.bg) || ''; if (b.fg) b.fg = normHex(b.fg) || ''; });
+  }
+
+  function normHex(v) {
+    var t = String(v == null ? '' : v).trim().toLowerCase();
+    if (!t) return '';
+    if (t.charAt(0) === '#') t = t.slice(1);
+    if (/^[0-9a-f]{3}$/.test(t)) t = t[0] + t[0] + t[1] + t[1] + t[2] + t[2];
+    if (/^[0-9a-f]{6}$/.test(t)) return '#' + t;
+    return '';
+  }
   function onColor(hex) {
     var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111111' : '#ffffff';
@@ -188,6 +225,11 @@
     o.choose.work = Object.assign({}, d.choose.work, (s.choose && s.choose.work) || {});
     o.choose.network = Object.assign({}, d.choose.network, (s.choose && s.choose.network) || {});
     o.workPage = Object.assign({}, d.workPage, s.workPage || {});
+    if (!Array.isArray(o.workPage.buttons)) o.workPage.buttons = [];
+    /* the old single call-to-action becomes the first button */
+    if (!o.workPage.buttons.length && s.workPage && s.workPage.cta && s.workPage.cta.label) {
+      o.workPage.buttons = [Object.assign({ id: 'cta1', style: 'main', bg: '', fg: '', cursorOn: true, cursorText: '' }, s.workPage.cta)];
+    }
     o.landing = Object.assign({}, d.landing, s.landing || {});
     o.landing.colors = Object.assign({}, d.landing.colors, (s.landing && s.landing.colors) || {});
     o.landing.effects = Object.assign({}, d.landing.effects, (s.landing && s.landing.effects) || {});
@@ -197,6 +239,7 @@
     if (!Array.isArray(o.landing.tickerWords)) o.landing.tickerWords = clone(d.landing.tickerWords);
     if (!Array.isArray(o.buttons)) o.buttons = [];
     if (!Array.isArray(o.work.items)) o.work.items = [];
+    fixColorsAll(o);
     return o;
   }
   function h(tag, attrs) {
@@ -269,6 +312,7 @@
     if (sel.t === 'btn') ok = !!S.buttons[sel.i];
     else if (sel.t === 'card') ok = !!S.work.items[sel.i];
     else if (sel.t === 'project') ok = !!ensureProjects().items[sel.i];
+    else if (t === 'workBtn') ok = !!S.workPage.buttons[sel.i];
     else if (sel.t === 'banner') ok = S.show.banner;
     else if (sel.t === 'logo') ok = S.show.logo;
     else if (sel.t === 'name') ok = S.show.name;
@@ -424,7 +468,9 @@
   /* ---------- selection ---------- */
   function isSel(t, i) { return !!sel && sel.t === t && sel.i === (i || 0); }
   function blockBar(t, i) {
-    var arr = t === 'btn' ? S.buttons : (t === 'project' ? ensureProjects().items : S.work.items);
+    var arr = t === 'btn' ? S.buttons
+      : (t === 'workBtn' ? S.workPage.buttons
+      : (t === 'project' ? ensureProjects().items : S.work.items));
     function b(name, label, fn, off) {
       var el = h('button', { class: 'bb', type: 'button', 'aria-label': label, onclick: function (e) { e.stopPropagation(); fn(); } }, icon(name, 16));
       el.disabled = !!off;
@@ -442,7 +488,7 @@
     var on = isSel(t, i);
     var w = h('div', { class: 'blk t-' + t + (fit ? ' fit' : '') + (on ? ' sel' : ''), 'data-label': label });
     w.appendChild(el);
-    if (on && (t === 'btn' || t === 'card' || t === 'project')) w.appendChild(blockBar(t, i));
+    if (on && (t === 'btn' || t === 'workBtn' || t === 'card' || t === 'project')) w.appendChild(blockBar(t, i));
     w.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); select(t, i); });
     return w;
   }
@@ -615,9 +661,11 @@
         LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' }))));
 
     var grid = h('div', { class: 'ld-grid' });
-    /* the whole grid is one cursor zone, so moving Work -> Network never
-       drops out of the open state */
-    if (ldFlag(LD, 'customCursor', true)) {
+    /* when both cards use the cursor, the whole grid is one zone so moving
+       Work -> Network never drops out of the open state */
+    var cursorOn = ldFlag(LD, 'customCursor', true);
+    var bothOn = (LD.cards || []).every(function (c) { return c.cursorOn !== false; });
+    if (cursorOn && bothOn) {
       grid.setAttribute('data-cursor', LD.cursorCardLabel || LD.cursorLabel || 'HIRE');
     }
     (LD.cards || []).forEach(function (c, k) {
@@ -631,6 +679,9 @@
         var mi = h('img', { class: 'ld-metal', src: imgSrc(pic), alt: '' });
         if (c.imagePosition) mi.style.objectPosition = c.imagePosition;
         card.appendChild(mi);
+      }
+      if (cursorOn && c.cursorOn !== false && !bothOn) {
+        card.setAttribute('data-cursor', c.cursorText || LD.cursorLabel || 'HIRE');
       }
       card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
       card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
@@ -707,7 +758,8 @@
       return;
     }
     var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
-    var unit = words.join('   \u25C6   ') + '   \u25C6   ';
+    var custom = (LD.tickerText || '').trim();
+    var unit = (custom || words.join('   \u25C6   ')) + '   \u25C6   ';
     /* each half must be wider than the screen, or a gap appears at the loop */
     var half = '';
     while (half.length < 600) half += unit;
@@ -718,8 +770,14 @@
     }
     var run = gTick.firstChild;
     if (run.textContent !== line) run.textContent = line;
-    run.style.animationDuration = Math.max(4, Math.min(120, Number(LD.tickerSpeed) || 28)) + 's';
+    /* speed is in pixels per second, so long text scrolls at the same pace
+       as short text: the duration follows the real width of one half */
+    var pxs = Math.max(10, Math.min(200, Number(LD.tickerSpeed) || 64));
     run.style.animationDirection = ldFlag(LD, 'tickerReverse', false) ? 'reverse' : 'normal';
+    requestAnimationFrame(function () {
+      var w = run.scrollWidth / 2;
+      run.style.animationDuration = (w > 0 ? Math.max(8, w / pxs) : 28) + 's';
+    });
     document.documentElement.classList.add('has-tick');
   }
 
@@ -785,18 +843,29 @@
     if (!document.documentElement.classList.contains('wk-done')) {
       setTimeout(function () { document.documentElement.classList.add('wk-done'); }, 1400);
     }
-    var cta = WP.cta || {};
-    if (cta.label && !editing) {
-      var ctaLink = h('a', {
-        class: 'btn main work-cta', href: safeUrl(cta.url || '#'), target: /^https?:/i.test(safeUrl(cta.url || '')) ? '_blank' : null,
-        rel: 'noopener noreferrer', text: cta.label
-      });
-      var LDc = S.landing || DEFAULT.landing;
-      if (ldFlag(LDc, 'customCursor', true) && ldFlag(LDc, 'ctaCursor', true) && cta.cursorOn !== false) {
-        ctaLink.setAttribute('data-cursor', cta.cursorText || LDc.cursorCtaLabel || LDc.cursorLabel || 'HIRE');
+    var LDw = S.landing || DEFAULT.landing;
+    (WP.buttons || []).forEach(function (bt, bi) {
+      if (!bt || !bt.label) return;
+      var bel = h('a', { class: 'btn' + (bt.style === 'main' ? ' main' : ''), href: safeUrl(bt.url || '#'), text: bt.label });
+      paintBtn(bel, bt.bg, bt.fg);
+      if (/^https?:/i.test(safeUrl(bt.url || ''))) { bel.target = '_blank'; bel.rel = 'noopener noreferrer'; }
+      if (ldFlag(LDw, 'customCursor', true) && bt.cursorOn) {
+        bel.setAttribute('data-cursor', bt.cursorText || LDw.cursorLabel || 'HIRE');
       }
-      foot.appendChild(ctaLink);
+      foot.appendChild(wrap('workBtn', bi, 'Button: ' + short(bt.label, 16), bel));
+    });
+
+    if (editing) {
+      foot.appendChild(h('button', {
+        class: 'addb', type: 'button', text: '+ Add button',
+        onclick: function () {
+          WP.buttons.push({ id: uid(), label: 'New button', url: '', style: 'normal', bg: '', fg: '', cursorOn: false, cursorText: '' });
+          changed();
+          select('workBtn', WP.buttons.length - 1);
+        }
+      }));
     }
+
     if (!editing) {
       var tap = h('p', { class: 'work-tap', text: S.footer || '' });
       tap.addEventListener('click', function () {
@@ -1443,10 +1512,19 @@
       sw.appendChild(b);
     });
     picker.addEventListener('input', function () { put(picker.value); });
-    hex.addEventListener('input', function () {
-      var t = hex.value.trim();
-      if (t && t.charAt(0) !== '#') t = '#' + t;
-      if (hv(t)) { set(t.toLowerCase()); show(true); chg(); }
+    function applyHex() {
+      var raw = hex.value.trim();
+      if (!raw) { put(''); return; }
+      var c = normHex(raw);
+      if (c) { set(c); show(true); chg(); }
+      /* leave the field alone while typing; it is normalised on blur/enter */
+    }
+    hex.addEventListener('input', applyHex);
+    hex.addEventListener('change', function () {
+      var c = normHex(hex.value);
+      if (c) { set(c); hex.value = c; show(true); chg(); }
+      else if (!hex.value.trim()) { put(''); }
+      else { hex.value = hv(get()) ? get() : ''; toast('Use a hex colour like #1a1a1a.'); }
     });
     var reset = sb('Default', function () { put(''); });
     show(false);
@@ -1486,7 +1564,7 @@
   }
 
   /* ---------- editor: panel ---------- */
-  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project', overall: 'Everything shared' };
+  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project', overall: 'Everything shared', workBtn: 'Button' };
 
   function panelTabs(t, i) {
     if (t === 'overall') return [{ n: 'Look', f: tabLook }, { n: 'Type', f: tabPageFonts }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
@@ -1602,7 +1680,9 @@
             body.appendChild(fText('Title', c.title, function (v) { c.title = v; chg(); }, { ph: k === 0 ? 'Work' : 'Network' }));
             body.appendChild(fText('Caption', c.caption, function (v) { c.caption = v; chg(); }));
             body.appendChild(fText('Number', c.index, function (v) { c.index = v; chg(); }, { ph: k === 0 ? '01' : '02' }));
-            body.appendChild(fPicture('landing', function () { return c.image; }, function (p) { c.image = p; }, 'The metal shape for this card.'));
+            body.appendChild(fPicture('landing', function () { return c.image; }, function (p) { c.image = p; }, 'The metal shape for this card. PNG transparency is kept.'));
+            body.appendChild(fSwitch('Custom cursor on this card', c.cursorOn !== false, function (v) { c.cursorOn = v; chg(); renderInspector(); }));
+            body.appendChild(fText('Cursor text for this card', c.cursorText, function (v) { c.cursorText = v; chg(); }, { ph: 'HIRE' }));
           });
           section(body, 'Effects');
           body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return L.effects.hoverGrow * 100; }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
@@ -1619,15 +1699,13 @@
           body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));
           body.appendChild(h('p', { class: 'note', text: 'Each button can turn the cursor on and give its own text, in that button\'s panel.' }));
           body.appendChild(fSwitch('Ticker on every screen', L.tickerEverywhere !== false, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
-          body.appendChild(fRange('Ticker speed', 4, 80, 2, function () { return L.tickerSpeed; }, function (v) { L.tickerSpeed = v; }, ' s'));
+          body.appendChild(fRange('Ticker speed', 20, 140, 4, function () { return L.tickerSpeed; }, function (v) { L.tickerSpeed = v; }, ' px/s'));
           body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
             L.tickerReverse = (v === 'rtl'); chg(); renderInspector();
           }));
           body.appendChild(fSwitch('Scrolling ticker', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
-          body.appendChild(fText('Ticker words (comma separated)', (L.tickerWords || []).join(', '), function (v) {
-            L.tickerWords = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-            chg();
-          }));
+          body.appendChild(fArea('Scrolling text', L.tickerText, function (v) { L.tickerText = v; chg(); }, 3));
+          body.appendChild(h('p', { class: 'note', text: 'Whatever you type scrolls at the bottom of every screen. The diamond separator is just text — change or remove it.' }));
           section(body, 'Colours');
           body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
           body.appendChild(fColor('Card', function () { return L.colors.card; }, function (v) { L.colors.card = v; }));
@@ -1663,12 +1741,8 @@
           body.appendChild(fText('Small line above the title', WP.kicker, function (v) { WP.kicker = v; chg(); }, { ph: 'Testlabs Work' }));
           body.appendChild(fText('Title', WP.title, function (v) { WP.title = v; chg(); }, { ph: 'Selected work' }));
           body.appendChild(fArea('Intro', WP.intro, function (v) { WP.intro = v; chg(); }, 3));
-          section(body, 'Button at the bottom');
-          body.appendChild(fText('Label', WP.cta.label, function (v) { WP.cta.label = v; chg(); }, { ph: 'Start a project' }));
-          body.appendChild(fText('Link', WP.cta.url, function (v) { WP.cta.url = v; chg(); }, { url: true, ph: 'mailto:you@example.com' }));
-          body.appendChild(fSwitch('Custom cursor on this button', WP.cta.cursorOn !== false, function (v) { WP.cta.cursorOn = v; chg(); renderInspector(); }));
-          body.appendChild(fText('Cursor text for this button', WP.cta.cursorText, function (v) { WP.cta.cursorText = v; chg(); }, { ph: 'HIRE' }));
-          body.appendChild(h('p', { class: 'note', text: 'Leave the label empty to hide the button.' }));
+          section(body, 'Buttons');
+          body.appendChild(h('p', { class: 'note', text: 'Buttons are added on the work screen with “+ Add button”, then edited here. Each one has its own text, colour, position and cursor.' }));
         } },
         { n: 'Colours', f: function (body) {
           body.appendChild(h('p', { class: 'note', text: 'The page background comes from Overall when "one background" is ticked.' }));
@@ -1697,6 +1771,23 @@
           }));
         } }
       ];
+    }
+
+    if (t === 'workBtn') {
+      var wb = S.workPage.buttons[i];
+      if (!wb) return [];
+      return [{ n: 'Button', f: function (body) {
+        section(body, 'Content');
+        body.appendChild(fText('Text on the button', wb.label, function (v) { wb.label = v; chg(); }, { ph: 'Contact me' }));
+        body.appendChild(fText('Link (website, email or phone)', wb.url, function (v) { wb.url = v; chg(); }, { url: true, ph: 'https://…' }));
+        section(body, 'Cursor');
+        body.appendChild(fSwitch('Custom cursor on this button', !!wb.cursorOn, function (v) { wb.cursorOn = v; chg(); renderInspector(); }));
+        body.appendChild(fText('Cursor text', wb.cursorText, function (v) { wb.cursorText = v; chg(); }, { ph: 'HIRE' }));
+        section(body, 'Style');
+        body.appendChild(fSeg('Style', [['normal', 'Normal'], ['main', 'Main (filled)']], wb.style || 'normal', function (v) { wb.style = v; chg(); }));
+        tabItemColors(body, wb, 'button');
+        arrange(body, S.workPage.buttons, i, 'button');
+      }}];
     }
 
     if (t === 'project') {
@@ -1869,6 +1960,7 @@
     else if (t === 'card') title = 'Card ' + (i + 1);
     else if (t === 'project') title = (ensureProjects().items[i] || {}).title || 'Project ' + (i + 1);
     else if (t === 'overall') title = 'Everything shared';
+    else if (t === 'workBtn') title = (S.workPage.buttons[i] || {}).label || 'Button';
     else if (t === 'screenChoose') title = 'Main screen';
     else if (t === 'screenWork') title = 'Work screen';
     else if (t === 'cta') title = S.work.cta.label || 'Button';
@@ -2039,6 +2131,7 @@
     /* the Main screen has its own pictures; without these they are never uploaded */
     var CH = S.choose || {};
     list.push(CH.bg, CH.work && CH.work.image, CH.network && CH.network.image);
+    ((S.landing && S.landing.cards) || []).forEach(function (c) { list.push(c.image); });
     ensureProjects().items.forEach(function (p) {
       list.push(p.image, p.video);
       (Array.isArray(p.media) ? p.media : []).forEach(function (m) { list.push(m.src); });
@@ -2049,6 +2142,13 @@
   }
 
   async function save() {
+    var payload;
+    try {
+      payload = JSON.stringify(S, null, 2);
+    } catch (e) {
+      toast('Could not prepare the file: ' + e.message);
+      return;
+    }
     if (busy) return;
     var cfg = getCfg();
     if (!cfg || !cfg.token || !cfg.owner || !cfg.repo) { sheetConnection(save); return; }
@@ -2209,7 +2309,7 @@
 
           /* Anything that has to sit on top of the page keeps its transparency:
              logos and the metal shapes must never be flattened onto white. */
-          if (kind === 'logo' || kind === 'choose') {
+          if (kind === 'logo' || kind === 'choose' || kind === 'landing') {
             var alphaPath = 'images/' + kind + '-' + Date.now().toString(36) + '.png';
             var alphaData = c.toDataURL('image/png');
             pending[alphaPath] = { b64: alphaData.split(',')[1], url: alphaData };
