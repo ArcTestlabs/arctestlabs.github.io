@@ -92,7 +92,7 @@
     "bannerSize": 100,
     "workSize": 100,
     "logoSize": 96,
-    "headFont": "editundo",
+    "headFont": "tiny5",
     "bodyFont": "editundo",
     "scalePhone": 100,
     "scaleDesk": 150,
