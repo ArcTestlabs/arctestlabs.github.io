@@ -740,12 +740,15 @@
     var on = ldFlag(LD, 'customCursor', true);
     if (!on) {
       if (gCur) { gCur.remove(); gCur = null; }
+      document.documentElement.classList.remove('ld-has-cursor');
       return;
     }
     if (!gCur) {
       gCur = h('div', { class: 'ld-cur', 'aria-hidden': 'true' });
       document.body.appendChild(gCur);
     }
+    gCur.style.display = editing ? 'none' : '';
+    document.documentElement.classList.add('ld-has-cursor');
   }
 
   var gTick = null;
@@ -818,7 +821,18 @@
 
     head.textContent = '';
     head.appendChild(wrap('screenWork', 0, 'Work screen: small line', txtEl('p', 'kicker', WP.kicker, 'Testlabs Work')));
-    head.appendChild(wrap('screenWork', 0, 'Work screen: title', txtEl('h1', 'work-title', WP.title, 'Selected work')));
+    var titleEl = h('h1', { class: 'work-title' });
+    if (editing || !WP.title) {
+      titleEl.textContent = WP.title || 'Selected work';
+      if (!WP.title) titleEl.classList.add('ph');
+    } else {
+      String(WP.title).split('').forEach(function (ch, k) {
+        var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
+        gi.style.setProperty('--i', k);
+        titleEl.appendChild(gi);
+      });
+    }
+    head.appendChild(wrap('screenWork', 0, 'Work screen: title', titleEl));
     head.appendChild(wrap('screenWork', 0, 'Work screen: intro', txtEl('p', 'work-intro', WP.intro, 'A line about the work')));
 
     box.textContent = '';
@@ -968,9 +982,10 @@
      so the text reflows at full size instead of being scaled up. */
   var ptInst = null;
   function ptProjects() {
-    return ensureProjects().items.map(function (p) {
+    return ensureProjects().items.map(function (p, idx) {
       return {
-        id: p.id || '',
+        /* every project needs a unique id or the preview drops it */
+        id: p.id || ('proj-' + idx),
         title: p.title || 'Project',
         meta: p.meta || '',
         img: p.image ? imgSrc(p.image) : '',
@@ -992,7 +1007,9 @@
     if (!ptInst) {
       ptInst = window.ProjectTransition.create({
         maxWidth: 760,
-        duration: 460
+        duration: 460,
+        /* lets 'Next' find the card for any project, however many there are */
+        cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); }
       });
     }
     return ptInst;

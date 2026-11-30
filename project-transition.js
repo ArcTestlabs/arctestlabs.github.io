@@ -19,11 +19,16 @@
   function px(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
   function wait(a) { return a && a.finished ? a.finished.catch(function () {}) : Promise.resolve(); }
   function imageReady(im) {
-    if (!im || !im.getAttribute('src') || im.complete) return Promise.resolve();
-    return new Promise(function (res) {
-      var t = setTimeout(res, 1500);
-      im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
-      im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+    if (!im || !im.getAttribute('src')) return Promise.resolve();
+    var loaded = im.complete && im.naturalWidth
+      ? Promise.resolve()
+      : new Promise(function (res) {
+        var t = setTimeout(res, 1500);
+        im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
+        im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+      });
+    return loaded.then(function () {
+      return im.decode ? im.decode().catch(function () {}) : null;
     });
   }
   function letters(node, text) {
@@ -127,14 +132,14 @@
       var to = target(), t = dur(cfg.duration);
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
       var f = px(from), e = px(to);
-      pv.classList.add('on'); dim.classList.add('on'); pv.setAttribute('aria-hidden', 'false');
+      pv.classList.add('on'); dim.classList.add('on', 'pv-anim'); pv.setAttribute('aria-hidden', 'false');
       pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
       hideCard(card, true);
       emit('pt:open');
       var a1 = pv.animate([f, e], { duration: t, easing: EASE, fill: 'both' });
       var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t, easing: 'linear', fill: 'both' });
       return Promise.all([wait(a1), wait(a2)]).then(function () {
-        a1.cancel(); a2.cancel(); dim.style.opacity = 1;
+        a1.cancel(); a2.cancel(); dim.classList.remove('pv-anim'); dim.style.opacity = 1;
         busy = false; isOpen = true;
         try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
         playIn(); emit('pt:opened'); return true;
@@ -151,12 +156,20 @@
         sc.scrollTop = 0;
         var from = rectOf(pv), to = null;
         if (card && card.isConnected) { hideCard(card, false); to = rectOf(card); hideCard(card, true); }
+        dim.classList.add('pv-anim');
         var a1 = to ? pv.animate([px(from), px(to)], { duration: t, easing: EASE, fill: 'both' })
                     : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, fill: 'both' });
         var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, easing: 'linear', fill: 'both' });
         return Promise.all([wait(a1), wait(a2)]).then(function () {
+          /* hide first, then release: cancelling while still visible made the
+             box flash back to its full size for one frame */
+          pv.classList.remove('on', 'pv-play');
+          if (to) {
+            pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
+            pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
+          }
           a1.cancel(); a2.cancel();
-          pv.classList.remove('on', 'pv-play'); dim.classList.remove('on'); dim.style.opacity = 0;
+          dim.classList.remove('on'); dim.style.opacity = 0;
           pv.setAttribute('aria-hidden', 'true');
           hideCard(card, false);
           busy = false; isOpen = false;
