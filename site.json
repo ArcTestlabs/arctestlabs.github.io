@@ -218,10 +218,10 @@
     "titleScale": 100,
     "cardSize": 280,
     "scale": 100,
-    "dim": 35,
-    "blur": 0,
+    "dim": 30,
+    "blur": 3,
     "hop": {
-      "amount": 10,
+      "amount": 5,
       "staggerMs": 40,
       "durationMs": 500,
       "steps": 3
