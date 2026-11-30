@@ -1391,7 +1391,21 @@
         el.textContent = open ? 'Close' : (b.label || 'Work with me');
         if (open) {
           var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          panelEl.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+          var view = panelEl.closest('.view');
+          var glide = view && view.__lenis;
+          if (glide) {
+            /* Lenis owns the scroll box: let it drive, or the native smooth
+               scroll fights it and the page snaps back. */
+            var top = panelEl.getBoundingClientRect().top
+                    - view.getBoundingClientRect().top
+                    + view.scrollTop - 8;
+            glide.scrollTo(Math.max(0, Math.round(top)), {
+              duration: calm ? 0 : 1.1,
+              easing: function (t) { return 1 - Math.pow(1 - t, 3); }
+            });
+          } else {
+            panelEl.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+          }
         }
       });
       return el;
