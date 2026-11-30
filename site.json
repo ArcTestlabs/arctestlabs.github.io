@@ -151,7 +151,7 @@
     "showClock": true,
     "colors": {
       "bg": "",
-      "card": "",
+      "card": "#0e0e0e",
       "ink": "",
       "shadow": ""
     },
