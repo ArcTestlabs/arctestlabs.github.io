@@ -18,6 +18,14 @@
   function rectOf(n) { var r = n.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; }
   function px(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
   function wait(a) { return a && a.finished ? a.finished.catch(function () {}) : Promise.resolve(); }
+  function imageReady(im) {
+    if (!im || !im.getAttribute('src') || im.complete) return Promise.resolve();
+    return new Promise(function (res) {
+      var t = setTimeout(res, 1500);
+      im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
+      im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+    });
+  }
   function letters(node, text) {
     node.textContent = '';
     String(text).split('').forEach(function (ch, k) { var i = document.createElement('i'); i.textContent = ch === ' ' ? ' ' : ch; i.style.setProperty('--i', k); node.appendChild(i); });
@@ -107,7 +115,7 @@
     }
     function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
 
-    function open(ref, srcEl) {
+    async function open(ref, srcEl) {
       if (busy || isOpen) return Promise.resolve(false);
       var i = indexOf(ref); if (i < 0) return Promise.resolve(false);
       busy = true;
@@ -115,6 +123,7 @@
       cur = { i: i, card: card };
       returnFocus = document.activeElement;
       fill(i); sc.scrollTop = 0; body.classList.remove('show');
+      await imageReady(img);
       var to = target(), t = dur(cfg.duration);
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
       var f = px(from), e = px(to);
@@ -168,14 +177,16 @@
         cur.i = i; cur.card = cfg.cardFor ? cfg.cardFor(i) : null; hideCard(cur.card, true);
         body.classList.remove('show'); fo.cancel();
         fill(i); sc.scrollTop = 0;
-        var to = target(), e = px(to);
-        pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
-        var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
-        return wait(a).then(function () {
-          a.cancel(); busy = false; playIn(); emit('pt:change');
-          if (cfg.onChange) cfg.onChange(projects[i], i);
-          try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
-          return true;
+        return imageReady(img).then(function () {
+          var to = target(), e = px(to);
+          pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
+          var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
+          return wait(a).then(function () {
+            a.cancel(); busy = false; playIn(); emit('pt:change');
+            if (cfg.onChange) cfg.onChange(projects[i], i);
+            try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
+            return true;
+          });
         });
       });
     }
