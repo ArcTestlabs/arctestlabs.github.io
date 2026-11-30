@@ -301,7 +301,11 @@
         "title": "New project",
         "meta": "",
         "url": "",
-        "media": []
+        "media": [
+          {
+            "src": "images/card-mx3qo5ig.jpg"
+          }
+        ]
       },
       {
         "id": "9bo870",
