@@ -112,7 +112,7 @@
     "text": "",
     "muted": "#d9d9d9",
     "line": "#ffffff",
-    "shadow": "",
+    "shadow": "#000000",
     "main": "",
     "mainText": "",
     "head": "",
@@ -151,7 +151,7 @@
     "showClock": true,
     "colors": {
       "bg": "",
-      "card": "#0e0e0e",
+      "card": "",
       "ink": "",
       "shadow": ""
     },
