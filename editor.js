@@ -51,7 +51,7 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.22,.61,.36,1)', slideDur: 450, slideMode: 'slide', matchBg: true },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'sans', bodyFont: 'sans', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true },
     colors: { bg: '', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
@@ -84,7 +84,11 @@
         customCursor: true, ticker: true
       },
       customCursor: true,
+      cursorCardLabel: 'OPEN',
+      cursorCtaLabel: 'VIEW',
+      ctaCursor: true,
       ticker: true,
+      tickerEverywhere: true,
       tickerWords: ['Testlabs', 'Work', 'Network', 'Brand', 'Visual']
     },
     /* The work screen: its own colours and sizes. */
@@ -98,6 +102,7 @@
       scale: 100,
       dim: 35,
       blur: 0,
+      hop: { amount: 10, staggerMs: 40, durationMs: 500, steps: 3 },
       cta: { label: '', url: '' }
     }
   };
@@ -111,6 +116,8 @@
   var SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif';
   var FONTS = {
     sans: { name: 'System', css: SYS },
+    tiny5: { name: 'Tiny5 (pixel)', css: '"Tiny5", ' + SYS },
+    dmmono: { name: 'DM Mono', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace' },
     editundo: { name: 'Edit Undo (your font)', css: '"Edit Undo", ui-monospace, Menlo, monospace' },
     inter: { name: 'Inter', css: '"Inter", ' + SYS, g: 'Inter:wght@400;500;600;700' },
     grotesk: { name: 'Space Grotesk', css: '"Space Grotesk", ' + SYS, g: 'Space+Grotesk:wght@400;500;600;700' },
@@ -121,7 +128,7 @@
     silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', g: 'Silkscreen:wght@400;700' },
     custom: { name: 'My own font', css: '"My Custom Font", ' + SYS }
   };
-  var FONT_ORDER = ['sans', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen', 'custom'];
+  var FONT_ORDER = ['sans', 'tiny5', 'dmmono', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen', 'custom'];
   var ICONS = {
     up: '<path d="M5 15l7-7 7 7"/>',
     down: '<path d="M5 9l7 7 7-7"/>',
@@ -355,6 +362,11 @@
     }
     root.style.setProperty('--work-dim', String(Math.max(0, Math.min(0.9, (Number(WP.dim) || 0) / 100))));
     root.style.setProperty('--work-blur', Math.max(0, Math.min(30, Number(WP.blur) || 0)) + 'px');
+    var WH = WP.hop || DEFAULT.workPage.hop;
+    root.style.setProperty('--wk-hop', Math.max(0, Math.min(40, Number(WH.amount) || 0)) + 'px');
+    root.style.setProperty('--wk-stagger', Math.max(0, Math.min(200, Number(WH.staggerMs) || 0)) + 'ms');
+    root.style.setProperty('--wk-dur', (Math.max(50, Math.min(2000, Number(WH.durationMs) || 500)) / 1000) + 's');
+    root.style.setProperty('--wk-steps', String(Math.max(1, Math.min(9, Number(WH.steps) || 3))));
     setv('--work-fg', WP.fg);
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
@@ -547,8 +559,12 @@
     if (layout === 'cards') {
       host.appendChild(landingEl());
       landingBoot();
+      syncCursor();
+      syncTicker();
       return;
     }
+    syncCursor();
+    syncTicker();
 
     if (layout === 'posters') {
       wrap = h('div', { class: 'cl-posters' });
@@ -608,6 +624,7 @@
         if (c.imagePosition) mi.style.objectPosition = c.imagePosition;
         card.appendChild(mi);
       }
+      if (ldFlag(LD, 'customCursor', true)) card.setAttribute('data-cursor', LD.cursorCardLabel || 'OPEN');
       card.appendChild(h('span', { class: 'ld-idx', text: c.index || (k === 0 ? '01' : '02') }));
       card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
 
@@ -655,15 +672,43 @@
     });
     box.appendChild(h('main', { class: 'ld-main' }, grid));
 
-    if (showTicker) {
-      var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
-      var line = '';
-      for (var r2 = 0; r2 < 3; r2++) line += words.join('   \u25C6   ') + '   \u25C6   ';
-      box.appendChild(h('div', { class: 'ld-tick' }, h('div', { class: 'ld-run', text: line })));
-    }
-
-    if (ldFlag(LD, 'customCursor', true)) box.appendChild(h('div', { class: 'ld-cur', 'aria-hidden': 'true' }));
     return box;
+  }
+
+  /* ---------- one cursor and one ticker for the whole site ---------- */
+  var gCur = null;
+  function syncCursor() {
+    var LD = S.landing || DEFAULT.landing;
+    var on = ldFlag(LD, 'customCursor', true);
+    if (!on) {
+      if (gCur) { gCur.remove(); gCur = null; }
+      return;
+    }
+    if (!gCur) {
+      gCur = h('div', { class: 'ld-cur', 'aria-hidden': 'true' });
+      document.body.appendChild(gCur);
+    }
+  }
+
+  var gTick = null;
+  function syncTicker() {
+    var LD = S.landing || DEFAULT.landing;
+    var on = ldFlag(LD, 'ticker', true) && ldFlag(LD, 'tickerEverywhere', true);
+    if (!on) {
+      if (gTick) { gTick.remove(); gTick = null; }
+      document.documentElement.classList.remove('has-tick');
+      return;
+    }
+    var words = (LD.tickerWords && LD.tickerWords.length ? LD.tickerWords : DEFAULT.landing.tickerWords);
+    var line = '';
+    for (var r = 0; r < 3; r++) line += words.join('   \u25C6   ') + '   \u25C6   ';
+    if (!gTick) {
+      gTick = h('div', { class: 'gtick', 'aria-hidden': 'true' }, h('div', { class: 'ld-run' }));
+      document.body.appendChild(gTick);
+    }
+    var run = gTick.firstChild;
+    if (run.textContent !== line) run.textContent = line;
+    document.documentElement.classList.add('has-tick');
   }
 
   /* one clock and one cursor listener for the whole session */
@@ -682,7 +727,9 @@
         var cu = document.querySelector('.ld-cur');
         if (!cu) return;
         cu.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
-        cu.classList.toggle('big', !!(e.target && e.target.closest && e.target.closest('.ld-card')));
+        var t = e.target && e.target.closest ? e.target.closest('[data-cursor]') : null;
+        cu.classList.toggle('big', !!t);
+        cu.setAttribute('data-label', t ? (t.getAttribute('data-cursor') || '') : '');
       });
     }
     var n = document.querySelector('.ld-clk');
@@ -725,10 +772,15 @@
     }
     var cta = WP.cta || {};
     if (cta.label && !editing) {
-      foot.appendChild(h('a', {
+      var ctaLink = h('a', {
         class: 'btn main work-cta', href: safeUrl(cta.url || '#'), target: /^https?:/i.test(safeUrl(cta.url || '')) ? '_blank' : null,
         rel: 'noopener noreferrer', text: cta.label
-      }));
+      });
+      var LDc = S.landing || DEFAULT.landing;
+      if (ldFlag(LDc, 'customCursor', true) && ldFlag(LDc, 'ctaCursor', true)) {
+        ctaLink.setAttribute('data-cursor', LDc.cursorCtaLabel || 'VIEW');
+      }
+      foot.appendChild(ctaLink);
     }
     if (!editing) {
       var tap = h('p', { class: 'work-tap', text: S.footer || '' });
@@ -790,6 +842,7 @@
     var card = h('div', { class: 'project' }, media);
     card.setAttribute('data-pi', i);
     if (!editing && openIdx === i) card.classList.add('picked');
+    card.style.setProperty('--pi', i);
     if (!editing) {
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
@@ -800,8 +853,14 @@
       if (openIdx === i) card.classList.add('open');
     }
     if (it.title || it.meta) {
+      var ttl = h('span', { class: 'project-title' });
+      (it.title || '').split('').forEach(function (ch, k) {
+        var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
+        gi.style.setProperty('--i', k);
+        ttl.appendChild(gi);
+      });
       card.appendChild(h('span', { class: 'project-body' },
-        h('span', { class: 'project-title', text: it.title || '' }),
+        ttl,
         it.meta ? h('span', { class: 'project-meta', text: it.meta }) : null));
     }
     return wrap('project', i, 'Project ' + (i + 1), card);
@@ -1515,6 +1574,10 @@
           body.appendChild(fRange('Intro length', 200, 2500, 50, function () { return L.effects.introMs; }, function (v) { L.effects.introMs = v; }, ' ms'));
           section(body, 'Extras');
           body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
+          body.appendChild(fText('Words on the card cursor', L.cursorCardLabel, function (v) { L.cursorCardLabel = v; chg(); }, { ph: 'OPEN' }));
+          body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));
+          body.appendChild(fText('Words on the button cursor', L.cursorCtaLabel, function (v) { L.cursorCtaLabel = v; chg(); }, { ph: 'VIEW' }));
+          body.appendChild(fSwitch('Ticker on every screen', L.tickerEverywhere !== false, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
           body.appendChild(fSwitch('Scrolling ticker', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
           body.appendChild(fText('Ticker words (comma separated)', (L.tickerWords || []).join(', '), function (v) {
             L.tickerWords = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -1570,7 +1633,14 @@
         { n: 'Size', f: function (body) {
           body.appendChild(fRange('Screen scale', 60, 180, 5, function () { return WP.scale; }, function (v) { WP.scale = v; }, '%'));
           body.appendChild(h('p', { class: 'note', text: 'Zooms the whole work screen: everything grows together and the grid re-flows.' }));
-          section(body, 'Behind an open project');
+          section(body, 'Title wobble on hover');
+          var WH2 = WP.hop;
+          body.appendChild(fRange('Text lift', 0, 30, 1, function () { return WH2.amount; }, function (v) { WH2.amount = v; }, ' px'));
+          body.appendChild(fRange('Letter delay', 0, 120, 5, function () { return WH2.staggerMs; }, function (v) { WH2.staggerMs = v; }, ' ms'));
+          body.appendChild(fRange('Lift length', 100, 1500, 25, function () { return WH2.durationMs; }, function (v) { WH2.durationMs = v; }, ' ms'));
+          body.appendChild(fRange('Steps', 1, 8, 1, function () { return WH2.steps; }, function (v) { WH2.steps = v; }, ''));
+          body.appendChild(h('p', { class: 'note', text: 'How the project titles hop, letter by letter, when you hover a card.' }));
+          section(body, 'While a project is open');
           body.appendChild(fRange('Dim', 0, 90, 5, function () { return WP.dim; }, function (v) { WP.dim = v; }, '%'));
           body.appendChild(fRange('Blur', 0, 30, 1, function () { return WP.blur; }, function (v) { WP.blur = v; }, ' px'));
           body.appendChild(h('p', { class: 'note', text: 'Both work together: dim darkens the screen behind the project, blur softens it. Set either to 0 to turn it off.' }));

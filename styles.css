@@ -97,6 +97,11 @@
 }
 
 /* Edit Undo by Brian Kent (freeware, commercial use allowed). */
+@font-face { font-family: "Tiny5"; src: url("assets/tiny5-regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Tiny5"; src: url("assets/tiny5-bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "DM Mono"; src: url("assets/dmmono-regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "DM Mono"; src: url("assets/dmmono-medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+
 @font-face {
   font-family: "Edit Undo";
   src: url("assets/edit-undo.ttf") format("truetype");
@@ -1615,3 +1620,77 @@ html, body { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .ld-card, .ld-ttl i, .ld-run, .ld-dot, .ld-metal { animation: none !important; transition: none !important; }
 }
+
+/* ==========================================================================
+   WORK SCREEN MOTION — the landing's language, but staged differently:
+   the header wipes in, cards wipe up in sequence, titles hop letter by
+   letter on hover, and hover/press use the same hard-shadow physics.
+   ========================================================================== */
+
+@keyframes wkhops {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(var(--wk-hop, 10px) * -1)); }
+}
+
+@keyframes wkwipe {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(-30px -30px -30px -30px); }
+}
+
+.work-head { animation: wkwipe .8s steps(9) both; }
+
+.projects .project {
+  animation: wkwipe .7s steps(8) both;
+  animation-delay: calc(var(--pi, 0) * 60ms);
+}
+
+.project-title i { font-style: normal; display: inline-block; }
+@media (hover: hover) {
+  .project:hover { transform: translate(-5px, -5px); }
+  .project:hover .project-title i {
+    animation: wkhops var(--wk-dur, .5s) steps(var(--wk-steps, 3)) both;
+    animation-delay: calc(var(--i) * var(--wk-stagger, 40ms));
+  }
+}
+.project:active { transform: translate(8px, 8px); box-shadow: 4px 4px 0 var(--shade); }
+
+@media (prefers-reduced-motion: reduce) {
+  .work-head, .projects .project, .project-title i { animation: none !important; }
+}
+
+/* The three screens live on one strip; moving between them slides the strip,
+   like a camera panning. No page is stacked on top of another. */
+#stage .view { will-change: transform; }
+
+/* the whole box is a target, not just the glyph inside it */
+.to-choose svg, .pdetail-close svg { pointer-events: none; }
+
+/* one cursor for the whole site */
+.ld-cur.big::after { content: attr(data-label); }
+
+/* one ticker for the whole site, under the screen strip */
+.gtick {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--ld-bg, var(--bg));
+  border-top: 2px solid #262626;
+  color: #7d7d7d;
+  font-family: var(--font-caption, "Silkscreen", monospace);
+  font-size: 12px;
+  letter-spacing: .16em;
+  pointer-events: none;
+}
+html.has-tick:not(.editing) #stage { bottom: 34px; }
+html.editing .gtick { display: none; }
+@media (prefers-reduced-motion: reduce) { .gtick .ld-run { animation: none; } }
+
+/* keep the back button clear of the site-wide ticker */
+html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
