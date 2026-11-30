@@ -54,9 +54,12 @@
       "type": "work",
       "label": "Work with us!",
       "url": "",
-      "style": "main",
-      "bg": "#ffffff",
-      "fg": ""
+      "style": "normal",
+      "bg": "#d9d9d9",
+      "fg": "",
+      "cursorOn": true,
+      "cursorText": "Really?",
+      "cursorStyle": "solid"
     }
   ],
   "work": {
@@ -235,7 +238,8 @@
         "bg": "#df3649",
         "fg": "#000000",
         "cursorOn": true,
-        "cursorText": "Hire"
+        "cursorText": "Hire",
+        "cursorStyle": "solid"
       }
     ],
     "cta": {
