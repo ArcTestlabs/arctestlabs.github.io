@@ -164,7 +164,8 @@
         "title": "Work",
         "caption": "Projects, breakdowns",
         "image": "",
-        "index": "01"
+        "index": "01",
+        "cursorText": "GO"
       },
       {
         "title": "Network",
