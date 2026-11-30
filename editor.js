@@ -991,7 +991,13 @@
         img: p.image ? imgSrc(p.image) : '',
         description: p.description || '',
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) { return m && m.src; })
-          .map(function (m) { return { src: imgSrc(m.src), caption: m.caption || '' }; })
+          .map(function (m) {
+            return {
+              src: imgSrc(m.src),
+              caption: m.caption || '',
+              video: m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || '')
+            };
+          })
       };
     });
   }

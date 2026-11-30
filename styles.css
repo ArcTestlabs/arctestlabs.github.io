@@ -1785,3 +1785,18 @@ html:not(.editing) * { scrollbar-width: none; -ms-overflow-style: none; }
 html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .pv-scroll { scrollbar-width: none; -ms-overflow-style: none; }
 .pv-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* media slider inside the project preview: one item, two square arrows */
+.pv-video { display: block; width: 100%; height: auto; background: #000; }
+.pv-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 52px; height: 52px; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  background: #fff; color: #000; border: 2px solid #000;
+  box-shadow: 6px 6px 0 #000; cursor: pointer; z-index: 2;
+}
+.pv-arrow:active { transform: translateY(-50%) translate(4px, 4px); box-shadow: 2px 2px 0 #000; }
+.pv-arrow:focus-visible { outline: 3px dashed var(--pt-ink, #fff); outline-offset: 4px; }
+.pv-arrow[hidden] { display: none; }
+.pv-prev { left: 14px; }
+.pv-next { right: 14px; }
