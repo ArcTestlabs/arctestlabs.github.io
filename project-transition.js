@@ -272,6 +272,51 @@
     }
     function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
 
+    /* ---------- FLIP ----------
+       The box is laid out once at its final size and never re-laid-out while it
+       moves: the whole thing is scaled/translated on the compositor from the
+       clicked card's exact border box to 1:1, and back again on close.
+       No width/height/aspect-ratio changes mid-flight, so nothing can snap. */
+
+    var EASE_MS = 460;
+    var EASE_CURVE = 'cubic-bezier(.2,.8,.2,1)';
+
+    /* transform that maps the settled box onto a rect (origin: 0 0) */
+    function flipTo(rect, box) {
+      var sx = rect.width ? rect.width / box.width : 1;
+      var sy = rect.height ? rect.height / box.height : 1;
+      return 'translate3d(' + (rect.left - box.left) + 'px,' + (rect.top - box.top) + 'px,0) scale(' + sx + ',' + sy + ')';
+    }
+
+    function morphOn(pv) {
+      pv.classList.add('morphing');
+      pv.style.transformOrigin = '0 0';
+      pv.style.willChange = 'transform';
+    }
+    function morphOff(pv) {
+      pv.classList.remove('morphing');
+      pv.style.willChange = '';
+      pv.style.transformOrigin = '';
+      pv.style.transform = '';
+    }
+
+    /* one promise that ends when the transform transition really ends */
+    function transformDone(pv, ms) {
+      return new Promise(function (res) {
+        var done = false;
+        function finish(e) {
+          if (e && e.target !== pv) return;
+          if (e && e.propertyName && e.propertyName !== 'transform') return;
+          if (done) return;
+          done = true;
+          pv.removeEventListener('transitionend', finish);
+          res();
+        }
+        pv.addEventListener('transitionend', finish);
+        setTimeout(finish, ms + 80);
+      });
+    }
+
     async function open(ref, srcEl) {
       if (busy || isOpen) return Promise.resolve(false);
       var i = indexOf(ref); if (i < 0) return Promise.resolve(false);
@@ -279,34 +324,61 @@
       var card = srcEl || (cfg.cardFor ? cfg.cardFor(i) : null);
       cur = { i: i, card: card, id: projects[i] && projects[i].id };
       returnFocus = document.activeElement;
-      fill(i); sc.scrollTop = 0; body.classList.remove('show');
+
+      /* 1. build the content and settle the layout ONCE, at final size */
+      fill(i);
+      sc.scrollTop = 0;
+      body.classList.remove('show');
       await firstReady();
-      var to = target(), t = dur(cfg.duration);
-      var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
-      var f = px(from), e = px(to);
-      pv.classList.add('on'); dim.classList.add('on', 'pv-anim'); pv.setAttribute('aria-hidden', 'false');
+
+      var to = target();                       /* the true settled box */
+      pv.classList.add('on', 'morphing');
+      pv.setAttribute('aria-hidden', 'false');
+      dim.classList.add('on', 'pv-anim');
       sc.style.overflowY = 'hidden';
-      pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
+      pv.style.left = to.left + 'px';
+      pv.style.top = to.top + 'px';
+      pv.style.width = to.width + 'px';
+      pv.style.height = to.height + 'px';
+
+      /* 2. First: the clicked card's own border box, measured right now */
+      var from = card ? rectOf(card) : null;
+      morphOn(pv);
+      pv.style.transition = 'none';
+      pv.style.transform = from ? flipTo(from, to) : 'translate3d(0,0,0) scale(.85)';
       hideCard(card, true);
       emit('pt:open');
-      var a1 = pv.animate([f, e], { duration: t, easing: EASE, fill: 'both' });
-      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t, easing: 'linear', fill: 'both' });
-      return Promise.all([wait(a1), wait(a2)]).then(function () {
-        a1.cancel(); a2.cancel(); dim.classList.remove('pv-anim'); dim.style.opacity = 1;
-        sc.style.overflowY = '';
-        fitMedia();                           /* width is final now, so this is the real height */
-        busy = false; isOpen = true;
-        try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
-        playIn(); emit('pt:opened'); return true;
-      });
+
+      void pv.offsetWidth;                     /* flush: paint at the card size */
+
+      /* 3. Last: 1:1, same curve for open and close */
+      pv.style.transition = 'transform ' + EASE_MS + 'ms ' + EASE_CURVE;
+      pv.style.transform = 'translate3d(0,0,0) scale(1,1)';
+
+      var dimA = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(EASE_MS), easing: 'linear', fill: 'both' });
+
+      await transformDone(pv, dur(EASE_MS));
+      dimA.cancel();
+      dim.classList.remove('pv-anim');
+      dim.style.opacity = 1;
+      pv.style.transition = '';
+      sc.style.overflowY = '';
+      morphOff(pv);                            /* back to the plain settled box */
+      busy = false; isOpen = true;
+      try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
+      playIn();                                /* only now do the arrows + text fade in */
+      emit('pt:opened');
+      return true;
     }
 
     function close() {
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
 
-      /* slide the gallery back to photo 1 first, so you SEE it go back,
-         then run the shrink. Same .45s curve as the slide. */
+      /* put the arrows and the text away at once, so nothing is left behind */
+      body.classList.remove('show');
+
+      /* slide the gallery back to photo 1 first, so you SEE it go back */
       if (index !== 0 && !reduced()) {
         showMedia(0, true);
         return new Promise(function (r) { setTimeout(r, 470); }).then(runClose);
@@ -317,62 +389,80 @@
 
     function runClose() {
       sc.style.overflowY = 'hidden';
-      var card = cur.card, t = dur(cfg.duration);
-      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(140), easing: 'linear', fill: 'forwards' });
+      var card = cur && cur.card;
+      var t = dur(EASE_MS);
+
+      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(120), easing: 'linear', fill: 'forwards' });
       return wait(fo).then(function () {
-        body.classList.remove('show'); fo.cancel();
+        fo.cancel();
         sc.scrollTop = 0;
-        var from = rectOf(pv), to = null;
-        if (card && card.isConnected) { hideCard(card, false); to = rectOf(card); hideCard(card, true); }
-        dim.classList.add('pv-anim');
-        var a1 = to ? pv.animate([px(from), px(to)], { duration: t, easing: EASE, fill: 'both' })
-                    : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, fill: 'both' });
-        var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, easing: 'linear', fill: 'both' });
-        return Promise.all([wait(a1), wait(a2)]).then(function () {
-          /* hide first, then release: cancelling while still visible made the
-             box flash back to its full size for one frame */
+
+        /* 1. measure the card FRESH: it may have moved since the open */
+        var target0 = card && card.isConnected ? rectOf(card) : null;
+        var box = rectOf(pv);                   /* still the settled box */
+        morphOn(pv);
+        pv.style.transition = 'none';
+        pv.style.transform = 'translate3d(0,0,0) scale(1,1)';
+        void pv.offsetWidth;
+
+        /* 2. animate to EXACTLY that card box, 1:1 */
+        pv.style.transition = 'transform ' + t + 'ms ' + EASE_CURVE;
+        pv.style.transform = target0 ? flipTo(target0, box) : 'translate3d(0,0,0) scale(.85)';
+
+        var dimA = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, easing: 'linear', fill: 'both' });
+
+        return transformDone(pv, t).then(function () {
+          /* 3. only now unmount: hide first, then release the transform, then
+                reveal the card in the same frame so its border never flickers */
           pv.classList.remove('on', 'pv-play');
-          sc.style.overflowY = '';
-          /* stop the players: a hidden iframe keeps playing sound */
           blankEmbeds();
-          if (to) {
-            pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
-            pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
-          }
-          a1.cancel(); a2.cancel();
-          dim.classList.remove('on'); dim.style.opacity = 0;
-          pv.setAttribute('aria-hidden', 'true');
+          pv.style.transition = 'none';
+          morphOff(pv);
           hideCard(card, false);
+          dimA.cancel();
+          dim.classList.remove('on', 'pv-anim');
+          dim.style.opacity = 0;
+          sc.style.overflowY = '';
+          pv.setAttribute('aria-hidden', 'true');
           busy = false; isOpen = false;
-          var fx = card || returnFocus; try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
-          emit('pt:closed'); cur = null; return true;
+          var fx = card || returnFocus;
+          try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+          emit('pt:closed');
+          cur = null;
+          return true;
         });
       });
     }
 
+    /* next / previous project: same box, new content, short crossfade */
     function go(delta) {
       if (!isOpen || busy || projects.length < 2) return Promise.resolve(false);
       busy = true;
-      var i = (cur.i + delta + projects.length) % projects.length, t = dur(300);
-      var from = rectOf(pv);
-      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(120), fill: 'forwards' });
+      var i = (cur.i + delta + projects.length) % projects.length;
+      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(110), easing: 'linear', fill: 'forwards' });
       return wait(fo).then(function () {
         hideCard(cur.card, false);
-        cur.i = i; cur.card = cfg.cardFor ? cfg.cardFor(i) : null; hideCard(cur.card, true);
-        body.classList.remove('show'); fo.cancel();
-        fill(i); sc.scrollTop = 0;
+        cur.i = i;
+        cur.card = cfg.cardFor ? cfg.cardFor(i) : null;
+        hideCard(cur.card, true);
+        body.classList.remove('show');
+        fo.cancel();
+        fill(i);
+        sc.scrollTop = 0;
         return firstReady().then(function () {
-          var to = target(), e = px(to);
-          pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
-          var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
-          return wait(a).then(function () {
-            a.cancel();
-            fitMedia();
-            busy = false; playIn(); emit('pt:change');
-            if (cfg.onChange) cfg.onChange(projects[i], i);
-            try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
-            return true;
-          });
+          var to = target();
+          pv.style.transition = 'none';
+          pv.style.left = to.left + 'px';
+          pv.style.top = to.top + 'px';
+          pv.style.width = to.width + 'px';
+          pv.style.height = to.height + 'px';
+          void pv.offsetWidth;
+          busy = false;
+          playIn();
+          emit('pt:change');
+          if (cfg.onChange) cfg.onChange(projects[i], i);
+          try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
+          return true;
         });
       });
     }

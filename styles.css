@@ -2019,3 +2019,7 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .vid-prev:empty { display: none; }
 .vid-prev { margin-top: 10px; border: 1px solid var(--ui-line); background: #000; }
 .vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+
+/* while the box morphs, only the picture shows: arrows and text fade in after */
+.pv.morphing .pv-arrow { visibility: hidden; }
+.pv.morphing .pv-body { opacity: 0; }
