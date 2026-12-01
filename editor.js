@@ -1085,8 +1085,9 @@
   }
 
   /* the box every embedded player lives in */
-  function vidBox(link) {
+  function vidBox(link, aspect) {
     var wrap = h('div', { class: 'vid' });
+    if (aspect) wrap.style.setProperty('--vid-ar', String(aspect));
     wrap.appendChild(h('iframe', {
       src: embedSrc(link),
       allow: 'autoplay; fullscreen; picture-in-picture',
@@ -1188,10 +1189,16 @@
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
         }).map(function (m) {
           var isEmbed = m.type === 'video' ? !!m.embed : !!embedUrlSync(m.src);
+          var ar = m.aspect || m.aspectRatio || 0;
+          if (typeof ar === 'string' && ar.indexOf(':') > 0) {
+            var q = ar.split(':');
+            ar = (Number(q[0]) || 0) / (Number(q[1]) || 1);
+          }
           return {
             src: isEmbed ? (m.embed || embedSrc(m.src)) : imgSrc(m.src),
             caption: m.caption || '',
             embed: isEmbed,
+            aspect: Number(ar) > 0 ? Number(ar) : 0,
             video: !isEmbed && (m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || ''))
           };
         })

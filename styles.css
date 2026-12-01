@@ -1958,7 +1958,7 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 /* embedded players: 16/9, square, hard shadow, black bed */
 .vid {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--vid-ar, 16 / 9);
   border: 2px solid var(--pt-ink, var(--fg, #fff));
   box-shadow: 6px 6px 0 var(--pt-sh, var(--shade, #000));
   background: #000;
@@ -2009,7 +2009,26 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   margin: 0;
 }
 .pv-slide > video { display: block; width: 100%; height: auto; background: #000; }
-.pv-slide > iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+.pv-slide > iframe { display: block; width: 100%; height: 100%; border: 0; background: #0e0e0e; }
+
+/* the player wrapper carries the project's own ratio; the iframe fills it edge
+   to edge, so there is never a letterbox or an empty band under the video */
+.pv-embed {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0e0e0e;
+  aspect-ratio: 16 / 9;          /* replaced inline by the project's ratio */
+}
+.pv-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #0e0e0e;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .pv-track, .pv-img { transition: none !important; }
@@ -2023,3 +2042,14 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 /* while the box morphs, only the picture shows: arrows and text fade in after */
 .pv.morphing .pv-arrow { visibility: hidden; }
 .pv.morphing .pv-body { opacity: 0; }
+
+/* the modal's own controls fade instead of shrinking away as solid blocks */
+.pv-btn, .pv-arrow, .pv-body {
+  transition: opacity 150ms ease;
+}
+.pv.closing .pv-btn,
+.pv.closing .pv-arrow,
+.pv.closing .pv-body {
+  opacity: 0;
+  pointer-events: none;
+}

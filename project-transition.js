@@ -112,14 +112,19 @@
       list.forEach(function (item) {
         var sl = el('div', 'pv-slide');
         if (item.embed) {
-          var f = el('iframe', 'pv-frame');
+          /* a wrapper with the project's own ratio; the player fills it exactly,
+             so there is never a 16:9 letterbox or an empty band */
+          var wrap = el('div', 'pv-embed');
+          if (item.aspect) wrap.style.aspectRatio = String(item.aspect);
+          var f = el('iframe');
           f.setAttribute('data-src', item.src);
           f.setAttribute('src', 'about:blank');
           f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
           f.setAttribute('allowfullscreen', 'allowfullscreen');
           f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
           f.setAttribute('title', (cur && cur.title) || 'Video');
-          sl.appendChild(f);
+          wrap.appendChild(f);
+          sl.appendChild(wrap);
         } else if (item.video) {
           var v = el('video', 'pv-video');
           v.src = item.src; v.controls = true; v.playsInline = true; v.preload = 'metadata';
@@ -128,12 +133,16 @@
           var im = el('img');
           im.src = item.src;
           im.alt = '';
-          im.addEventListener('load', function () { if (slides[index] === sl) syncHeight(false); });
+          im.addEventListener('load', function () {
+            applyEmbedRatio();
+            if (slides[index] === sl) syncHeight(false);
+          });
           sl.appendChild(im);
         }
         track.appendChild(sl);
         slides.push(sl);
       });
+      applyEmbedRatio();
       var multi = list.length > 1;
       if (prevBtn) prevBtn.hidden = !multi;
       if (nextBtn) nextBtn.hidden = !multi;
@@ -191,6 +200,23 @@
       var n = slides.length;
       if (n < 2) return;
       showMedia((index + d + n) % n, true);
+    }
+
+    /* the project's own shape: the first picture that has loaded wins */
+    function projectRatio() {
+      for (var k = 0; k < slides.length; k++) {
+        var im = slides[k].querySelector('img');
+        if (im && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
+      }
+      return 0;
+    }
+    function applyEmbedRatio() {
+      var r = projectRatio();
+      for (var k = 0; k < slides.length; k++) {
+        var w = slides[k].querySelector('.pv-embed');
+        if (!w || w.style.aspectRatio) continue;
+        w.style.aspectRatio = String(r || 16 / 9);
+      }
     }
 
     function firstReady() {
@@ -332,6 +358,9 @@
       await firstReady();
 
       var to = target();                       /* the true settled box */
+      /* freeze the footer at its natural height for the whole morph: the text
+         can never populate/collapse and snap the rectangle */
+      body.style.height = body.offsetHeight + 'px';
       pv.classList.add('on', 'morphing');
       pv.setAttribute('aria-hidden', 'false');
       dim.classList.add('on', 'pv-anim');
@@ -364,6 +393,7 @@
       pv.style.transition = '';
       sc.style.overflowY = '';
       morphOff(pv);                            /* back to the plain settled box */
+      body.style.height = '';                  /* released once it has settled */
       busy = false; isOpen = true;
       try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
       playIn();                                /* only now do the arrows + text fade in */
@@ -375,7 +405,10 @@
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
 
-      /* put the arrows and the text away at once, so nothing is left behind */
+      /* BUG 3: everything inside fades out together, nothing blinks */
+      pv.classList.add('closing');
+      /* BUG 2: freeze the footer again so it cannot collapse while shrinking */
+      body.style.height = body.offsetHeight + 'px';
       body.classList.remove('show');
 
       /* slide the gallery back to photo 1 first, so you SEE it go back */
@@ -395,7 +428,7 @@
       var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(120), easing: 'linear', fill: 'forwards' });
       return wait(fo).then(function () {
         fo.cancel();
-        sc.scrollTop = 0;
+        /* no scrollTop reset here: it made the content jump up as the close began */
 
         /* 1. measure the card FRESH: it may have moved since the open */
         var target0 = card && card.isConnected ? rectOf(card) : null;
@@ -415,6 +448,9 @@
           /* 3. only now unmount: hide first, then release the transform, then
                 reveal the card in the same frame so its border never flickers */
           pv.classList.remove('on', 'pv-play');
+          pv.classList.remove('closing');
+          body.style.height = '';
+          sc.scrollTop = 0;                    /* reset only after it is gone */
           blankEmbeds();
           pv.style.transition = 'none';
           morphOff(pv);
@@ -445,6 +481,7 @@
         cur.i = i;
         cur.card = cfg.cardFor ? cfg.cardFor(i) : null;
         hideCard(cur.card, true);
+        body.style.height = body.offsetHeight + 'px';
         body.classList.remove('show');
         fo.cancel();
         fill(i);
@@ -457,6 +494,7 @@
           pv.style.width = to.width + 'px';
           pv.style.height = to.height + 'px';
           void pv.offsetWidth;
+          body.style.height = '';
           busy = false;
           playIn();
           emit('pt:change');
