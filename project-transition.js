@@ -84,19 +84,23 @@
     function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
 
     /* ---- a real carousel: one .pv-slide per photo/video, on a moving track ---- */
-    /* the gallery IS the list, in its own order (so a video can be first).
-       Only when the gallery is empty do we fall back to the project picture. */
+    /* The list is ALWAYS [cover, ...everything else], no duplicates:
+       the cover is the project picture (the one on the card). If a project has
+       no cover we simply start with the first item of its gallery. */
     function mediaList(p, src) {
       var out = [];
-      var gal = (p.gallery || []).filter(function (g) { return g && g.src; });
-      if (gal.length) {
-        gal.forEach(function (g) {
-          out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
-        });
-        return out;
+      function known(u) {
+        if (!u) return true;
+        return out.some(function (x) { return x.src === u; });
       }
-      if (p.video) out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
       if (src) out.push({ src: src, video: false });
+      if (p.video && !known(p.video)) {
+        out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
+      }
+      (p.gallery || []).forEach(function (g) {
+        if (!g || !g.src || known(g.src)) return;
+        out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
+      });
       return out;
     }
 
@@ -151,14 +155,22 @@
       }
     }
 
+    /* the media area is exactly as tall as the picture: the box takes the
+       picture's shape instead of framing it */
+    function fitMedia() {
+      imgBox.style.removeProperty('--pv-media-h');
+      syncHeight(false);
+    }
+
     function syncHeight(animate) {
       var sl = slides[index];
       if (!sl) return;
       var hh = sl.offsetHeight;
       if (!hh) return;
-      imgBox.style.transition = animate ? 'height .45s cubic-bezier(.75, .2, .2, 1)' : 'none';
+      var anim = animate !== false && !reduced();
+      imgBox.style.transition = anim ? 'height .45s cubic-bezier(.75, 0, .2, 1)' : 'none';
       imgBox.style.height = hh + 'px';
-      if (!animate) void imgBox.offsetWidth;
+      if (!anim) void imgBox.offsetWidth;
     }
 
     function showMedia(i, animate) {
@@ -241,9 +253,13 @@
       var vw = window.innerWidth, vh = window.innerHeight, m = vw < 560 ? 12 : 24;
       var w = Math.min(cfg.maxWidth, vw - m * 2 - 12);
       pv.style.left = '0px'; pv.style.top = '0px'; pv.style.width = w + 'px'; pv.style.height = 'auto';
+      var keepH = imgBox.style.height;
+      imgBox.style.transition = 'none';
+      imgBox.style.height = '';              /* let the picture decide its own height */
       sc.style.position = 'relative';
       var natural = sc.offsetHeight + 4;
       sc.style.position = '';
+      imgBox.style.height = keepH;
       var h = Math.min(natural, vh - m * 2 - 12);
       return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
     }
@@ -277,6 +293,7 @@
       return Promise.all([wait(a1), wait(a2)]).then(function () {
         a1.cancel(); a2.cancel(); dim.classList.remove('pv-anim'); dim.style.opacity = 1;
         sc.style.overflowY = '';
+        fitMedia();                           /* width is final now, so this is the real height */
         busy = false; isOpen = true;
         try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
         playIn(); emit('pt:opened'); return true;
@@ -349,7 +366,9 @@
           pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
           var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
           return wait(a).then(function () {
-            a.cancel(); busy = false; playIn(); emit('pt:change');
+            a.cancel();
+            fitMedia();
+            busy = false; playIn(); emit('pt:change');
             if (cfg.onChange) cfg.onChange(projects[i], i);
             try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
             return true;
@@ -383,7 +402,9 @@
     document.addEventListener('keydown', onKey, true);
     dim.addEventListener('click', function () { if (isOpen && !busy) requestBack(); });
     window.addEventListener('resize', function () {
-      if (!isOpen || busy) return; var e = px(target());
+      if (!isOpen || busy) return;
+      fitMedia();
+      var e = px(target());
       pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
     });
 

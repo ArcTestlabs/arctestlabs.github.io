@@ -1992,8 +1992,22 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   transition: transform .45s cubic-bezier(.75, 0, .2, 1);
   will-change: transform;
 }
-.pv-slide { flex: 0 0 100%; min-width: 0; display: block; }
-.pv-slide > img { display: block; width: 100%; height: auto; max-width: none; }
+/* the picture fills the slide and the box takes ITS shape: full width,
+   natural height, nothing cropped and no empty bands */
+.pv-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: block;
+  background: var(--bg, #0e0e0e);
+}
+.pv-slide > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: none;
+  margin: 0;
+}
 .pv-slide > video { display: block; width: 100%; height: auto; background: #000; }
 .pv-slide > iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
 
