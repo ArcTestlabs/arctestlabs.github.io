@@ -2040,16 +2040,18 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 
 /* while the box morphs, only the picture shows: arrows and text fade in after */
-.pv.morphing .pv-arrow { visibility: hidden; }
-.pv.morphing .pv-body { opacity: 0; }
 
-/* the modal's own controls fade instead of shrinking away as solid blocks */
-.pv-btn, .pv-arrow, .pv-body {
-  transition: opacity 150ms ease;
-}
+/* the modal's own controls fade instead of shrinking away as solid blocks,
+   and the 1px divider between picture and text fades with them */
+.pv-btn, .pv-arrow, .pv-body { transition: opacity 180ms ease; }
+.pv { --pv-line: var(--pt-ink, #fff); }
+.pv-img { border-bottom: 2px solid var(--pv-line); transition: height .45s cubic-bezier(.75, 0, .2, 1), border-bottom-color 180ms ease; }
+
+.pv.morphing .pv-btn,
+.pv.morphing .pv-arrow,
+.pv.morphing .pv-body,
 .pv.closing .pv-btn,
 .pv.closing .pv-arrow,
-.pv.closing .pv-body {
-  opacity: 0;
-  pointer-events: none;
-}
+.pv.closing .pv-body { opacity: 0; pointer-events: none; }
+
+.pv.morphing .pv-img { border-bottom-color: transparent; }

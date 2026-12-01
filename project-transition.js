@@ -298,50 +298,23 @@
     }
     function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
 
-    /* ---------- FLIP ----------
-       The box is laid out once at its final size and never re-laid-out while it
-       moves: the whole thing is scaled/translated on the compositor from the
-       clicked card's exact border box to 1:1, and back again on close.
-       No width/height/aspect-ratio changes mid-flight, so nothing can snap. */
+    /* ---------- open / close ----------
+       The shell's own rectangle is interpolated (top/left/width/height) from the
+       clicked card's exact border box to the final settled box and back. The
+       media inside is never scaled, stretched or re-fitted: it is laid out at
+       its true natural ratio, so every frame keeps the real aspect.
+       One curve for both directions. */
 
-    var EASE_MS = 460;
-    var EASE_CURVE = 'cubic-bezier(.2,.8,.2,1)';
+    var EASE_MS = 400;
+    var EASE_CURVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
-    /* transform that maps the settled box onto a rect (origin: 0 0) */
-    function flipTo(rect, box) {
-      var sx = rect.width ? rect.width / box.width : 1;
-      var sy = rect.height ? rect.height / box.height : 1;
-      return 'translate3d(' + (rect.left - box.left) + 'px,' + (rect.top - box.top) + 'px,0) scale(' + sx + ',' + sy + ')';
+    /* inner controls (divider, footer, arrows, buttons) are hidden while the
+       shell moves and fade in/out on their own 180ms opacity transition */
+    function uiHidden(pv, on) {
+      pv.classList.toggle('morphing', !!on);
     }
 
-    function morphOn(pv) {
-      pv.classList.add('morphing');
-      pv.style.transformOrigin = '0 0';
-      pv.style.willChange = 'transform';
-    }
-    function morphOff(pv) {
-      pv.classList.remove('morphing');
-      pv.style.willChange = '';
-      pv.style.transformOrigin = '';
-      pv.style.transform = '';
-    }
-
-    /* one promise that ends when the transform transition really ends */
-    function transformDone(pv, ms) {
-      return new Promise(function (res) {
-        var done = false;
-        function finish(e) {
-          if (e && e.target !== pv) return;
-          if (e && e.propertyName && e.propertyName !== 'transform') return;
-          if (done) return;
-          done = true;
-          pv.removeEventListener('transitionend', finish);
-          res();
-        }
-        pv.addEventListener('transitionend', finish);
-        setTimeout(finish, ms + 80);
-      });
-    }
+    function rectKf(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
 
     async function open(ref, srcEl) {
       if (busy || isOpen) return Promise.resolve(false);
@@ -357,46 +330,49 @@
       body.classList.remove('show');
       await firstReady();
 
-      var to = target();                       /* the true settled box */
-      /* freeze the footer at its natural height for the whole morph: the text
-         can never populate/collapse and snap the rectangle */
+      var to = target();                        /* the true settled box (Last) */
+      var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
+
+      /* the footer keeps its natural height for the whole morph */
       body.style.height = body.offsetHeight + 'px';
-      pv.classList.add('on', 'morphing');
+
+      pv.classList.add('on');
+      uiHidden(pv, true);
       pv.setAttribute('aria-hidden', 'false');
       dim.classList.add('on', 'pv-anim');
       sc.style.overflowY = 'hidden';
+
+      /* park the shell on the card, then run the one and only animation */
       pv.style.left = to.left + 'px';
       pv.style.top = to.top + 'px';
       pv.style.width = to.width + 'px';
       pv.style.height = to.height + 'px';
-
-      /* 2. First: the clicked card's own border box, measured right now */
-      var from = card ? rectOf(card) : null;
-      morphOn(pv);
-      pv.style.transition = 'none';
-      pv.style.transform = from ? flipTo(from, to) : 'translate3d(0,0,0) scale(.85)';
       hideCard(card, true);
       emit('pt:open');
 
-      void pv.offsetWidth;                     /* flush: paint at the card size */
+      var T = dur(EASE_MS);
+      var a1 = pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'linear', fill: 'both' });
 
-      /* 3. Last: 1:1, same curve for open and close */
-      pv.style.transition = 'transform ' + EASE_MS + 'ms ' + EASE_CURVE;
-      pv.style.transform = 'translate3d(0,0,0) scale(1,1)';
+      /* 2. at ~70% the inner UI is revealed on its own opacity transition */
+      var reveal = setTimeout(function () {
+        if (!isOpen && !busy) return;
+        uiHidden(pv, false);
+        body.classList.add('show');
+      }, Math.round(T * 0.7));
 
-      var dimA = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(EASE_MS), easing: 'linear', fill: 'both' });
-
-      await transformDone(pv, dur(EASE_MS));
-      dimA.cancel();
-      dim.classList.remove('pv-anim');
-      dim.style.opacity = 1;
-      pv.style.transition = '';
+      await wait(a1);
+      clearTimeout(reveal);
+      a1.cancel(); a2.cancel();
+      dim.classList.remove('pv-anim'); dim.style.opacity = 1;
+      pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
+      pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
       sc.style.overflowY = '';
-      morphOff(pv);                            /* back to the plain settled box */
-      body.style.height = '';                  /* released once it has settled */
+      uiHidden(pv, false);
+      body.classList.add('show');
+      body.style.height = '';
       busy = false; isOpen = true;
       try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
-      playIn();                                /* only now do the arrows + text fade in */
       emit('pt:opened');
       return true;
     }
@@ -405,13 +381,13 @@
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
 
-      /* BUG 3: everything inside fades out together, nothing blinks */
+      /* the inner UI fades out over its 180ms transition while the shell is
+         still whole, and the footer keeps its height so nothing collapses */
       pv.classList.add('closing');
-      /* BUG 2: freeze the footer again so it cannot collapse while shrinking */
+      uiHidden(pv, true);
       body.style.height = body.offsetHeight + 'px';
       body.classList.remove('show');
 
-      /* slide the gallery back to photo 1 first, so you SEE it go back */
       if (index !== 0 && !reduced()) {
         showMedia(0, true);
         return new Promise(function (r) { setTimeout(r, 470); }).then(runClose);
@@ -423,50 +399,39 @@
     function runClose() {
       sc.style.overflowY = 'hidden';
       var card = cur && cur.card;
-      var t = dur(EASE_MS);
+      var T = dur(EASE_MS);
+      var from = rectOf(pv);                    /* the settled box, right now */
+      /* fresh measurement: the page may have scrolled since the open */
+      var to = card && card.isConnected ? rectOf(card) : null;
 
-      var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(120), easing: 'linear', fill: 'forwards' });
-      return wait(fo).then(function () {
-        fo.cancel();
-        /* no scrollTop reset here: it made the content jump up as the close began */
+      var a1 = to ? pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' })
+                  : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
+      var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
 
-        /* 1. measure the card FRESH: it may have moved since the open */
-        var target0 = card && card.isConnected ? rectOf(card) : null;
-        var box = rectOf(pv);                   /* still the settled box */
-        morphOn(pv);
-        pv.style.transition = 'none';
-        pv.style.transform = 'translate3d(0,0,0) scale(1,1)';
-        void pv.offsetWidth;
-
-        /* 2. animate to EXACTLY that card box, 1:1 */
-        pv.style.transition = 'transform ' + t + 'ms ' + EASE_CURVE;
-        pv.style.transform = target0 ? flipTo(target0, box) : 'translate3d(0,0,0) scale(.85)';
-
-        var dimA = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, easing: 'linear', fill: 'both' });
-
-        return transformDone(pv, t).then(function () {
-          /* 3. only now unmount: hide first, then release the transform, then
-                reveal the card in the same frame so its border never flickers */
-          pv.classList.remove('on', 'pv-play');
-          pv.classList.remove('closing');
-          body.style.height = '';
-          sc.scrollTop = 0;                    /* reset only after it is gone */
-          blankEmbeds();
-          pv.style.transition = 'none';
-          morphOff(pv);
-          hideCard(card, false);
-          dimA.cancel();
-          dim.classList.remove('on', 'pv-anim');
-          dim.style.opacity = 0;
-          sc.style.overflowY = '';
-          pv.setAttribute('aria-hidden', 'true');
-          busy = false; isOpen = false;
-          var fx = card || returnFocus;
-          try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
-          emit('pt:closed');
-          cur = null;
-          return true;
-        });
+      return Promise.all([wait(a1), wait(a2)]).then(function () {
+        /* hide first, then release: cancelling while still visible flashed the
+           box back to full size for one frame */
+        pv.classList.remove('on', 'closing');
+        uiHidden(pv, false);
+        pv.style.left = to ? to.left + 'px' : '';
+        pv.style.top = to ? to.top + 'px' : '';
+        pv.style.width = to ? to.width + 'px' : '';
+        pv.style.height = to ? to.height + 'px' : '';
+        a1.cancel(); a2.cancel();
+        body.style.height = '';
+        sc.scrollTop = 0;
+        blankEmbeds();
+        dim.classList.remove('on', 'pv-anim');
+        dim.style.opacity = 0;
+        sc.style.overflowY = '';
+        pv.setAttribute('aria-hidden', 'true');
+        hideCard(card, false);
+        busy = false; isOpen = false;
+        var fx = card || returnFocus;
+        try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+        emit('pt:closed');
+        cur = null;
+        return true;
       });
     }
 
