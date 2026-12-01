@@ -1743,7 +1743,7 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
 .pv {
   position: fixed; z-index: 61; box-sizing: border-box; overflow: hidden; visibility: hidden;
   background: var(--pt-card); color: var(--pt-ink); font-family: var(--pt-pix);
-  border: 2px solid var(--pt-ink); box-shadow: 12px 12px 0 var(--pt-sh);
+  border: 1px solid var(--pt-ink); box-shadow: var(--sh) var(--sh) 0 var(--pt-sh);
 }
 .pv.on { visibility: visible; }
 .pv:focus { outline: none; }
@@ -1776,7 +1776,7 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
 .pv-play .pv-title i { animation: pvhop .45s steps(3) both; animation-delay: calc(.3s + var(--i) * 40ms); }
 @keyframes pvwipe { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(-30px -30px -30px -30px); } }
 @keyframes pvhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@media (max-width: 760px) { .pv-body { padding: 16px 16px 22px; } .pv { box-shadow: 8px 8px 0 var(--pt-sh); } }
+@media (max-width: 760px) { .pv-body { padding: 16px 16px 22px; } .pv { box-shadow: var(--sh) var(--sh) 0 var(--pt-sh); } }
 @media (prefers-reduced-motion: reduce) { .pv-play .pv-in, .pv-play .pv-title i { animation: none; } }
 
 /* The custom cursor is the only pointer on the public site. */

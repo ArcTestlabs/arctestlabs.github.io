@@ -298,7 +298,8 @@
       var firstSlide = slides[index];
       imgBox.style.height = firstSlide && firstSlide.offsetHeight ? firstSlide.offsetHeight + 'px' : '';
       sc.style.position = 'relative';
-      var natural = sc.offsetHeight + 4;
+      var bw = (pv.offsetHeight - pv.clientHeight) || 2;
+      var natural = sc.offsetHeight + bw;
       sc.style.position = '';
       var h = Math.min(natural, vh - m * 2 - 12);
       return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
@@ -383,10 +384,6 @@
       uiHidden(pv, false);
       body.classList.add('show');
       body.style.height = '';
-      /* the same re-measure the picture change does (syncHeight), so the media
-         area can never stay at a height that was measured before the picture
-         had one — that is what put the caption over the image */
-      fitMedia();
       busy = false; isOpen = true;
       try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
       emit('pt:opened');
