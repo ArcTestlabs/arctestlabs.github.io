@@ -81,9 +81,6 @@
     function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
 
     /* ---- one media item at a time, with square arrows to move through it ---- */
-    /* which photo a project was left on, so reopening returns to it */
-    var lastMedia = {};
-
     function mediaList(p, src) {
       var out = [];
       if (p.video) out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
@@ -133,7 +130,6 @@
       var list = (cur && cur.media) || [];
       if (list.length < 2) return;
       cur.mi = (cur.mi + d + list.length) % list.length;
-      if (cur.id) lastMedia[cur.id] = cur.mi;
       showMedia();
     }
 
@@ -142,8 +138,7 @@
       var src = p.img || (ci && ci.getAttribute('src')) || '';
       cur.media = mediaList(p, src);
       cur.title = p.title || 'Video';
-      var keep = lastMedia[p.id] || 0;
-      cur.mi = keep < cur.media.length ? keep : 0;
+      cur.mi = 0;
       img.alt = p.title || '';
       showMedia();
       body.textContent = '';
@@ -223,6 +218,13 @@
     function close() {
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
+
+      /* put the gallery back on the first photo BEFORE the box slides away,
+         so the picture, the arrows and the card agree; no snap afterwards */
+      if (cur && cur.mi !== 0) {
+        cur.mi = 0;
+        showMedia();
+      }
       sc.style.overflowY = 'hidden';
       var card = cur.card, t = dur(cfg.duration);
       var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(140), easing: 'linear', fill: 'forwards' });
@@ -240,6 +242,8 @@
              box flash back to its full size for one frame */
           pv.classList.remove('on', 'pv-play');
           sc.style.overflowY = '';
+          /* stop the player: a hidden iframe keeps playing sound */
+          if (vidEl) { vidEl.remove(); vidEl = null; }
           if (to) {
             pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
             pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';

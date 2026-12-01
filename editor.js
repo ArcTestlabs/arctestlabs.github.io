@@ -1011,14 +1011,23 @@
     }
   }
 
-  /* Turns a YouTube or Vimeo link into a player URL. Returns '' for anything
-     else, so a real video file plays natively instead.
-       YouTube: watch?v=, youtu.be/, /shorts/, /live/, /embed/   (+ ?t= start)
-       Vimeo:   vimeo.com/ID, vimeo.com/ID/HASH (unlisted),
-                player.vimeo.com/video/ID, /channels/name/ID, /name/ID */
-  function embedSrc(u) {
+  /* Every video link shape -> iframe src. '' means "not supported".
+       vimeo.com/ID                        -> player.vimeo.com/video/ID
+       vimeo.com/ID/HASH  (private link)   -> ...?h=HASH
+       player.vimeo.com/video/ID?h=HASH    -> handed back unchanged
+       vimeo.com/channels/x/ID, /groups/x/videos/ID
+       youtube.com/watch?v=ID, youtu.be/ID, /shorts/ID, /live/ID, /embed/ID
+       a whole <iframe ...> snippet        -> its src is extracted */
+  function embedUrl(u) {
     if (!u) return '';
     var s = String(u).trim();
+
+    /* someone pasted the embed code itself */
+    var tag = s.match(/<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
+    if (tag) s = tag[1];
+
+    /* already a player url: keep its query (?h=, ?start=) */
+    if (/^https?:\/\/player\.vimeo\.com\/video\/\d+/i.test(s)) return s;
 
     var yt = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
     if (yt) {
@@ -1028,10 +1037,36 @@
 
     var vm = s.match(/vimeo\.com\/(?:[^\/?#]+\/)*?(?:video\/?)?(\d{5,})(?:\/([0-9a-zA-Z]+))?/);
     if (vm) {
-      var h2 = vm[2] ? vm[2] : '';
+      var h2 = (vm[2] || '').match(/^[0-9a-zA-Z]{6,}$/) ? vm[2] : '';
       return 'https://player.vimeo.com/video/' + vm[1] + (h2 ? '?h=' + h2 : '');
     }
     return '';
+  }
+  /* old name, kept so every existing call site keeps working */
+  function embedSrc(u) { return embedUrl(u); }
+
+  /* a link that is a web address but not a playable file and not embeddable */
+  function badVideoLink(u) {
+    if (!u) return false;
+    var v = String(u).trim();
+    if (embedUrl(v)) return false;
+    if (/^(?:images|videos)\//i.test(v)) return false;
+    if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(v)) return false;
+    return /^https?:\/\//i.test(v);
+  }
+
+  /* the box every embedded player lives in */
+  function vidBox(link) {
+    var wrap = h('div', { class: 'vid' });
+    wrap.appendChild(h('iframe', {
+      src: embedUrl(link),
+      allow: 'autoplay; fullscreen; picture-in-picture',
+      allowfullscreen: 'allowfullscreen',
+      loading: 'lazy',
+      referrerpolicy: 'strict-origin-when-cross-origin',
+      title: 'Video'
+    }));
+    return wrap;
   }
 
   function videoEl(src, poster) {
@@ -1045,12 +1080,9 @@
     var media = h('span', { class: 'project-media' });
     if (it.video) {
       if (embedSrc(it.video)) {
-        media.appendChild(h('iframe', {
-          src: embedSrc(it.video),
-          allowfullscreen: 'allowfullscreen',
-          loading: 'lazy',
-          title: it.title || 'Video'
-        }));
+        media.appendChild(vidBox(it.video));
+      } else if (badVideoLink(it.video)) {
+        media.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
       } else {
         media.appendChild(videoEl(it.video, it.image));
       }
@@ -1249,7 +1281,9 @@
     if (!m || !m.src) return null;
     var fig = h('figure', { class: 'pmedia' });
     if (embedSrc(m.src)) {
-      fig.appendChild(h('iframe', { src: embedSrc(m.src), allowfullscreen: 'allowfullscreen', loading: 'lazy', title: m.caption || 'Video' }));
+      fig.appendChild(vidBox(m.src));
+    } else if (badVideoLink(m.src)) {
+      fig.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
     } else if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(m.src)) {
       fig.appendChild(videoEl(m.src, null));
     } else {
@@ -2106,6 +2140,9 @@
             pickVideo(function (p) { pr.video = p; chg(); renderInspector(); });
           }, 'primary'));
           body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to ' + VIDEO_MAX_MB + ' MB.' }));
+          if (badVideoLink(pr.video)) {
+            body.appendChild(h('p', { class: 'note', style: 'color:#ff6b6b', text: 'This video link is not supported. Paste a Vimeo/YouTube page link, an embed code, or a direct .mp4 file.' }));
+          }
           if (pr.video) body.appendChild(sb('Remove the video', function () { pr.video = ''; chg(); renderInspector(); }));
           section(body, 'Picture');
           body.appendChild(fPicture('project', function () { return pr.image; }, function (p) { pr.image = p; }, 'Shown when there is no video, and used as the poster before a video plays.'));
