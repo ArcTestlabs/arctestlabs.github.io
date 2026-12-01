@@ -1797,7 +1797,6 @@ html.ld-has-cursor:not(.editing) * { cursor: none !important; }
 
 /* The full-screen backdrop blur is too heavy to recompute every frame while
    the box is moving, so it is switched off for the duration of the animation. */
-.pv-dim.pv-anim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* keep the moving box cheap to paint */
 .pv { contain: layout paint; }

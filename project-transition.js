@@ -199,7 +199,15 @@
     function stepMedia(d) {
       var n = slides.length;
       if (n < 2) return;
-      showMedia((index + d + n) % n, true);
+      var next = (index + d + n) % n;
+      var im = slides[next] && slides[next].querySelector('img');
+      /* never slide onto a picture that has not been decoded yet: it painted
+         a black frame for a moment */
+      if (im && !(im.complete && im.naturalWidth)) {
+        imageReady(im).then(function () { showMedia(next, true); });
+        return;
+      }
+      showMedia(next, true);
     }
 
     /* the project's own shape: the first picture that has loaded wins */
