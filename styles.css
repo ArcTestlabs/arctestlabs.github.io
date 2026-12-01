@@ -1998,15 +1998,15 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   flex: 0 0 100%;
   min-width: 0;
   display: block;
+  height: 100%;
   background: var(--bg, #0e0e0e);
 }
 .pv-slide > img {
   display: block;
-  width: 100%;
-  height: auto;
+  height: 100%;
+  width: auto;
   max-width: 100%;
-  max-height: none;
-  margin: 0;
+  margin: 0 auto;
 }
 .pv-slide > video { display: block; width: 100%; height: auto; background: #000; }
 .pv-slide > iframe { display: block; width: 100%; height: 100%; border: 0; background: #0e0e0e; }
@@ -2041,17 +2041,22 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* while the box morphs, only the picture shows: arrows and text fade in after */
 
-/* the modal's own controls fade instead of shrinking away as solid blocks,
-   and the 1px divider between picture and text fades with them */
-.pv-btn, .pv-arrow, .pv-body { transition: opacity 180ms ease; }
+/* every inner control fades as one layer: divider, text, buttons, arrows */
+.pv-btn, .pv-arrow, .pv-body { transition: opacity 160ms ease; }
 .pv { --pv-line: var(--pt-ink, #fff); }
-.pv-img { border-bottom: 2px solid var(--pv-line); transition: height .45s cubic-bezier(.75, 0, .2, 1), border-bottom-color 180ms ease; }
+.pv-img { border-bottom: 2px solid var(--pv-line); transition: height .45s cubic-bezier(.75, 0, .2, 1); }
 
-.pv.morphing .pv-btn,
-.pv.morphing .pv-arrow,
-.pv.morphing .pv-body,
-.pv.closing .pv-btn,
-.pv.closing .pv-arrow,
-.pv.closing .pv-body { opacity: 0; pointer-events: none; }
+/* ui-off is the state while the shell moves; ui-on is the settled state */
+.pv.ui-off .pv-btn,
+.pv.ui-off .pv-arrow,
+.pv.ui-off .pv-body { opacity: 0; pointer-events: none; }
 
-.pv.morphing .pv-img { border-bottom-color: transparent; }
+/* the divider fades with them through its own colour transition */
+.pv-img { transition: height .45s cubic-bezier(.75, 0, .2, 1), border-bottom-color 160ms ease; }
+.pv.ui-off .pv-img { border-bottom-color: transparent; }
+
+/* the footer never changes size while the shell animates */
+.pv.ui-off .pv-body { height: auto; }
+
+/* the modal shell hugs the media: sizing is done in JS from the media ratio */
+.pv { box-sizing: border-box; }

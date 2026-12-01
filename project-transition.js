@@ -298,23 +298,86 @@
     }
     function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
 
-    /* ---------- open / close ----------
-       The shell's own rectangle is interpolated (top/left/width/height) from the
-       clicked card's exact border box to the final settled box and back. The
-       media inside is never scaled, stretched or re-fitted: it is laid out at
-       its true natural ratio, so every frame keeps the real aspect.
-       One curve for both directions. */
+    /* =====================================================================
+       MODAL SHELL — one system, written for the media's real shape
+       ===================================================================== */
 
     var EASE_MS = 400;
     var EASE_CURVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
-    /* inner controls (divider, footer, arrows, buttons) are hidden while the
-       shell moves and fade in/out on their own 180ms opacity transition */
-    function uiHidden(pv, on) {
-      pv.classList.toggle('morphing', !!on);
+    function rectKf(r) {
+      return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' };
     }
 
-    function rectKf(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
+    /* the true ratio of whatever slide is showing */
+    function mediaAspect() {
+      var sl = slides[index];
+      if (!sl) return 16 / 9;
+      var im = sl.querySelector('img');
+      if (im && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
+      var emb = sl.querySelector('.pv-embed');
+      if (emb && emb.style.aspectRatio) {
+        var parts = String(emb.style.aspectRatio).split('/');
+        var ar = parts.length > 1 ? Number(parts[0]) / Number(parts[1]) : Number(parts[0]);
+        if (ar > 0) return ar;
+      }
+      var v = sl.querySelector('video');
+      if (v && v.videoWidth && v.videoHeight) return v.videoWidth / v.videoHeight;
+      return 16 / 9;
+    }
+
+    /* The settled box: width comes FROM the media ratio, so the border hugs the
+       picture exactly — no side gaps, no crop, no stretch. */
+    function target() {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var m = vw < 560 ? 8 : 16;
+      var maxW = Math.min(1100, Math.round(vw * 0.9), vw - m * 2);
+      var maxH = Math.min(vh - 180, vh - m * 2);
+      var ar = mediaAspect();
+
+      /* pass 1: widest we would ever be, to see how the footer wraps there */
+      pv.style.left = '0px'; pv.style.top = '0px';
+      pv.style.width = maxW + 'px'; pv.style.height = 'auto';
+      var footer1 = body.offsetHeight || 0;
+      var w = Math.round(Math.min(maxW, Math.max(160, maxH - footer1 - 4) * ar));
+
+      /* pass 2: at that width (the text may now wrap to another line) */
+      pv.style.width = w + 'px';
+      var footerH = body.offsetHeight || footer1;
+      var availH = Math.max(160, maxH - footerH - 4);
+      if (w / ar > availH) {
+        w = Math.round(availH * ar);
+        pv.style.width = w + 'px';
+        footerH = body.offsetHeight || footerH;
+      }
+
+      var mediaH = Math.round(Math.min(w / ar, Math.max(160, maxH - footerH - 4)));
+      var h = mediaH + footerH + 4;
+
+      imgBox.style.transition = 'none';
+      imgBox.style.height = mediaH + 'px';
+      void imgBox.offsetWidth;
+
+      return {
+        left: Math.round((vw - w) / 2),
+        top: Math.max(m, Math.round((vh - h) / 2)),
+        width: w,
+        height: h
+      };
+    }
+
+    function applyRect(r) {
+      pv.style.left = r.left + 'px';
+      pv.style.top = r.top + 'px';
+      pv.style.width = r.width + 'px';
+      pv.style.height = r.height + 'px';
+    }
+
+    /* inner UI: hidden while the shell moves, fades on its own 160ms transition */
+    function ui(pv, visible) {
+      pv.classList.toggle('ui-on', !!visible);
+      pv.classList.toggle('ui-off', !visible);
+    }
 
     async function open(ref, srcEl) {
       if (busy || isOpen) return Promise.resolve(false);
@@ -324,29 +387,23 @@
       cur = { i: i, card: card, id: projects[i] && projects[i].id };
       returnFocus = document.activeElement;
 
-      /* 1. build the content and settle the layout ONCE, at final size */
       fill(i);
       sc.scrollTop = 0;
       body.classList.remove('show');
       await firstReady();
 
-      var to = target();                        /* the true settled box (Last) */
+      /* the footer is populated with the REAL text before anything is measured,
+         so a title that wraps to two lines already has its final height */
+      var to = target();                       /* this sets the final width */
+      body.style.height = body.offsetHeight + 'px';   /* lock at that width */
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
 
-      /* the footer keeps its natural height for the whole morph */
-      body.style.height = body.offsetHeight + 'px';
-
       pv.classList.add('on');
-      uiHidden(pv, true);
+      ui(pv, false);
       pv.setAttribute('aria-hidden', 'false');
       dim.classList.add('on', 'pv-anim');
       sc.style.overflowY = 'hidden';
-
-      /* park the shell on the card, then run the one and only animation */
-      pv.style.left = to.left + 'px';
-      pv.style.top = to.top + 'px';
-      pv.style.width = to.width + 'px';
-      pv.style.height = to.height + 'px';
+      applyRect(to);
       hideCard(card, true);
       emit('pt:open');
 
@@ -354,39 +411,37 @@
       var a1 = pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' });
       var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'linear', fill: 'both' });
 
-      /* 2. at ~70% the inner UI is revealed on its own opacity transition */
-      var reveal = setTimeout(function () {
-        if (!isOpen && !busy) return;
-        uiHidden(pv, false);
-        body.classList.add('show');
-      }, Math.round(T * 0.7));
+      var reveal = setTimeout(function () { ui(pv, true); body.classList.add('show'); }, Math.round(T * 0.65));
 
-      await wait(a1);
-      clearTimeout(reveal);
-      a1.cancel(); a2.cancel();
-      dim.classList.remove('pv-anim'); dim.style.opacity = 1;
-      pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
-      pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
-      sc.style.overflowY = '';
-      uiHidden(pv, false);
-      body.classList.add('show');
-      body.style.height = '';
-      busy = false; isOpen = true;
-      try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
-      emit('pt:opened');
-      return true;
+      return new Promise(function (done) {
+        a1.onfinish = function () {
+          clearTimeout(reveal);
+          a1.cancel(); a2.cancel();
+          applyRect(to);
+          dim.classList.remove('pv-anim');
+          dim.style.opacity = 1;
+          sc.style.overflowY = '';
+          ui(pv, true);
+          body.classList.add('show');
+          body.style.height = '';
+          busy = false; isOpen = true;
+          try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
+          emit('pt:opened');
+          done(true);
+        };
+      });
     }
 
     function close() {
       if (!isOpen || busy) return Promise.resolve(false);
-      busy = true; emit('pt:close');
+      busy = true;
+      emit('pt:close');
 
-      /* the inner UI fades out over its 180ms transition while the shell is
-         still whole, and the footer keeps its height so nothing collapses */
-      pv.classList.add('closing');
-      uiHidden(pv, true);
-      body.style.height = body.offsetHeight + 'px';
+      /* the inner UI starts fading at once, and its height is frozen so the
+         footer can never collapse while the shell shrinks */
+      ui(pv, false);
       body.classList.remove('show');
+      body.style.height = body.offsetHeight + 'px';
 
       if (index !== 0 && !reduced()) {
         showMedia(0, true);
@@ -400,38 +455,35 @@
       sc.style.overflowY = 'hidden';
       var card = cur && cur.card;
       var T = dur(EASE_MS);
-      var from = rectOf(pv);                    /* the settled box, right now */
-      /* fresh measurement: the page may have scrolled since the open */
-      var to = card && card.isConnected ? rectOf(card) : null;
+      var from = rectOf(pv);
+      var to = card && card.isConnected ? rectOf(card) : null;   /* fresh, right now */
 
-      var a1 = to ? pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' })
-                  : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
+      var a1 = to
+        ? pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' })
+        : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
       var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
 
-      return Promise.all([wait(a1), wait(a2)]).then(function () {
-        /* hide first, then release: cancelling while still visible flashed the
-           box back to full size for one frame */
-        pv.classList.remove('on', 'closing');
-        uiHidden(pv, false);
-        pv.style.left = to ? to.left + 'px' : '';
-        pv.style.top = to ? to.top + 'px' : '';
-        pv.style.width = to ? to.width + 'px' : '';
-        pv.style.height = to ? to.height + 'px' : '';
-        a1.cancel(); a2.cancel();
-        body.style.height = '';
-        sc.scrollTop = 0;
-        blankEmbeds();
-        dim.classList.remove('on', 'pv-anim');
-        dim.style.opacity = 0;
-        sc.style.overflowY = '';
-        pv.setAttribute('aria-hidden', 'true');
-        hideCard(card, false);
-        busy = false; isOpen = false;
-        var fx = card || returnFocus;
-        try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
-        emit('pt:closed');
-        cur = null;
-        return true;
+      return new Promise(function (done) {
+        a1.onfinish = function () {
+          /* only NOW the modal is hidden and the DOM reset */
+          pv.classList.remove('on');
+          pv.style.left = ''; pv.style.top = ''; pv.style.width = ''; pv.style.height = '';
+          a1.cancel(); a2.cancel();
+          dim.classList.remove('on', 'pv-anim');
+          dim.style.opacity = 0;
+          sc.style.overflowY = '';
+          sc.scrollTop = 0;
+          body.style.height = '';
+          blankEmbeds();
+          pv.setAttribute('aria-hidden', 'true');
+          hideCard(card, false);
+          busy = false; isOpen = false;
+          var fx = card || returnFocus;
+          try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+          emit('pt:closed');
+          cur = null;
+          done(true);
+        };
       });
     }
 
