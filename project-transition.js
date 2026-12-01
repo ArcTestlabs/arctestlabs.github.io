@@ -23,13 +23,9 @@
     var loaded = im.complete && im.naturalWidth
       ? Promise.resolve()
       : new Promise(function (res) {
-        /* NO timeout here. This used to give up after 1.5s, so on a cold cache
-           the sheet was measured while the picture still had no height: the
-           media area collapsed, the shell opened too short and the caption sat
-           over the picture. Changing the picture re-measured it and "fixed" it.
-           load/error always fire, so waiting for them is safe. */
-        im.addEventListener('load', function () { res(); }, { once: true });
-        im.addEventListener('error', function () { res(); }, { once: true });
+        var t = setTimeout(res, 1500);
+        im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
+        im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
       });
     return loaded.then(function () {
       return im.decode ? im.decode().catch(function () {}) : null;
@@ -203,15 +199,7 @@
     function stepMedia(d) {
       var n = slides.length;
       if (n < 2) return;
-      var next = (index + d + n) % n;
-      var im = slides[next] && slides[next].querySelector('img');
-      /* never slide onto a picture that has not been decoded yet: it painted
-         a black frame for a moment */
-      if (im && !(im.complete && im.naturalWidth)) {
-        imageReady(im).then(function () { showMedia(next, true); });
-        return;
-      }
-      showMedia(next, true);
+      showMedia((index + d + n) % n, true);
     }
 
     /* the project's own shape: the first picture that has loaded wins */
@@ -298,17 +286,9 @@
       var firstSlide = slides[index];
       imgBox.style.height = firstSlide && firstSlide.offsetHeight ? firstSlide.offsetHeight + 'px' : '';
       sc.style.position = 'relative';
-      var bw = (pv.offsetHeight - pv.clientHeight) || 2;
-      var natural = sc.offsetHeight + bw;
+      var natural = sc.offsetHeight + 4;
       sc.style.position = '';
-      var maxH = vh - m * 2 - 12;
-      var h = Math.min(natural, maxH);
-      /* when the box has to be clamped to the screen, the picture gets the
-         room that is left and shrinks to fit — it used to keep its full height,
-         which pushed the caption out of the sheet and left a dead area */
-      if (h < natural) {
-        imgBox.style.height = Math.max(120, h - body.offsetHeight - bw) + 'px';
-      }
+      var h = Math.min(natural, vh - m * 2 - 12);
       return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
     }
     function playIn() {
