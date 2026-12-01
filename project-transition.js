@@ -23,9 +23,13 @@
     var loaded = im.complete && im.naturalWidth
       ? Promise.resolve()
       : new Promise(function (res) {
-        var t = setTimeout(res, 1500);
-        im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
-        im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+        /* NO timeout here. This used to give up after 1.5s, so on a cold cache
+           the sheet was measured while the picture still had no height: the
+           media area collapsed, the shell opened too short and the caption sat
+           over the picture. Changing the picture re-measured it and "fixed" it.
+           load/error always fire, so waiting for them is safe. */
+        im.addEventListener('load', function () { res(); }, { once: true });
+        im.addEventListener('error', function () { res(); }, { once: true });
       });
     return loaded.then(function () {
       return im.decode ? im.decode().catch(function () {}) : null;
@@ -379,6 +383,10 @@
       uiHidden(pv, false);
       body.classList.add('show');
       body.style.height = '';
+      /* the same re-measure the picture change does (syncHeight), so the media
+         area can never stay at a height that was measured before the picture
+         had one — that is what put the caption over the image */
+      fitMedia();
       busy = false; isOpen = true;
       try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
       emit('pt:opened');
