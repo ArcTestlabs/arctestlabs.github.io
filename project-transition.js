@@ -53,8 +53,11 @@
     var pv = el('div', 'pv');
     pv.setAttribute('role', 'dialog'); pv.setAttribute('aria-modal', 'true'); pv.setAttribute('aria-hidden', 'true'); pv.tabIndex = -1;
     var sc = el('div', 'pv-scroll');
-    var imgBox = el('div', 'pv-img'), img = el('img'); imgBox.appendChild(img);
-    var prevBtn = null, nextBtn = null, vidEl = null;
+    var imgBox = el('div', 'pv-img');
+    var track = el('div', 'pv-track');
+    imgBox.appendChild(track);
+    var prevBtn = null, nextBtn = null;
+    var slides = [], index = 0;
     prevBtn = el('button', 'pv-arrow pv-prev');
     prevBtn.type = 'button';
     prevBtn.setAttribute('aria-label', 'Previous picture');
@@ -80,67 +83,131 @@
     }
     function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
 
-    /* ---- one media item at a time, with square arrows to move through it ---- */
+    /* ---- a real carousel: one .pv-slide per photo/video, on a moving track ---- */
+    /* the gallery IS the list, in its own order (so a video can be first).
+       Only when the gallery is empty do we fall back to the project picture. */
     function mediaList(p, src) {
       var out = [];
+      var gal = (p.gallery || []).filter(function (g) { return g && g.src; });
+      if (gal.length) {
+        gal.forEach(function (g) {
+          out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
+        });
+        return out;
+      }
       if (p.video) out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
       if (src) out.push({ src: src, video: false });
-      (p.gallery || []).forEach(function (g) {
-        if (!g || !g.src) return;
-        out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
-      });
       return out;
     }
 
-    function showMedia() {
-      var list = (cur && cur.media) || [];
-      var item = list[cur.mi] || null;
-      if (vidEl) { vidEl.remove(); vidEl = null; }
-      if (item && item.embed) {
-        img.hidden = true;
-        img.removeAttribute('src');
-        vidEl = el('iframe', 'pv-frame');
-        vidEl.src = item.src;
-        vidEl.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-        vidEl.setAttribute('allowfullscreen', 'allowfullscreen');
-        vidEl.setAttribute('title', (cur && cur.title) || 'Video');
-        imgBox.appendChild(vidEl);
-      } else if (item && item.video) {
-        img.hidden = true;
-        img.removeAttribute('src');
-        vidEl = el('video', 'pv-video');
-        vidEl.src = item.src;
-        vidEl.controls = true;
-        vidEl.playsInline = true;
-        vidEl.preload = 'metadata';
-        imgBox.appendChild(vidEl);
-      } else if (item) {
-        img.hidden = false;
-        img.setAttribute('src', item.src);
-      } else {
-        img.removeAttribute('src');
-        img.hidden = true;
-      }
+    function slideMedia(sl) { return sl.querySelector('img, video, iframe'); }
+
+    function buildSlides(list) {
+      track.textContent = '';
+      slides = [];
+      list.forEach(function (item) {
+        var sl = el('div', 'pv-slide');
+        if (item.embed) {
+          var f = el('iframe', 'pv-frame');
+          f.setAttribute('data-src', item.src);
+          f.setAttribute('src', 'about:blank');
+          f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+          f.setAttribute('allowfullscreen', 'allowfullscreen');
+          f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+          f.setAttribute('title', (cur && cur.title) || 'Video');
+          sl.appendChild(f);
+        } else if (item.video) {
+          var v = el('video', 'pv-video');
+          v.src = item.src; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+          sl.appendChild(v);
+        } else if (item.src) {
+          var im = el('img');
+          im.src = item.src;
+          im.alt = '';
+          im.addEventListener('load', function () { if (slides[index] === sl) syncHeight(false); });
+          sl.appendChild(im);
+        }
+        track.appendChild(sl);
+        slides.push(sl);
+      });
       var multi = list.length > 1;
       if (prevBtn) prevBtn.hidden = !multi;
       if (nextBtn) nextBtn.hidden = !multi;
     }
 
-    function stepMedia(d) {
-      var list = (cur && cur.media) || [];
-      if (list.length < 2) return;
-      cur.mi = (cur.mi + d + list.length) % list.length;
-      showMedia();
+    /* only the slide you can see keeps a loaded player */
+    function activateVideo(i) {
+      for (var k = 0; k < slides.length; k++) {
+        var f = slides[k].querySelector('iframe');
+        if (!f) continue;
+        var want = k === i ? (f.getAttribute('data-src') || 'about:blank') : 'about:blank';
+        if (f.getAttribute('src') !== want) f.setAttribute('src', want);
+      }
     }
+    function blankEmbeds() {
+      for (var k = 0; k < slides.length; k++) {
+        var f = slides[k].querySelector('iframe');
+        if (f) f.setAttribute('src', 'about:blank');
+      }
+    }
+
+    function syncHeight(animate) {
+      var sl = slides[index];
+      if (!sl) return;
+      var hh = sl.offsetHeight;
+      if (!hh) return;
+      imgBox.style.transition = animate ? 'height .45s cubic-bezier(.75, .2, .2, 1)' : 'none';
+      imgBox.style.height = hh + 'px';
+      if (!animate) void imgBox.offsetWidth;
+    }
+
+    function showMedia(i, animate) {
+      var n = slides.length;
+      if (!n) return;
+      i = Math.max(0, Math.min(n - 1, i));
+      var anim = animate !== false && !reduced();
+      track.style.transition = anim ? '' : 'none';
+      track.style.transform = 'translateX(' + (-100 * i) + '%)';
+      index = i;
+      if (cur) cur.mi = i;
+      activateVideo(i);
+      syncHeight(anim);
+      if (!anim) { void track.offsetWidth; track.style.transition = ''; }
+    }
+
+    function stepMedia(d) {
+      var n = slides.length;
+      if (n < 2) return;
+      showMedia((index + d + n) % n, true);
+    }
+
+    function firstReady() {
+      var sl = slides[0];
+      var m = sl && sl.querySelector('img');
+      return m ? imageReady(m) : Promise.resolve();
+    }
+
+    /* swipe left/right on the photo area (phones) */
+    var swX = 0, swY = 0, swOn = false;
+    imgBox.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return;
+      swX = e.clientX; swY = e.clientY; swOn = true;
+    });
+    imgBox.addEventListener('pointerup', function (e) {
+      if (!swOn) return;
+      swOn = false;
+      var dx = e.clientX - swX, dy = e.clientY - swY;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepMedia(dx < 0 ? 1 : -1);
+    });
 
     function fill(i) {
       var p = projects[i], card = cur && cur.card, ci = card && card.querySelector('img');
       var src = p.img || (ci && ci.getAttribute('src')) || '';
       cur.media = mediaList(p, src);
       cur.title = p.title || 'Video';
-      cur.mi = 0;
-      img.alt = p.title || '';
-      showMedia();
+      buildSlides(cur.media);
+      index = 0; cur.mi = 0;
+      showMedia(0, false);
       body.textContent = '';
       if (cfg.render) cfg.render(body, p, i, projects.length);
       else {
@@ -195,7 +262,8 @@
       cur = { i: i, card: card, id: projects[i] && projects[i].id };
       returnFocus = document.activeElement;
       fill(i); sc.scrollTop = 0; body.classList.remove('show');
-      await imageReady(img);
+      await firstReady();
+      syncHeight(false);
       var to = target(), t = dur(cfg.duration);
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
       var f = px(from), e = px(to);
@@ -219,12 +287,17 @@
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true; emit('pt:close');
 
-      /* put the gallery back on the first photo BEFORE the box slides away,
-         so the picture, the arrows and the card agree; no snap afterwards */
-      if (cur && cur.mi !== 0) {
-        cur.mi = 0;
-        showMedia();
+      /* slide the gallery back to photo 1 first, so you SEE it go back,
+         then run the shrink. Same .45s curve as the slide. */
+      if (index !== 0 && !reduced()) {
+        showMedia(0, true);
+        return new Promise(function (r) { setTimeout(r, 470); }).then(runClose);
       }
+      showMedia(0, false);
+      return runClose();
+    }
+
+    function runClose() {
       sc.style.overflowY = 'hidden';
       var card = cur.card, t = dur(cfg.duration);
       var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(140), easing: 'linear', fill: 'forwards' });
@@ -242,8 +315,8 @@
              box flash back to its full size for one frame */
           pv.classList.remove('on', 'pv-play');
           sc.style.overflowY = '';
-          /* stop the player: a hidden iframe keeps playing sound */
-          if (vidEl) { vidEl.remove(); vidEl = null; }
+          /* stop the players: a hidden iframe keeps playing sound */
+          blankEmbeds();
           if (to) {
             pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
             pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
@@ -270,7 +343,8 @@
         cur.i = i; cur.card = cfg.cardFor ? cfg.cardFor(i) : null; hideCard(cur.card, true);
         body.classList.remove('show'); fo.cancel();
         fill(i); sc.scrollTop = 0;
-        return imageReady(img).then(function () {
+        return firstReady().then(function () {
+          syncHeight(false);
           var to = target(), e = px(to);
           pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
           var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
@@ -298,7 +372,7 @@
     function onKey(e) {
       if (!isOpen && !busy) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!busy) requestBack(); }
-      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) { e.stopImmediatePropagation(); go(e.key === 'ArrowRight' ? 1 : -1); }
+      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) { e.stopImmediatePropagation(); if (!busy) stepMedia(e.key === 'ArrowRight' ? 1 : -1); }
       else if (e.key === 'Tab' && isOpen) {
         var f = [].slice.call(pv.querySelectorAll('button, a[href], [tabindex="0"]')); if (!f.length) return;
         var a = f[0], z = f[f.length - 1];

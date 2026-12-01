@@ -1982,3 +1982,26 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   letter-spacing: .12em;
   text-transform: uppercase;
 }
+
+/* the project gallery is a track that slides, one .pv-slide per photo/video */
+.pv-img { overflow: hidden; transition: height .45s cubic-bezier(.75, 0, .2, 1); }
+.pv-track {
+  display: flex;
+  align-items: flex-start;
+  transform: translateX(0);
+  transition: transform .45s cubic-bezier(.75, 0, .2, 1);
+  will-change: transform;
+}
+.pv-slide { flex: 0 0 100%; min-width: 0; display: block; }
+.pv-slide > img { display: block; width: 100%; height: auto; max-width: none; }
+.pv-slide > video { display: block; width: 100%; height: auto; background: #000; }
+.pv-slide > iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-track, .pv-img { transition: none !important; }
+}
+
+/* live preview of a pasted video link, inside the editor panel */
+.vid-prev:empty { display: none; }
+.vid-prev { margin-top: 10px; border: 1px solid var(--ui-line); background: #000; }
+.vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }

@@ -500,6 +500,13 @@
     if (!t && !sel) return;
     sel = t ? { t: t, i: i || 0 } : null;
     if (t === 'card') slideIdx = i || 0;
+    /* bring the panel you are editing to the front, so the in-place
+       "+ Add button" of that screen is actually on screen */
+    if (editing && window.__testlabsGo) {
+      if (t === 'screenWork' || t === 'project' || t === 'workBtn') window.__testlabsGo('work');
+      else if (t === 'screenChoose' || t === 'landBtn') window.__testlabsGo('choose');
+      else window.__testlabsGo('network');
+    }
     render();
     renderInspector();
     if (sel) requestAnimationFrame(reveal);
@@ -1011,22 +1018,14 @@
     }
   }
 
-  /* Every video link shape -> iframe src. '' means "not supported".
-       vimeo.com/ID                        -> player.vimeo.com/video/ID
-       vimeo.com/ID/HASH  (private link)   -> ...?h=HASH
-       player.vimeo.com/video/ID?h=HASH    -> handed back unchanged
-       vimeo.com/channels/x/ID, /groups/x/videos/ID
-       youtube.com/watch?v=ID, youtu.be/ID, /shorts/ID, /live/ID, /embed/ID
-       a whole <iframe ...> snippet        -> its src is extracted */
-  function embedUrl(u) {
+  /* Every video link shape -> iframe src, without touching the network.
+     Used while drawing the page; the editor also has an async version that
+     can resolve Vimeo "vanity" links through oEmbed. */
+  function embedUrlSync(u) {
     if (!u) return '';
     var s = String(u).trim();
-
-    /* someone pasted the embed code itself */
     var tag = s.match(/<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
     if (tag) s = tag[1];
-
-    /* already a player url: keep its query (?h=, ?start=) */
     if (/^https?:\/\/player\.vimeo\.com\/video\/\d+/i.test(s)) return s;
 
     var yt = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
@@ -1034,7 +1033,6 @@
       var t = s.match(/[?&](?:t|start)=(\d+)/);
       return 'https://www.youtube.com/embed/' + yt[1] + (t ? '?start=' + t[1] : '');
     }
-
     var vm = s.match(/vimeo\.com\/(?:[^\/?#]+\/)*?(?:video\/?)?(\d{5,})(?:\/([0-9a-zA-Z]+))?/);
     if (vm) {
       var h2 = (vm[2] || '').match(/^[0-9a-zA-Z]{6,}$/) ? vm[2] : '';
@@ -1042,24 +1040,55 @@
     }
     return '';
   }
-  /* old name, kept so every existing call site keeps working */
-  function embedSrc(u) { return embedUrl(u); }
+  function embedSrc(u) { return embedUrlSync(u); }
 
-  /* a link that is a web address but not a playable file and not embeddable */
+  /* Async: also resolves links that have no number in them (vimeo.com/user/name/word)
+     by asking Vimeo's oEmbed endpoint. Returns null when the link cannot play. */
+  async function embedUrl(input) {
+    input = String(input || '').trim();
+    var m = input.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+    if (m) input = m[1];
+    var fast = embedUrlSync(input);
+    if (fast) return fast;
+
+    var u;
+    try { u = new URL(input); } catch (e) { return null; }
+    var h = u.hostname.replace(/^www\./, '');
+
+    if (h === 'vimeo.com' || h === 'player.vimeo.com') {
+      try {
+        var r = await fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(u.origin + u.pathname) + '&dnt=1');
+        var j = await r.json();
+        var sm = (j.html || '').match(/src="([^"]+)"/);
+        if (sm) return sm[1].replace(/&amp;/g, '&');
+      } catch (e) {}
+      return null;
+    }
+    if (h === 'youtu.be') return 'https://www.youtube.com/embed/' + u.pathname.slice(1);
+    if (h.endsWith('youtube.com')) {
+      var v = u.searchParams.get('v') || (u.pathname.match(/\/(shorts|embed)\/([\w-]+)/) || [])[2];
+      return v ? 'https://www.youtube.com/embed/' + v : null;
+    }
+    return null;
+  }
+
+  /* a web address that we already know cannot play (vanity Vimeo links are
+     allowed through: they are resolved with oEmbed) */
   function badVideoLink(u) {
     if (!u) return false;
     var v = String(u).trim();
-    if (embedUrl(v)) return false;
-    if (/^(?:images|videos)\//i.test(v)) return false;
+    if (!/^https?:\/\//i.test(v) && !/^\.\.?\//.test(v) && !/^[\w-]+\//.test(v)) return false;
+    if (embedUrlSync(v)) return false;
+    if (/vimeo\.com\//i.test(v)) return false;
     if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(v)) return false;
-    return /^https?:\/\//i.test(v);
+    return true;
   }
 
   /* the box every embedded player lives in */
   function vidBox(link) {
     var wrap = h('div', { class: 'vid' });
     wrap.appendChild(h('iframe', {
-      src: embedUrl(link),
+      src: embedSrc(link),
       allow: 'autoplay; fullscreen; picture-in-picture',
       allowfullscreen: 'allowfullscreen',
       loading: 'lazy',
@@ -1155,14 +1184,17 @@
         video: p.video ? (embedSrc(p.video) || imgSrc(p.video)) : '',
         videoEmbed: p.video ? !!embedSrc(p.video) : false,
         description: p.description || '',
-        gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) { return m && m.src; })
-          .map(function (m) {
-            return {
-              src: imgSrc(m.src),
-              caption: m.caption || '',
-              video: m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || '')
-            };
-          })
+        gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
+          return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
+        }).map(function (m) {
+          var isEmbed = m.type === 'video' ? !!m.embed : !!embedUrlSync(m.src);
+          return {
+            src: isEmbed ? (m.embed || embedSrc(m.src)) : imgSrc(m.src),
+            caption: m.caption || '',
+            embed: isEmbed,
+            video: !isEmbed && (m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || ''))
+          };
+        })
       };
     });
   }
@@ -2160,6 +2192,49 @@
             sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
           ));
           addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
+
+          /* ---- video by embed link ---- */
+          section(body, 'Video by embed link');
+          var vin = h('input', {
+            type: 'text',
+            placeholder: 'Paste a Vimeo or YouTube link, or the whole embed code',
+            autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false'
+          });
+          vin.className = 'inp';
+          var vmsg = h('p', { class: 'note' });
+          var vprev = h('div', { class: 'vid-prev' });
+          var seq = 0;
+          function checkLink() {
+            var raw = vin.value.trim();
+            var my = ++seq;
+            vmsg.textContent = ''; vmsg.style.color = ''; vprev.textContent = '';
+            if (!raw) return;
+            embedUrl(raw).then(function (res) {
+              if (my !== seq) return;
+              if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
+              vmsg.textContent = 'Video ready — press Add video to put it in the gallery';
+              vprev.appendChild(h('iframe', {
+                src: res,
+                allow: 'autoplay; fullscreen; picture-in-picture',
+                allowfullscreen: 'allowfullscreen'
+              }));
+            });
+          }
+          vin.addEventListener('input', checkLink);
+          body.appendChild(h('div', { class: 'row' },
+            sb('Add video (embed link)', function () {
+              var raw = vin.value.trim();
+              if (!raw) { vin.focus(); return; }
+              embedUrl(raw).then(function (res) {
+                if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
+                list.push({ type: 'video', url: raw, embed: res, src: res });
+                chg(); renderInspector();
+              });
+            }, 'primary')
+          ));
+          body.appendChild(vin);
+          body.appendChild(vmsg);
+          body.appendChild(vprev);
         } },
         { n: 'Text', f: function (body) {
           section(body, 'Text');
