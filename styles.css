@@ -1861,6 +1861,7 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .cl-row:hover { padding-left: 0; }
 
   /* ---- 3. the only press: 2px, shadow halves, 80ms ---- */
+  .ld-btn:active { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--ld-sh, #000); transition-duration: .08s; }
   .ld-card:active { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--ld-sh, #000); transition-duration: .08s; }
   .project:active { transform: translate(2px, 2px); box-shadow: 3px 3px 0 var(--shade); transition-duration: .08s; }
   .btn:active, .arrow:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shade); transition-duration: .08s; }
@@ -1904,4 +1905,52 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .pv-arrow svg { width: 20px; height: 20px; }
   .pv-prev { left: 8px; }
   .pv-next { right: 8px; }
+}
+
+/* embedded YouTube / Vimeo player inside the project preview */
+.pv-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+
+/* buttons on the landing screen: flat, hard shadow, one direction each */
+.ld-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  padding: 4px clamp(16px, 4vw, 48px) 18px;
+}
+.ld-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 22px;
+  background: var(--ld-ink, #fff);
+  color: var(--ld-bg, #0e0e0e);
+  border: 2px solid var(--ld-ink, #fff);
+  box-shadow: 6px 6px 0 var(--ld-sh, #000);
+  font-family: var(--ld-font-main, var(--font-head));
+  font-size: 15px;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s cubic-bezier(.2, .8, .2, 1);
+}
+.ld-btn.up { animation: ldInUp .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.ld-btn.down { animation: ldInDown .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.ld-btn.left { animation: ldInLeft .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.ld-btn.right { animation: ldInRight .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes ldInUp { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+@keyframes ldInDown { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes ldInLeft { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes ldInRight { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+@media (hover: hover) and (pointer: fine) {
+  .ld-btn.up:hover { transform: translateY(-4px); box-shadow: 10px 10px 0 var(--ld-sh, #000); }
+  .ld-btn.down:hover { transform: translateY(4px); box-shadow: 10px 10px 0 var(--ld-sh, #000); }
+  .ld-btn.left:hover { transform: translateX(-4px); box-shadow: 10px 10px 0 var(--ld-sh, #000); }
+  .ld-btn.right:hover { transform: translateX(4px); box-shadow: 10px 10px 0 var(--ld-sh, #000); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-btn { animation: none !important; }
 }

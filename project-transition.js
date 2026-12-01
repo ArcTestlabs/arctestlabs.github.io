@@ -81,12 +81,16 @@
     function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
 
     /* ---- one media item at a time, with square arrows to move through it ---- */
+    /* which photo a project was left on, so reopening returns to it */
+    var lastMedia = {};
+
     function mediaList(p, src) {
       var out = [];
+      if (p.video) out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
       if (src) out.push({ src: src, video: false });
       (p.gallery || []).forEach(function (g) {
         if (!g || !g.src) return;
-        out.push({ src: g.src, video: !!g.video });
+        out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
       });
       return out;
     }
@@ -95,7 +99,16 @@
       var list = (cur && cur.media) || [];
       var item = list[cur.mi] || null;
       if (vidEl) { vidEl.remove(); vidEl = null; }
-      if (item && item.video) {
+      if (item && item.embed) {
+        img.hidden = true;
+        img.removeAttribute('src');
+        vidEl = el('iframe', 'pv-frame');
+        vidEl.src = item.src;
+        vidEl.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+        vidEl.setAttribute('allowfullscreen', 'allowfullscreen');
+        vidEl.setAttribute('title', (cur && cur.title) || 'Video');
+        imgBox.appendChild(vidEl);
+      } else if (item && item.video) {
         img.hidden = true;
         img.removeAttribute('src');
         vidEl = el('video', 'pv-video');
@@ -120,6 +133,7 @@
       var list = (cur && cur.media) || [];
       if (list.length < 2) return;
       cur.mi = (cur.mi + d + list.length) % list.length;
+      if (cur.id) lastMedia[cur.id] = cur.mi;
       showMedia();
     }
 
@@ -127,7 +141,9 @@
       var p = projects[i], card = cur && cur.card, ci = card && card.querySelector('img');
       var src = p.img || (ci && ci.getAttribute('src')) || '';
       cur.media = mediaList(p, src);
-      cur.mi = 0;
+      cur.title = p.title || 'Video';
+      var keep = lastMedia[p.id] || 0;
+      cur.mi = keep < cur.media.length ? keep : 0;
       img.alt = p.title || '';
       showMedia();
       body.textContent = '';
@@ -181,7 +197,7 @@
       var i = indexOf(ref); if (i < 0) return Promise.resolve(false);
       busy = true;
       var card = srcEl || (cfg.cardFor ? cfg.cardFor(i) : null);
-      cur = { i: i, card: card };
+      cur = { i: i, card: card, id: projects[i] && projects[i].id };
       returnFocus = document.activeElement;
       fill(i); sc.scrollTop = 0; body.classList.remove('show');
       await imageReady(img);

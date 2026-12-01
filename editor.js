@@ -85,6 +85,7 @@
       },
       customCursor: true,
       cursorLabel: 'HIRE',
+      buttons: [],
       cursorCardLabel: '',
       cursorCtaLabel: '',
       ctaCursor: true,
@@ -231,6 +232,7 @@
       o.workPage.buttons = [Object.assign({ id: 'cta1', style: 'main', bg: '', fg: '', cursorOn: true, cursorText: '' }, s.workPage.cta)];
     }
     o.landing = Object.assign({}, d.landing, s.landing || {});
+    if (!Array.isArray(o.landing.buttons)) o.landing.buttons = [];
     o.landing.colors = Object.assign({}, d.landing.colors, (s.landing && s.landing.colors) || {});
     o.landing.effects = Object.assign({}, d.landing.effects, (s.landing && s.landing.effects) || {});
     o.landing.cards = d.landing.cards.map(function (def, k) {
@@ -312,7 +314,8 @@
     if (sel.t === 'btn') ok = !!S.buttons[sel.i];
     else if (sel.t === 'card') ok = !!S.work.items[sel.i];
     else if (sel.t === 'project') ok = !!ensureProjects().items[sel.i];
-    else if (t === 'workBtn') ok = !!S.workPage.buttons[sel.i];
+    else if (sel.t === 'workBtn') ok = !!S.workPage.buttons[sel.i];
+    else if (sel.t === 'landBtn') ok = !!(S.landing.buttons || [])[sel.i];
     else if (sel.t === 'banner') ok = S.show.banner;
     else if (sel.t === 'logo') ok = S.show.logo;
     else if (sel.t === 'name') ok = S.show.name;
@@ -470,7 +473,8 @@
   function blockBar(t, i) {
     var arr = t === 'btn' ? S.buttons
       : (t === 'workBtn' ? S.workPage.buttons
-      : (t === 'project' ? ensureProjects().items : S.work.items));
+      : (t === 'landBtn' ? (S.landing.buttons || [])
+      : (t === 'project' ? ensureProjects().items : S.work.items)));
     function b(name, label, fn, off) {
       var el = h('button', { class: 'bb', type: 'button', 'aria-label': label, onclick: function (e) { e.stopPropagation(); fn(); } }, icon(name, 16));
       el.disabled = !!off;
@@ -738,6 +742,34 @@
     });
     box.appendChild(h('main', { class: 'ld-main' }, grid));
 
+    /* buttons under the cards; each one animates in from its own direction */
+    if ((LD.buttons && LD.buttons.length) || editing) {
+      var row = h('div', { class: 'ld-btns' });
+      (LD.buttons || []).forEach(function (b, k) {
+        if (!b || (!b.label && !editing)) return;
+        var a = h('a', { class: 'ld-btn ' + (b.anim || 'up'), href: safeUrl(b.url || '#'), text: b.label || 'New button' });
+        a.style.setProperty('--i', k);
+        paintBtn(a, b.bg, b.fg);
+        if (!editing && ldFlag(LD, 'customCursor', true) && b.cursorOn) {
+          a.setAttribute('data-cursor', b.cursorStyle || 'invert');
+          a.setAttribute('data-cursor-label', b.cursorText || LD.cursorLabel || 'HIRE');
+        }
+        row.appendChild(wrap('landBtn', k, 'Button: ' + short(b.label, 16), a));
+      });
+      if (editing) {
+        row.appendChild(h('button', {
+          class: 'addb', type: 'button', text: '+ Add button',
+          onclick: function () {
+            if (!Array.isArray(LD.buttons)) LD.buttons = [];
+            LD.buttons.push({ id: uid(), label: 'New button', url: '', anim: 'up', cursorOn: false, cursorText: '', cursorStyle: 'invert' });
+            changed();
+            select('landBtn', LD.buttons.length - 1);
+          }
+        }));
+      }
+      box.appendChild(row);
+    }
+
     return box;
   }
 
@@ -979,12 +1011,26 @@
     }
   }
 
+  /* Turns a YouTube or Vimeo link into a player URL. Returns '' for anything
+     else, so a real video file plays natively instead.
+       YouTube: watch?v=, youtu.be/, /shorts/, /live/, /embed/   (+ ?t= start)
+       Vimeo:   vimeo.com/ID, vimeo.com/ID/HASH (unlisted),
+                player.vimeo.com/video/ID, /channels/name/ID, /name/ID */
   function embedSrc(u) {
     if (!u) return '';
-    var yt = u.match(/(?:youtu\.be\/|[?&]v=)([\w-]{6,})/);
-    if (yt) return 'https://www.youtube.com/embed/' + yt[1];
-    var vm = u.match(/vimeo\.com\/(\d+)/);
-    if (vm) return 'https://player.vimeo.com/video/' + vm[1];
+    var s = String(u).trim();
+
+    var yt = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+    if (yt) {
+      var t = s.match(/[?&](?:t|start)=(\d+)/);
+      return 'https://www.youtube.com/embed/' + yt[1] + (t ? '?start=' + t[1] : '');
+    }
+
+    var vm = s.match(/vimeo\.com\/(?:[^\/?#]+\/)*?(?:video\/?)?(\d{5,})(?:\/([0-9a-zA-Z]+))?/);
+    if (vm) {
+      var h2 = vm[2] ? vm[2] : '';
+      return 'https://player.vimeo.com/video/' + vm[1] + (h2 ? '?h=' + h2 : '');
+    }
     return '';
   }
 
@@ -1074,6 +1120,8 @@
         title: p.title || 'Project',
         meta: p.meta || '',
         img: p.image ? imgSrc(p.image) : '',
+        video: p.video ? (embedSrc(p.video) || imgSrc(p.video)) : '',
+        videoEmbed: p.video ? !!embedSrc(p.video) : false,
         description: p.description || '',
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) { return m && m.src; })
           .map(function (m) {
@@ -1338,6 +1386,12 @@
       } })));
   }
 
+  /* Upload ceiling for videos and GIFs. GitHub's contents API refuses files
+     over 100 MB and base64 adds ~33%, so 50 MB is the safe practical limit.
+     Raise VIDEO_MAX_MB if you accept slower saves. */
+  var VIDEO_MAX_MB = 50;
+  var VIDEO_MAX = VIDEO_MAX_MB * 1024 * 1024;
+
   /* GIFs and videos are uploaded untouched, so animation survives. */
   function pickMedia(kind, done) {
     if (pickInput && pickInput.parentNode) pickInput.remove();
@@ -1353,7 +1407,10 @@
       if (!f) return;
       var ext = (f.name.split('.').pop() || '').toLowerCase();
       if (kind === 'video' || ext === 'gif') {
-        if (f.size > 20 * 1024 * 1024) { toast('That file is over 20 MB. Use a link instead.'); return; }
+        if (f.size > VIDEO_MAX) {
+          toast('That file is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB — paste a YouTube or Vimeo link for anything bigger.');
+          return;
+        }
         var fr = new FileReader();
         fr.onerror = function () { toast('I could not open that file.'); };
         fr.onload = function () {
@@ -1786,7 +1843,7 @@
   }
 
   /* ---------- editor: panel ---------- */
-  var KIND = { banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project', overall: 'Everything shared', workBtn: 'Button' };
+  var KIND = { landBtn: 'Button', banner: 'Banner', logo: 'Logo', name: 'Name', bio: 'Bio', btn: 'Button', work: 'Work with me section', card: 'Card', cta: 'Button', footer: 'Footer', screenChoose: 'Main screen', screenWork: 'Work screen', project: 'Project', overall: 'Everything shared', workBtn: 'Button' };
 
   function panelTabs(t, i) {
     if (t === 'overall') return [{ n: 'Look', f: tabLook }, { n: 'Type', f: tabPageFonts }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
@@ -1995,6 +2052,29 @@
       ];
     }
 
+    if (t === 'landBtn') {
+      var lb = (S.landing.buttons || [])[i];
+      if (!lb) return [];
+      return [{ n: 'Button', f: function (body) {
+        section(body, 'Content');
+        body.appendChild(fText('Text on the button', lb.label, function (v) { lb.label = v; chg(); }, { ph: 'Get in touch' }));
+        body.appendChild(fText('Link (website, email or phone)', lb.url, function (v) { lb.url = v; chg(); }, { url: true, ph: 'https://…' }));
+        section(body, 'Animation');
+        body.appendChild(fSeg('Comes in from', [['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right']], lb.anim || 'up', function (v) {
+          lb.anim = v; chg(); renderInspector();
+        }));
+        body.appendChild(h('p', { class: 'note', text: 'The button slides in from that side and nudges that way on hover.' }));
+        section(body, 'Cursor');
+        body.appendChild(fSwitch('Custom cursor on this button', !!lb.cursorOn, function (v) { lb.cursorOn = v; chg(); renderInspector(); }));
+        body.appendChild(fText('Cursor text', lb.cursorText, function (v) { lb.cursorText = v; chg(); }, { ph: 'HIRE' }));
+        body.appendChild(fSeg('Cursor style', [['invert', 'Invert'], ['solid', 'Solid white'], ['black', 'Solid black'], ['accent', 'Accent']], lb.cursorStyle || 'invert', function (v) {
+          lb.cursorStyle = v; chg();
+        }));
+        tabItemColors(body, lb, 'button');
+        arrange(body, S.landing.buttons, i, 'button');
+      }}];
+    }
+
     if (t === 'workBtn') {
       var wb = S.workPage.buttons[i];
       if (!wb) return [];
@@ -2025,7 +2105,7 @@
           body.appendChild(sb('Choose video file', function () {
             pickVideo(function (p) { pr.video = p; chg(); renderInspector(); });
           }, 'primary'));
-          body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to 20 MB.' }));
+          body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to ' + VIDEO_MAX_MB + ' MB.' }));
           if (pr.video) body.appendChild(sb('Remove the video', function () { pr.video = ''; chg(); renderInspector(); }));
           section(body, 'Picture');
           body.appendChild(fPicture('project', function () { return pr.image; }, function (p) { pr.image = p; }, 'Shown when there is no video, and used as the poster before a video plays.'));
@@ -2500,8 +2580,8 @@
       var f = inp.files && inp.files[0];
       setTimeout(function () { if (inp.parentNode) inp.remove(); }, 0);
       if (!f) return;
-      if (f.size > 20 * 1024 * 1024) {
-        toast('That video is over 20 MB. Use a YouTube or Vimeo link for big files.');
+      if (f.size > VIDEO_MAX) {
+        toast('That video is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB — paste a YouTube or Vimeo link for anything bigger.');
         return;
       }
       var ext = (f.name.split('.').pop() || 'mp4').toLowerCase();
