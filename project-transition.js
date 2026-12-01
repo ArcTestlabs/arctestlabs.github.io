@@ -135,7 +135,11 @@
           im.alt = '';
           im.addEventListener('load', function () {
             applyEmbedRatio();
-            if (slides[index] === sl) syncHeight(false);
+            /* NEVER measure while the sheet is still opening: the width is
+               animating, so offsetHeight returns a transient height and the
+               picture area stays too short (that was the caption sitting high
+               with dead space under it, until you changed the picture). */
+            if (slides[index] === sl && !busy) syncHeight(false);
           });
           sl.appendChild(im);
         }
@@ -384,9 +388,9 @@
       /* the inner UI fades out over its 180ms transition while the shell is
          still whole, and the footer keeps its height so nothing collapses */
       pv.classList.add('closing');
-      uiHidden(pv, true);
+      /* the caption stays on screen while the sheet shrinks: hiding it first
+         left a black band inside the box for half the close */
       body.style.height = body.offsetHeight + 'px';
-      body.classList.remove('show');
 
       if (index !== 0 && !reduced()) {
         showMedia(0, true);
@@ -413,6 +417,11 @@
            box back to full size for one frame */
         pv.classList.remove('on', 'closing');
         uiHidden(pv, false);
+        /* the card comes back in the same frame the sheet goes, and the dim
+           goes with it, so there is no black gap between the two */
+        hideCard(card, false);
+        dim.classList.remove('on', 'pv-anim');
+        dim.style.opacity = 0;
         pv.style.left = to ? to.left + 'px' : '';
         pv.style.top = to ? to.top + 'px' : '';
         pv.style.width = to ? to.width + 'px' : '';
@@ -421,11 +430,8 @@
         body.style.height = '';
         sc.scrollTop = 0;
         blankEmbeds();
-        dim.classList.remove('on', 'pv-anim');
-        dim.style.opacity = 0;
         sc.style.overflowY = '';
         pv.setAttribute('aria-hidden', 'true');
-        hideCard(card, false);
         busy = false; isOpen = false;
         var fx = card || returnFocus;
         try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}

@@ -2050,8 +2050,5 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .pv.morphing .pv-btn,
 .pv.morphing .pv-arrow,
 .pv.morphing .pv-body,
-.pv.closing .pv-btn,
-.pv.closing .pv-arrow,
-.pv.closing .pv-body { opacity: 0; pointer-events: none; }
 
 .pv.morphing .pv-img { border-bottom-color: transparent; }
