@@ -996,6 +996,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 }
 .mlink .sbtn { flex: none; }
 
+
 /* ==========================================================================
    EDITOR: SCREEN PICKER, NAVIGATION SWITCH, TRANSITION CURVE
    ========================================================================== */
@@ -1132,6 +1133,7 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 
 /* ---------- work screen scale ---------- */
 .work-page { font-size: calc(1rem * var(--work-scale, 1)); }
+
 
 /* ---------- work screen zoom ---------- */
 .work-page { zoom: var(--work-z, 1); }
@@ -1722,14 +1724,56 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
 .pdetail-sheet { transition: background-color .45s ease, -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease; }
 .pdetail-sheet.closing { background-color: rgba(0, 0, 0, 0); }
 
+/* ==========================================================================
+   PROJECT PREVIEW — expanding box by Claude, wired to the site variables
+   ========================================================================== */
+.pv-dim, .pv {
+  --pt-ink: var(--fg, #fff);
+  --pt-sh: var(--shade, #000);
+  --pt-card: var(--card, #161616);
+  --pt-pix: var(--font-head, monospace);
+  --pt-cap: var(--font-caption, monospace);
+}
+.pv-dim {
+  position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.72);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  opacity: 0; visibility: hidden; cursor: pointer;
+}
+.pv-dim.on { visibility: visible; }
 .pv {
   position: fixed; z-index: 61; box-sizing: border-box; overflow: hidden; visibility: hidden;
   background: var(--pt-card); color: var(--pt-ink); font-family: var(--pt-pix);
   border: 2px solid var(--pt-ink); box-shadow: 12px 12px 0 var(--pt-sh);
 }
+.pv.on { visibility: visible; }
 .pv:focus { outline: none; }
+.pv-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.pv-img { position: relative; background: var(--bg, #0e0e0e); overflow: hidden; border-bottom: 2px solid var(--pt-ink); }
+.pv-img img { display: block; width: 100%; height: auto; max-width: none; }
+.pv-img img[hidden] { display: none; }
+.pv-body { padding: 20px 24px 26px; opacity: 0; transition: opacity .2s linear; }
+.pv-body.show { opacity: 1; }
+.pv-eyebrow { font-family: var(--pt-cap); font-size: 12px; letter-spacing: .18em; color: #bdbdbd; text-transform: uppercase; }
+.pv-title { margin: 12px 0 0; display: flex; flex-wrap: wrap; font-weight: 400; font-size: clamp(30px, 4.4vw, 52px); line-height: 1; text-transform: uppercase; text-shadow: 4px 4px 0 var(--pt-sh); }
+.pv-title i { font-style: normal; display: inline-block; }
+.pv-desc { margin: 16px 0 20px; max-width: 560px; font-family: var(--pt-cap); font-size: 12px; line-height: 1.7; letter-spacing: .1em; color: #bbb; text-transform: uppercase; }
+.pv-facts { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 22px; }
+.pv-fact { min-width: 100px; padding: 8px 12px; border: 2px solid var(--pt-ink); background: var(--pt-card); box-shadow: 5px 5px 0 var(--pt-sh); }
+.pv-fact b { display: block; font-family: var(--pt-cap); font-weight: 400; font-size: 10px; letter-spacing: .16em; color: #9a9a9a; text-transform: uppercase; }
+.pv-fact span { font-size: 18px; text-transform: uppercase; }
+.pv-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; margin: 0 0 26px; }
+.pv-shot { margin: 0; min-width: 0; border: 2px solid var(--pt-ink); background: var(--pt-card); box-shadow: 5px 5px 0 var(--pt-sh); }
+.pv-shot img { display: block; width: 100%; height: auto; }
+.pv-shot.ph img { display: block; width: 100%; height: auto; }
+.pv-shot figcaption { padding: 8px 10px; border-top: 2px solid var(--pt-ink); font-family: var(--pt-cap); font-size: 10px; letter-spacing: .14em; color: #bdbdbd; text-transform: uppercase; }
+.pv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
+.pv-btn { font: inherit; font-size: 20px; text-transform: uppercase; cursor: pointer; color: #000; background: #fff; border: 2px solid #000; padding: 8px 16px; box-shadow: 6px 6px 0 #000; }
+.pv-btn:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0 #000; }
+.pv-btn:focus-visible { outline: 3px dashed var(--pt-ink); outline-offset: 4px; }
 [data-pt-card] { cursor: pointer; }
 [data-pt-card]:focus-visible { outline: 3px dashed var(--pt-ink, #fff); outline-offset: 6px; }
+.pv-play .pv-in { animation: pvwipe .5s steps(6) both; animation-delay: calc(var(--n, 0) * .07s); }
+.pv-play .pv-title i { animation: pvhop .45s steps(3) both; animation-delay: calc(.3s + var(--i) * 40ms); }
 @keyframes pvwipe { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(-30px -30px -30px -30px); } }
 @keyframes pvhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (max-width: 760px) { .pv-body { padding: 16px 16px 22px; } .pv { box-shadow: 8px 8px 0 var(--pt-sh); } }
@@ -1751,13 +1795,35 @@ html.ld-has-cursor:not(.editing) * { cursor: none !important; }
   }
 }
 
+/* The full-screen backdrop blur is too heavy to recompute every frame while
+   the box is moving, so it is switched off for the duration of the animation. */
+.pv-dim.pv-anim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
 /* keep the moving box cheap to paint */
 .pv { contain: layout paint; }
+.pv-img { contain: paint; }
 
 /* No scrollbars anywhere on the public site for now. Scrolling still works;
    native bars are hidden and the site does not draw its own yet. */
 html:not(.editing) * { scrollbar-width: none; -ms-overflow-style: none; }
 html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.pv-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.pv-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* media slider inside the project preview: one item, two square arrows */
+.pv-video { display: block; width: 100%; height: auto; background: #000; }
+.pv-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 52px; height: 52px; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  background: #fff; color: #000; border: 2px solid #000;
+  box-shadow: 6px 6px 0 #000; cursor: pointer; z-index: 2;
+}
+.pv-arrow:active { transform: translateY(-50%) translate(4px, 4px); box-shadow: 2px 2px 0 #000; }
+.pv-arrow:focus-visible { outline: 3px dashed var(--pt-ink, #fff); outline-offset: 4px; }
+.pv-arrow[hidden] { display: none; }
+.pv-prev { left: 14px; }
+.pv-next { right: 14px; }
 
 /* ==========================================================================
    PHONES — every rule below sits inside a mobile-only query.
@@ -1841,6 +1907,9 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .pv-next { right: 8px; }
 }
 
+/* embedded YouTube / Vimeo player inside the project preview */
+.pv-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+
 /* buttons on the landing screen: flat, hard shadow, one direction each */
 .ld-btns {
   display: flex;
@@ -1914,6 +1983,53 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   text-transform: uppercase;
 }
 
+/* the project gallery is a track that slides, one .pv-slide per photo/video */
+.pv-img { overflow: hidden; transition: height .45s cubic-bezier(.75, 0, .2, 1); }
+.pv-track {
+  display: flex;
+  align-items: flex-start;
+  transform: translateX(0);
+  transition: transform .45s cubic-bezier(.75, 0, .2, 1);
+  will-change: transform;
+}
+/* the picture fills the slide and the box takes ITS shape: full width,
+   natural height, nothing cropped and no empty bands */
+.pv-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: block;
+  background: var(--bg, #0e0e0e);
+}
+.pv-slide > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  max-height: none;
+  margin: 0;
+}
+.pv-slide > video { display: block; width: 100%; height: auto; background: #000; }
+.pv-slide > iframe { display: block; width: 100%; height: 100%; border: 0; background: #0e0e0e; }
+
+/* the player wrapper carries the project's own ratio; the iframe fills it edge
+   to edge, so there is never a letterbox or an empty band under the video */
+.pv-embed {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0e0e0e;
+  aspect-ratio: 16 / 9;          /* replaced inline by the project's ratio */
+}
+.pv-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #0e0e0e;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pv-track, .pv-img { transition: none !important; }
 }
@@ -1925,7 +2041,17 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* while the box morphs, only the picture shows: arrows and text fade in after */
 
+/* the modal's own controls fade instead of shrinking away as solid blocks,
+   and the 1px divider between picture and text fades with them */
+.pv-btn, .pv-arrow, .pv-body { transition: opacity 180ms ease; }
 .pv { --pv-line: var(--pt-ink, #fff); }
+.pv-img { border-bottom: 2px solid var(--pv-line); transition: height .45s cubic-bezier(.75, 0, .2, 1), border-bottom-color 180ms ease; }
 
-/* the modal shell hugs the media: sizing is done in JS from the media ratio */
-.pv { box-sizing: border-box; }
+.pv.morphing .pv-btn,
+.pv.morphing .pv-arrow,
+.pv.morphing .pv-body,
+.pv.closing .pv-btn,
+.pv.closing .pv-arrow,
+.pv.closing .pv-body { opacity: 0; pointer-events: none; }
+
+.pv.morphing .pv-img { border-bottom-color: transparent; }

@@ -1173,69 +1173,100 @@
 
   /* Claude's expanding preview. It grows the real box (left/top/width/height)
      so the text reflows at full size instead of being scaled up. */
-  /* ---------------- the ONE project preview: project-viewer.js ---------------- */
-  function toViewerProject(p, idx) {
-    var media = [];
-    if (p.video) {
-      var own = embedUrlSync(p.video);
-      if (own) media.push({ type: 'video', embed: own, ratio: 0 });
-    }
-    (Array.isArray(p.media) ? p.media : []).forEach(function (m) {
-      if (!m) return;
-      if (m.type === 'video' || m.embed) {
-        var ar = m.aspect || m.aspectRatio || 0;
-        if (typeof ar === 'string' && ar.indexOf(':') > 0) {
-          var q = ar.split(':');
-          ar = (Number(q[0]) || 0) / (Number(q[1]) || 1);
-        }
-        var emb = m.embed || embedUrlSync(m.url || m.src) || '';
-        media.push({ type: 'video', embed: emb, ratio: Number(ar) > 0 ? Number(ar) : 0 });
-        return;
-      }
-      if (m.src) media.push({ type: 'image', src: imgSrc(m.src) });
+  var ptInst = null;
+  function ptProjects() {
+    return ensureProjects().items.map(function (p, idx) {
+      return {
+        /* every project needs a unique id or the preview drops it */
+        id: p.id || ('proj-' + idx),
+        title: p.title || 'Project',
+        meta: p.meta || '',
+        img: p.image ? imgSrc(p.image) : '',
+        video: p.video ? (embedSrc(p.video) || imgSrc(p.video)) : '',
+        videoEmbed: p.video ? !!embedSrc(p.video) : false,
+        description: p.description || '',
+        gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
+          return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
+        }).map(function (m) {
+          var isEmbed = m.type === 'video' ? !!m.embed : !!embedUrlSync(m.src);
+          var ar = m.aspect || m.aspectRatio || 0;
+          if (typeof ar === 'string' && ar.indexOf(':') > 0) {
+            var q = ar.split(':');
+            ar = (Number(q[0]) || 0) / (Number(q[1]) || 1);
+          }
+          return {
+            src: isEmbed ? (m.embed || embedSrc(m.src)) : imgSrc(m.src),
+            caption: m.caption || '',
+            embed: isEmbed,
+            aspect: Number(ar) > 0 ? Number(ar) : 0,
+            video: !isEmbed && (m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || ''))
+          };
+        })
+      };
     });
-    return {
-      id: p.id || ('proj-' + idx),
-      title: p.title || 'Project',
-      meta: p.meta || '',
-      description: p.description || '',
-      cover: p.image ? imgSrc(p.image) : '',
-      media: media
-    };
   }
-  var viewerInst = null, viewerWarned = false;
-  function viewerApi() {
-    if (!window.ProjectViewer) {
-      if (!viewerWarned) {
-        viewerWarned = true;
-        toast('project-viewer.js is missing — upload it for the project preview.');
+  var ptWarned = false;
+  function ptApi() {
+    if (!window.ProjectTransition) {
+      if (!ptWarned) {
+        ptWarned = true;
+        toast('project-transition.js is missing — upload it for the smooth project transition.');
       }
       return null;
     }
-    if (!viewerInst) {
-      viewerInst = window.ProjectViewer.create({
-        maxWidth: 960,
-        /* lets "Next" find the card for any project, however many there are */
+    if (!ptInst) {
+      ptInst = window.ProjectTransition.create({
+        maxWidth: 760,
+        duration: 460,
+        /* lets 'Next' find the card for any project, however many there are */
         cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); }
       });
     }
-    viewerInst.setProjects(ensureProjects().items.map(toViewerProject));
-    return viewerInst;
+    return ptInst;
   }
 
   function openProject(i, cardEl) {
     var items = ensureProjects().items;
     if (!items[i]) return;
+
     var src = cardEl || document.querySelector('.project[data-pi="' + i + '"]');
-    var api = viewerApi();
-    if (!api) return;
+    var style = projectsStyle();
+    var it = items[i];
+    var view = document.getElementById('view-work');
+
+    if (style !== 'inline') {
+      var api = ptApi();
+      if (api) {
+        closeDetail();
+        openIdx = -1;
+        api.setProjects(ptProjects());
+        api.open(i, src);
+        return;
+      }
+    }
+
+    if (openIdx === i) return;
     closeDetail();
-    openIdx = -1;
-    api.open(i, src);
+    openIdx = i;
+    if (src && !editing) src.classList.add('picked');
+
+    if (style === 'inline') {
+      var d = detailEl(it, i);
+      if (src && src.parentNode) src.parentNode.insertBefore(d, src.nextSibling);
+      else if (view) view.appendChild(d);
+      if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (view) view.classList.remove('has-open');
+      return;
+    }
+
+    if (!view) return;
+    var sheet = detailSheet(it, i);
+    view.appendChild(sheet);
+    view.classList.add('has-open');
   }
 
   function closeProject() {
-    var api = viewerApi();
+    var api = ptApi();
     if (api && api.isOpen()) { api.close(); openIdx = -1; return; }
     var sheet = document.querySelector('.pdetail-sheet');
     var card = sheet ? sheet.querySelector('.pdetail') : null;
