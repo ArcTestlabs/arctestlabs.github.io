@@ -301,7 +301,14 @@
       var bw = (pv.offsetHeight - pv.clientHeight) || 2;
       var natural = sc.offsetHeight + bw;
       sc.style.position = '';
-      var h = Math.min(natural, vh - m * 2 - 12);
+      var maxH = vh - m * 2 - 12;
+      var h = Math.min(natural, maxH);
+      /* when the box has to be clamped to the screen, the picture gets the
+         room that is left and shrinks to fit — it used to keep its full height,
+         which pushed the caption out of the sheet and left a dead area */
+      if (h < natural) {
+        imgBox.style.height = Math.max(120, h - body.offsetHeight - bw) + 'px';
+      }
       return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
     }
     function playIn() {
