@@ -253,13 +253,15 @@
       var vw = window.innerWidth, vh = window.innerHeight, m = vw < 560 ? 12 : 24;
       var w = Math.min(cfg.maxWidth, vw - m * 2 - 12);
       pv.style.left = '0px'; pv.style.top = '0px'; pv.style.width = w + 'px'; pv.style.height = 'auto';
-      var keepH = imgBox.style.height;
       imgBox.style.transition = 'none';
-      imgBox.style.height = '';              /* let the picture decide its own height */
+      /* the media area is the height of the slide you are about to see (not the
+         tallest one), measured at the final width — so the box opens at exactly
+         the right size and nothing moves when the animation lands */
+      var firstSlide = slides[index];
+      imgBox.style.height = firstSlide && firstSlide.offsetHeight ? firstSlide.offsetHeight + 'px' : '';
       sc.style.position = 'relative';
       var natural = sc.offsetHeight + 4;
       sc.style.position = '';
-      imgBox.style.height = keepH;
       var h = Math.min(natural, vh - m * 2 - 12);
       return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
     }
@@ -279,7 +281,6 @@
       returnFocus = document.activeElement;
       fill(i); sc.scrollTop = 0; body.classList.remove('show');
       await firstReady();
-      syncHeight(false);
       var to = target(), t = dur(cfg.duration);
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
       var f = px(from), e = px(to);
@@ -361,7 +362,6 @@
         body.classList.remove('show'); fo.cancel();
         fill(i); sc.scrollTop = 0;
         return firstReady().then(function () {
-          syncHeight(false);
           var to = target(), e = px(to);
           pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
           var a = pv.animate([px(from), e], { duration: t, easing: EASE, fill: 'both' });
