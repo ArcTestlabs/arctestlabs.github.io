@@ -804,7 +804,7 @@ ol.note li { margin-bottom: 4px; }
 .project:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--p-card-shadow, var(--shade)); }
 .project:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
 
-.project-media { display: block; background: var(--ph); }
+.project-media { display: block; background: var(--ph); border-bottom: 1px solid var(--p-card-border, var(--work-line, var(--line))); }
 .project-media img { display: block; width: 100%; height: auto; }
 .project-body { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 6px; }
 .project-title {
@@ -1746,8 +1746,10 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
   --pt-cap: var(--font-caption, monospace);
 }
 .pv-dim {
-  position: fixed; inset: 0; z-index: 60; background: var(--pv-dim-bg, rgba(0,0,0,.72));
-  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  position: fixed; inset: 0; z-index: 60;
+  background: var(--pv-dim-bg, rgba(0, 0, 0, var(--work-dim, .72)));
+  -webkit-backdrop-filter: blur(var(--work-blur, 7px));
+  backdrop-filter: blur(var(--work-blur, 7px));
   opacity: 0; visibility: hidden; cursor: pointer;
 }
 .pv-dim.on { visibility: visible; }
@@ -1759,6 +1761,7 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
   --pv-title-fg: var(--pt-ink);
   --pv-desc-fg: #bbb;
   --pv-meta-fg: #bdbdbd;
+  --pv-dot-fg: var(--pv-title-fg);
   --pv-close-bg: #fff;
   --pv-close-fg: #000;
   --pv-close-bd: #000;
@@ -1780,7 +1783,23 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
 .pv-img img[hidden] { display: none; }
 .pv-body { padding: 20px 24px 26px; opacity: 0; transition: opacity .2s linear; }
 .pv-body.show { opacity: 1; }
-.pv-eyebrow { font-family: var(--pt-cap); font-size: 12px; letter-spacing: .18em; color: var(--pv-meta-fg); text-transform: uppercase; }
+.pv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.pv-eyebrow { font-family: var(--pt-cap); font-size: 12px; letter-spacing: .18em; color: var(--pv-meta-fg); text-transform: uppercase; min-width: 0; }
+.pv-dots { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.pv-dot {
+  width: 12px; height: 12px; padding: 0; margin: 0;
+  display: block; flex: 0 0 auto;
+  background: var(--pv-dot-fg, #fff);
+  border: 2px solid var(--pv-dot-fg, #fff);
+  cursor: pointer;
+  transition: opacity 160ms ease, transform 120ms ease;
+}
+@media (hover: hover) {
+  .pv-dot:not(.is-active):hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--pv-sh, #000); }
+}
+.pv-dot:active { transform: translate(1px, 1px); box-shadow: none; }
+.pv-dot:focus-visible { outline: 2px dashed var(--pv-border, #fff); outline-offset: 3px; }
+.pv-dot.is-active { opacity: 0.32; cursor: default; transform: none; box-shadow: none; }
 .pv-title { margin: 12px 0 0; display: flex; flex-wrap: wrap; font-weight: 400; font-size: clamp(30px, 4.4vw, 52px); line-height: 1; text-transform: uppercase; color: var(--pv-title-fg); text-shadow: 4px 4px 0 var(--pv-sh); }
 .pv-title i { font-style: normal; display: inline-block; }
 .pv-desc { margin: 16px 0 20px; max-width: 560px; font-family: var(--pt-cap); font-size: 12px; line-height: 1.7; letter-spacing: .1em; color: var(--pv-desc-fg); text-transform: uppercase; }
@@ -1810,11 +1829,12 @@ html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
 [data-pt-card] { cursor: pointer; }
 [data-pt-card]:focus-visible { outline: 3px dashed var(--pt-ink, #fff); outline-offset: 6px; }
 .pv-play .pv-in { animation: pvwipe .5s steps(6) both; animation-delay: calc(var(--n, 0) * .07s); }
-.pv-play .pv-title i { animation: pvhop .45s steps(3) both; animation-delay: calc(.3s + var(--i) * 40ms); }
+.pv-play .pv-title i { animation: wkhops var(--wk-dur, .5s) steps(var(--wk-steps, 3)) both; animation-delay: calc(.3s + var(--i) * var(--wk-stagger, 40ms)); }
+.pv-hop .pv-title i { animation: wkhops var(--wk-dur, .5s) steps(var(--wk-steps, 3)) both; animation-delay: calc(var(--i) * var(--wk-stagger, 40ms)); }
 @keyframes pvwipe { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(-30px -30px -30px -30px); } }
 @keyframes pvhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (max-width: 760px) { .pv-body { padding: 16px 16px 22px; } .pv { box-shadow: 8px 8px 0 var(--pv-sh); } }
-@media (prefers-reduced-motion: reduce) { .pv-play .pv-in, .pv-play .pv-title i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pv-play .pv-in, .pv-play .pv-title i, .pv-hop .pv-title i { animation: none; } }
 
 /* The custom cursor is the only pointer on the public site. */
 html.ld-has-cursor:not(.editing),
@@ -1832,9 +1852,8 @@ html.ld-has-cursor:not(.editing) * { cursor: none !important; }
   }
 }
 
-/* The full-screen backdrop blur is too heavy to recompute every frame while
-   the box is moving, so it is switched off for the duration of the animation. */
-.pv-dim.pv-anim { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Keep backdrop blur active during dim animation so it fades smoothly instead of snapping */
+.pv-dim.pv-anim { will-change: opacity, backdrop-filter; }
 
 /* keep the moving box cheap to paint */
 .pv { contain: layout paint; }
@@ -2026,7 +2045,6 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   display: flex;
   align-items: flex-start;
   transform: translateX(0);
-  transition: transform .45s cubic-bezier(.75, 0, .2, 1);
   will-change: transform;
 }
 /* the picture fills the slide and the box takes ITS shape: full width,
@@ -2076,16 +2094,143 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .vid-prev { margin-top: 10px; border: 1px solid var(--ui-line); background: #000; }
 .vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 
-/* while the box morphs, only the picture shows: arrows and text fade in after */
-
-/* the modal's own controls fade instead of shrinking away as solid blocks,
-   and the 1px divider between picture and text fades with them */
+/* Robust transition overrides, unified settle smoothing, and contained close */
 .pv-btn, .pv-arrow, .pv-body { transition: opacity 180ms ease; }
 .pv { --pv-line: var(--pv-border, var(--pt-ink, #fff)); }
-.pv-img { border-bottom: 2px solid var(--pv-line); transition: height .45s cubic-bezier(.75, 0, .2, 1), border-bottom-color 180ms ease; }
+.pv-img {
+  border-bottom: 2px solid var(--pv-line);
+  transition: height 440ms cubic-bezier(0.22, 1, 0.36, 1), border-bottom-color 180ms ease;
+}
 
-.pv.morphing .pv-btn,
-.pv.morphing .pv-arrow,
-.pv.morphing .pv-body,
+.pv-eyebrow,
+.pv-title {
+  width: fit-content;
+  max-width: 100%;
+  transform-origin: left top;
+  will-change: transform;
+}
 
-.pv.morphing .pv-img { border-bottom-color: transparent; }
+.pv.pv-no-trans,
+.pv.pv-no-trans *,
+.pv.morphing,
+.pv.morphing .pv-img,
+.pv.morphing .pv-track,
+.pv.closing,
+.pv.closing .pv-img,
+.pv.closing .pv-track {
+  transition: none !important;
+}
+
+.pv.pv-settling {
+  transition:
+    top 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: top, left, width, height;
+}
+.pv.pv-settling .pv-img {
+  transition: height 440ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: height;
+}
+
+.pv.morphing,
+.pv.closing {
+  overflow: hidden !important;
+  outline: none !important;
+}
+.pv.morphing *,
+.pv.closing * {
+  outline: none !important;
+}
+.pv.morphing .pv-scroll,
+.pv.closing .pv-scroll,
+.pv.morphing .pv-img,
+.pv.closing .pv-img {
+  overflow: hidden !important;
+}
+.pv.morphing .pv-track,
+.pv.closing .pv-track {
+  height: 100%;
+}
+.pv.morphing .pv-slide,
+.pv.closing .pv-slide {
+  height: 100%;
+}
+.pv.morphing .pv-slide > img,
+.pv.closing .pv-slide > img,
+.pv.morphing .pv-slide > video,
+.pv.closing .pv-slide > video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pv.morphing .pv-img,
+.pv.closing .pv-img {
+  border-bottom-color: var(--pv-line);
+}
+.pv-ring {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--pv-border, var(--pt-ink));
+  pointer-events: none;
+  z-index: 10;
+}
+.pv.morphing .pv-ring,
+.pv.closing .pv-ring {
+  display: block;
+}
+.pv-divider {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--pv-border, var(--pt-ink));
+  pointer-events: none;
+  z-index: 5;
+  transform-origin: bottom;
+}
+.pv.morphing .pv-divider,
+.pv.closing .pv-divider {
+  display: block;
+}
+.pv.morphing .pv-head,
+.pv.closing .pv-head {
+  overflow: hidden;
+}
+.pv.morphing .pv-eyebrow,
+.pv.closing .pv-eyebrow {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pv.ui-hidden .pv-arrow,
+.pv.ui-hidden .pv-body:not(.show) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.pv.morphing.ui-hidden .pv-arrow {
+  transition: none !important;
+}
+.pv.closing-media .pv-arrow {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 140ms ease !important;
+}
+.pv.closing .pv-arrow {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 120ms ease !important;
+}
+.pv.closing:not(.closing-text-transfer) .pv-body {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 280ms cubic-bezier(0.4, 0, 1, 1) !important;
+}
+.pv.closing.closing-text-transfer .pv-body {
+  opacity: 1 !important;
+  pointer-events: none !important;
+}

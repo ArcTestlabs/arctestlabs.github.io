@@ -649,13 +649,72 @@
       }
     });
 
+    function hexRgb(hex) {
+      if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+      return parseInt(hex.slice(1, 3), 16) + ', ' + parseInt(hex.slice(3, 5), 16) + ', ' + parseInt(hex.slice(5, 7), 16);
+    }
+
+    function contrastInk(hex) {
+      if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return '';
+      var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111111' : '#ffffff';
+    }
+
+    function setVar(node, name, val) {
+      if (val) node.style.setProperty(name, val);
+      else node.style.removeProperty(name);
+    }
+
+    function applyProjectColors(p) {
+      var c = (p && p.colors) || {};
+      var bgContrast = contrastInk(c.bg);
+      var autoInk = '';
+      if (bgContrast === '#111111') autoInk = '#111111';
+      else if (bgContrast === '#ffffff') {
+        var curInk = '';
+        try { curInk = getComputedStyle(pv).getPropertyValue('--pt-ink').trim(); } catch (e) {}
+        if (contrastInk(curInk) === '#ffffff') autoInk = '#ffffff';
+      }
+      setVar(pv, '--pv-bg', c.bg);
+      setVar(pv, '--pv-media-bg', c.mediaBg);
+      setVar(pv, '--pv-border', c.border || autoInk);
+      setVar(pv, '--pv-sh', c.shadow);
+      setVar(pv, '--pv-title-fg', c.titleFg || autoInk);
+      setVar(pv, '--pv-desc-fg', c.descFg || (bgContrast === '#111111' ? '#4a4a4a' : ''));
+      setVar(pv, '--pv-meta-fg', c.metaFg || (bgContrast === '#111111' ? '#555555' : ''));
+      setVar(pv, '--pv-dot-fg', c.dotFg || '');
+
+      var closeAutoFg = !c.closeFg && c.closeBg ? contrastInk(c.closeBg) : '';
+      setVar(pv, '--pv-close-bg', c.closeBg);
+      setVar(pv, '--pv-close-fg', c.closeFg || closeAutoFg);
+      setVar(pv, '--pv-close-bd', c.closeBorder);
+
+      var nextAutoFg = !c.nextFg && c.nextBg ? contrastInk(c.nextBg) : '';
+      setVar(pv, '--pv-next-bg', c.nextBg);
+      setVar(pv, '--pv-next-fg', c.nextFg || nextAutoFg);
+      setVar(pv, '--pv-next-bd', c.nextBorder);
+
+      var arrowAutoFg = !c.arrowFg && c.arrowBg ? contrastInk(c.arrowBg) : '';
+      setVar(pv, '--pv-arrow-bg', c.arrowBg);
+      setVar(pv, '--pv-arrow-fg', c.arrowFg || arrowAutoFg);
+      setVar(pv, '--pv-arrow-bd', c.arrowBorder);
+
+      var dimRgb = hexRgb(c.dimBg);
+      setVar(dim, '--pv-dim-bg', dimRgb ? 'rgba(' + dimRgb + ', var(--work-dim, .72))' : '');
+    }
+
     function fill(i) {
       var p = projects[i];
       var card = cur && cur.card;
       var ci = card && card.querySelector('img');
       var src = p.img || (ci && ci.getAttribute('src')) || '';
+      applyProjectColors(p);
       cur.media = buildMediaList(p, src);
       cur.title = p.title || 'Video';
+      cur.titleText = p.title || '';
+      cur.metaText = p.meta || '';
+      cur.descText = p.description || '';
+      cur.totalCount = projects.length;
       buildSlides(cur.media);
       index = 0;
       cur.mi = 0;
@@ -1289,6 +1348,7 @@
         }
         dim.classList.remove('on', 'pv-anim');
         dim.style.opacity = '';
+        dim.style.removeProperty('--pv-dim-bg');
 
         pv.style.left = '';
         pv.style.top = '';
@@ -1405,16 +1465,18 @@
     function onKey(e) {
       usedKeyboard = true;
       if (!isOpen && !busy) return;
+      var inUi = e.target && e.target.closest && e.target.closest('.chrome');
       if (e.key === 'Escape') {
+        if (document.querySelector('.sheet-back')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!busy && !animating) requestBack();
-      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) {
+      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen && !inUi) {
         var tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         e.stopImmediatePropagation();
         if (!busy && !animating) stepMedia(e.key === 'ArrowRight' ? 1 : -1);
-      } else if (e.key === 'Tab' && isOpen) {
+      } else if (e.key === 'Tab' && isOpen && !inUi) {
         var f = [].slice.call(pv.querySelectorAll('button:not([hidden]), a[href], [tabindex="0"]'));
         if (!f.length) return;
         var a = f[0], z = f[f.length - 1];
@@ -1424,6 +1486,46 @@
         } else if (!e.shiftKey && document.activeElement === z) {
           e.preventDefault();
           a.focus();
+        }
+      }
+    }
+
+    function syncLive() {
+      if (!isOpen || busy || animating || !cur) return;
+      cur.card = cfg.cardFor ? cfg.cardFor(cur.i) : null;
+      if (cur.card) hideCard(cur.card, true);
+      var p = projects[cur.i];
+      if (!p) { close(); return; }
+      applyProjectColors(p);
+      if (!cfg.render) {
+        var eb = body.querySelector('.pv-eyebrow');
+        if (eb && ((p.meta || '') !== cur.metaText || projects.length !== cur.totalCount)) {
+          cur.metaText = p.meta || '';
+          cur.totalCount = projects.length;
+          eb.textContent = ['PROJECT ' + pad(cur.i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ');
+        }
+        var ttl = body.querySelector('.pv-title');
+        if (ttl && (p.title || '') !== cur.titleText) {
+          cur.titleText = p.title || '';
+          letters(ttl, p.title || '');
+          pv.setAttribute('aria-label', p.title || 'Project');
+        }
+        var nextDesc = p.description || '';
+        if (nextDesc !== cur.descText) {
+          cur.descText = nextDesc;
+          var descEl = body.querySelector('.pv-desc');
+          if (nextDesc) {
+            if (!descEl) {
+              descEl = el('p', 'pv-desc pv-in', nextDesc);
+              var before = body.querySelector('.pv-facts') || body.querySelector('.pv-nav');
+              if (before) body.insertBefore(descEl, before);
+              else body.appendChild(descEl);
+            } else {
+              descEl.textContent = nextDesc;
+            }
+          } else if (descEl) {
+            descEl.remove();
+          }
         }
       }
     }
@@ -1477,8 +1579,10 @@
       stepMedia: stepMedia,
       showMedia: showMedia,
       settle: settle,
+      syncLive: syncLive,
       bind: bind,
       setProjects: setProjects,
+      currentIndex: function () { return isOpen && cur ? cur.i : -1; },
       list: function () { return projects.slice(); },
       isOpen: function () { return isOpen; },
       isAnimating: function () { return animating; },

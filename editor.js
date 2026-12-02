@@ -1234,17 +1234,6 @@
         duration: 460,
         /* lets 'Next' find the card for any project, however many there are */
         cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); },
-        bounds: function () {
-          if (!editing) return null;
-          var vw = window.innerWidth, vh = window.innerHeight;
-          var top = tbar ? tbar.offsetHeight : 56;
-          if (vw >= 900) {
-            var rw = insp && !insp.hidden ? insp.offsetWidth : 340;
-            return { left: 0, top: top, width: Math.max(240, vw - rw), height: Math.max(220, vh - top) };
-          }
-          var bh = insp && !insp.hidden ? insp.offsetHeight : 0;
-          return { left: 0, top: top, width: vw, height: Math.max(220, vh - top - bh) };
-        },
         onChange: function (_p, idx) {
           if (editing && sel && sel.t === 'project') {
             sel = { t: 'project', i: idx };
@@ -2340,6 +2329,7 @@
           body.appendChild(fColor('Main title', function () { return PC.titleFg; }, function (v) { PC.titleFg = v; }));
           body.appendChild(fColor('Body text (description)', function () { return PC.descFg; }, function (v) { PC.descFg = v; }));
           body.appendChild(fColor('Small top line', function () { return PC.metaFg; }, function (v) { PC.metaFg = v; }));
+          body.appendChild(fColor('Media indicator dots', function () { return PC.dotFg; }, function (v) { PC.dotFg = v; }));
 
           section(body, 'Open project · Close & Next buttons');
           body.appendChild(fColor('Close button fill', function () { return PC.closeBg; }, function (v) { PC.closeBg = v; }));
@@ -2940,10 +2930,7 @@
     insp.appendChild(inspBody);
     ui.appendChild(insp);
     if (window.ResizeObserver) {
-      ro = new ResizeObserver(function () {
-        root.style.setProperty('--insp-h', insp.offsetHeight + 'px');
-        if (ptInst && ptInst.isOpen()) ptInst.reposition();
-      });
+      ro = new ResizeObserver(function () { root.style.setProperty('--insp-h', insp.offsetHeight + 'px'); });
       ro.observe(insp);
     }
     updateBar();
@@ -2979,7 +2966,6 @@
     ui.appendChild(backBtn);
     render();
     scrollBox().scrollTo(0, 0);
-    if (ptInst && ptInst.isOpen()) ptInst.reposition();
   }
   function previewOff() {
     previewing = false;
@@ -2989,7 +2975,6 @@
     insp.hidden = false;
     render();
     renderInspector();
-    if (ptInst && ptInst.isOpen()) ptInst.reposition();
   }
 
   function enterEdit() {
