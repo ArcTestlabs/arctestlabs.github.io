@@ -85,6 +85,123 @@
     return out;
   }
 
+  function normHex(v) {
+    var t = String(v == null ? '' : v).trim().toLowerCase();
+    if (!t) return '';
+    if (t.charAt(0) === '#') t = t.slice(1);
+    if (/^[0-9a-f]{3}$/.test(t)) t = t[0] + t[0] + t[1] + t[1] + t[2] + t[2];
+    if (/^[0-9a-f]{6}$/.test(t)) return '#' + t;
+    return '';
+  }
+
+  function isLightHex(hex) {
+    var r = parseInt(hex.slice(1, 3), 16);
+    var g = parseInt(hex.slice(3, 5), 16);
+    var b = parseInt(hex.slice(5, 7), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+  }
+
+  function contrastHex(hex) {
+    return isLightHex(hex) ? '#111111' : '#ffffff';
+  }
+
+  var THEME_VARS = [
+    '--pt-card', '--pt-media-bg', '--pt-line', '--pt-ink', '--pt-sh', '--pt-btn-sh',
+    '--pt-title-color', '--pt-desc-color', '--pt-meta-color', '--pt-dot-fg', '--pt-dim-bg',
+    '--pt-close-bg', '--pt-close-fg', '--pt-close-border',
+    '--pt-next-bg', '--pt-next-fg', '--pt-next-border',
+    '--pt-prev-bg', '--pt-prev-fg', '--pt-prev-border',
+    '--pt-next-media-bg', '--pt-next-media-fg', '--pt-next-media-border'
+  ];
+
+  function resolveProjectTheme(project) {
+    var c = (project && project.colors) || {};
+    var vars = {};
+    var bg = normHex(c.bg);
+    var mediaBg = normHex(c.mediaBg);
+    var line = normHex(c.line || c.border);
+    var shadow = normHex(c.shadow);
+    var title = normHex(c.title || c.titleFg);
+    var desc = normHex(c.desc || c.descFg);
+    var meta = normHex(c.meta || c.metaFg);
+    var dotFg = normHex(c.dot || c.dotFg);
+    var dimBg = normHex(c.dimBg);
+
+    var lightBg = !!(bg && isLightHex(bg));
+    if (bg) vars['--pt-card'] = bg;
+    if (mediaBg) vars['--pt-media-bg'] = mediaBg;
+    if (line) {
+      vars['--pt-line'] = line;
+    } else if (lightBg) {
+      vars['--pt-line'] = '#111111';
+    }
+    if (shadow) {
+      vars['--pt-sh'] = shadow;
+      vars['--pt-btn-sh'] = shadow;
+    }
+    if (title) {
+      vars['--pt-title-color'] = title;
+    } else if (lightBg) {
+      vars['--pt-title-color'] = '#111111';
+      vars['--pt-ink'] = '#111111';
+    }
+    if (desc) {
+      vars['--pt-desc-color'] = desc;
+    } else if (lightBg) {
+      vars['--pt-desc-color'] = '#4a4a4a';
+    }
+    if (meta) {
+      vars['--pt-meta-color'] = meta;
+    } else if (lightBg) {
+      vars['--pt-meta-color'] = '#555555';
+    }
+    if (dotFg) vars['--pt-dot-fg'] = dotFg;
+    if (dimBg) vars['--pt-dim-bg'] = dimBg;
+
+    var closeBg = normHex(c.closeBg);
+    var closeFg = normHex(c.closeFg);
+    var closeBorder = normHex(c.closeBorder);
+    if (closeBg) {
+      vars['--pt-close-bg'] = closeBg;
+      vars['--pt-close-fg'] = closeFg || contrastHex(closeBg);
+    } else if (closeFg) {
+      vars['--pt-close-fg'] = closeFg;
+    }
+    if (closeBorder) vars['--pt-close-border'] = closeBorder;
+
+    var nextBg = normHex(c.nextBg);
+    var nextFg = normHex(c.nextFg);
+    var nextBorder = normHex(c.nextBorder);
+    if (nextBg) {
+      vars['--pt-next-bg'] = nextBg;
+      vars['--pt-next-fg'] = nextFg || contrastHex(nextBg);
+    } else if (nextFg) {
+      vars['--pt-next-fg'] = nextFg;
+    }
+    if (nextBorder) vars['--pt-next-border'] = nextBorder;
+
+    var arrowBg = normHex(c.arrowBg);
+    var arrowFg = normHex(c.arrowFg);
+    var arrowBorder = normHex(c.arrowBorder);
+    var separate = !!c.separateArrows;
+
+    var prevBg = separate ? (normHex(c.prevBg) || arrowBg) : arrowBg;
+    var prevFg = separate ? (normHex(c.prevFg) || (normHex(c.prevBg) ? contrastHex(normHex(c.prevBg)) : (arrowFg || (arrowBg ? contrastHex(arrowBg) : '')))) : (arrowFg || (arrowBg ? contrastHex(arrowBg) : ''));
+    var prevBorder = separate ? (normHex(c.prevBorder) || arrowBorder) : arrowBorder;
+    if (prevBg) vars['--pt-prev-bg'] = prevBg;
+    if (prevFg) vars['--pt-prev-fg'] = prevFg;
+    if (prevBorder) vars['--pt-prev-border'] = prevBorder;
+
+    var nextMediaBg = separate ? (normHex(c.nextMediaBg) || arrowBg) : arrowBg;
+    var nextMediaFg = separate ? (normHex(c.nextMediaFg) || (normHex(c.nextMediaBg) ? contrastHex(normHex(c.nextMediaBg)) : (arrowFg || (arrowBg ? contrastHex(arrowBg) : '')))) : (arrowFg || (arrowBg ? contrastHex(arrowBg) : ''));
+    var nextMediaBorder = separate ? (normHex(c.nextMediaBorder) || arrowBorder) : arrowBorder;
+    if (nextMediaBg) vars['--pt-next-media-bg'] = nextMediaBg;
+    if (nextMediaFg) vars['--pt-next-media-fg'] = nextMediaFg;
+    if (nextMediaBorder) vars['--pt-next-media-border'] = nextMediaBorder;
+
+    return vars;
+  }
+
   function computeFinalWidth(vw, maxWidth) {
     var m = vw < 560 ? 12 : 24;
     return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - 12));
@@ -99,8 +216,8 @@
     var naturalH = Math.ceil(params.naturalHeight || 0);
     var h = Math.min(naturalH, maxH);
     return {
-      left: Math.round((vw - w - 12) / 2),
-      top: Math.round((vh - h - 12) / 2),
+      left: Math.round((params.offsetLeft || 0) + (vw - w - 12) / 2),
+      top: Math.round((params.offsetTop || 0) + (vh - h - 12) / 2),
       width: w,
       height: h,
       maxH: maxH,
@@ -225,6 +342,43 @@
     pv.appendChild(ring);
     cfg.root.appendChild(dim);
     cfg.root.appendChild(pv);
+
+    function viewportBox() {
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var offsetLeft = 0;
+      var offsetTop = 0;
+      var docEl = document.documentElement;
+      if (docEl && docEl.classList && docEl.classList.contains('editing')) {
+        offsetTop = 56;
+        vh = Math.max(220, vh - 56);
+        if (vw >= 900) {
+          vw = Math.max(320, vw - 340);
+        } else {
+          var inspEl = document.querySelector ? document.querySelector('.insp') : null;
+          var inspH = inspEl ? (inspEl.offsetHeight || 320) : 320;
+          vh = Math.max(220, vh - inspH);
+        }
+      }
+      return { vw: vw, vh: vh, offsetLeft: offsetLeft, offsetTop: offsetTop };
+    }
+
+    function applyProjectTheme(project) {
+      var vars = resolveProjectTheme(project);
+      THEME_VARS.forEach(function (k) {
+        if (vars[k]) pv.style.setProperty(k, vars[k]);
+        else pv.style.removeProperty(k);
+      });
+      if (vars['--pt-dim-bg']) dim.style.setProperty('--pv-dim-bg', vars['--pt-dim-bg']);
+      else dim.style.removeProperty('--pv-dim-bg');
+    }
+
+    function clearProjectTheme() {
+      THEME_VARS.forEach(function (k) {
+        pv.style.removeProperty(k);
+      });
+      dim.style.removeProperty('--pv-dim-bg');
+    }
 
     function dur(ms) { return reduced() ? 0 : ms; }
 
@@ -415,9 +569,12 @@
       body.style.height = prevBodyH;
       pv.classList.remove('pv-no-trans');
 
+      var vp = viewportBox();
       var geom = computeBoxGeometry({
-        vw: window.innerWidth,
-        vh: window.innerHeight,
+        vw: vp.vw,
+        vh: vp.vh,
+        offsetLeft: vp.offsetLeft,
+        offsetTop: vp.offsetTop,
         maxWidth: cfg.maxWidth,
         naturalHeight: natural
       });
@@ -434,7 +591,8 @@
       if (!sl) return null;
 
       settleCalls += 1;
-      var w = computeFinalWidth(window.innerWidth, cfg.maxWidth);
+      var vp = viewportBox();
+      var w = computeFinalWidth(vp.vw, cfg.maxWidth);
       var anim = animate !== false && !reduced();
 
       /* Ensure width is already at final w before measuring slide height */
@@ -649,72 +807,14 @@
       }
     });
 
-    function hexRgb(hex) {
-      if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
-      return parseInt(hex.slice(1, 3), 16) + ', ' + parseInt(hex.slice(3, 5), 16) + ', ' + parseInt(hex.slice(5, 7), 16);
-    }
-
-    function contrastInk(hex) {
-      if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return '';
-      var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111111' : '#ffffff';
-    }
-
-    function setVar(node, name, val) {
-      if (val) node.style.setProperty(name, val);
-      else node.style.removeProperty(name);
-    }
-
-    function applyProjectColors(p) {
-      var c = (p && p.colors) || {};
-      var bgContrast = contrastInk(c.bg);
-      var autoInk = '';
-      if (bgContrast === '#111111') autoInk = '#111111';
-      else if (bgContrast === '#ffffff') {
-        var curInk = '';
-        try { curInk = getComputedStyle(pv).getPropertyValue('--pt-ink').trim(); } catch (e) {}
-        if (contrastInk(curInk) === '#ffffff') autoInk = '#ffffff';
-      }
-      setVar(pv, '--pv-bg', c.bg);
-      setVar(pv, '--pv-media-bg', c.mediaBg);
-      setVar(pv, '--pv-border', c.border || autoInk);
-      setVar(pv, '--pv-sh', c.shadow);
-      setVar(pv, '--pv-title-fg', c.titleFg || autoInk);
-      setVar(pv, '--pv-desc-fg', c.descFg || (bgContrast === '#111111' ? '#4a4a4a' : ''));
-      setVar(pv, '--pv-meta-fg', c.metaFg || (bgContrast === '#111111' ? '#555555' : ''));
-      setVar(pv, '--pv-dot-fg', c.dotFg || '');
-
-      var closeAutoFg = !c.closeFg && c.closeBg ? contrastInk(c.closeBg) : '';
-      setVar(pv, '--pv-close-bg', c.closeBg);
-      setVar(pv, '--pv-close-fg', c.closeFg || closeAutoFg);
-      setVar(pv, '--pv-close-bd', c.closeBorder);
-
-      var nextAutoFg = !c.nextFg && c.nextBg ? contrastInk(c.nextBg) : '';
-      setVar(pv, '--pv-next-bg', c.nextBg);
-      setVar(pv, '--pv-next-fg', c.nextFg || nextAutoFg);
-      setVar(pv, '--pv-next-bd', c.nextBorder);
-
-      var arrowAutoFg = !c.arrowFg && c.arrowBg ? contrastInk(c.arrowBg) : '';
-      setVar(pv, '--pv-arrow-bg', c.arrowBg);
-      setVar(pv, '--pv-arrow-fg', c.arrowFg || arrowAutoFg);
-      setVar(pv, '--pv-arrow-bd', c.arrowBorder);
-
-      var dimRgb = hexRgb(c.dimBg);
-      setVar(dim, '--pv-dim-bg', dimRgb ? 'rgba(' + dimRgb + ', var(--work-dim, .72))' : '');
-    }
-
     function fill(i) {
       var p = projects[i];
+      applyProjectTheme(p);
       var card = cur && cur.card;
       var ci = card && card.querySelector('img');
       var src = p.img || (ci && ci.getAttribute('src')) || '';
-      applyProjectColors(p);
       cur.media = buildMediaList(p, src);
       cur.title = p.title || 'Video';
-      cur.titleText = p.title || '';
-      cur.metaText = p.meta || '';
-      cur.descText = p.description || '';
-      cur.totalCount = projects.length;
       buildSlides(cur.media);
       index = 0;
       cur.mi = 0;
@@ -967,8 +1067,14 @@
         modalNode.style.transformOrigin = 'left top';
 
         var isBelowFold = modalTextRect.top >= (modalRect.top + modalRect.height - 8);
+        var cardCol = getComputedStyle(cardNode).color;
+        var modalCol = getComputedStyle(modalNode).color;
         var kfCard = { transform: 'translate(' + flip.dx + 'px, ' + flip.dy + 'px) scale(' + flip.scale + ')' };
         var kfModal = { transform: 'translate(0px, 0px) scale(1)' };
+        if (cardCol && modalCol && cardCol !== modalCol) {
+          kfCard.color = cardCol;
+          kfModal.color = modalCol;
+        }
         if (isBelowFold) {
           kfCard.opacity = 1;
           kfModal.opacity = 0;
@@ -1016,7 +1122,8 @@
       await firstReady();
 
       /* Measure target geometry and modal text positions at final width while hidden from paint */
-      var w = computeFinalWidth(window.innerWidth, cfg.maxWidth);
+      var vp = viewportBox();
+      var w = computeFinalWidth(vp.vw, cfg.maxWidth);
       pv.classList.add('on', 'pv-no-trans', 'ui-hidden');
       pv.style.opacity = '0';
       pv.style.left = '0px';
@@ -1348,7 +1455,6 @@
         }
         dim.classList.remove('on', 'pv-anim');
         dim.style.opacity = '';
-        dim.style.removeProperty('--pv-dim-bg');
 
         pv.style.left = '';
         pv.style.top = '';
@@ -1374,6 +1480,7 @@
         sc.scrollTop = 0;
         sc.style.overflowY = '';
         blankEmbeds();
+        clearProjectTheme();
         pv.setAttribute('aria-hidden', 'true');
 
         animating = false;
@@ -1407,6 +1514,7 @@
         blankEmbeds();
         hideCard(cur.card, false);
         cur.i = i;
+        cur.id = projects[i] && projects[i].id;
         cur.card = cfg.cardFor ? cfg.cardFor(i) : null;
         hideCard(cur.card, true);
 
@@ -1465,18 +1573,16 @@
     function onKey(e) {
       usedKeyboard = true;
       if (!isOpen && !busy) return;
-      var inUi = e.target && e.target.closest && e.target.closest('.chrome');
       if (e.key === 'Escape') {
-        if (document.querySelector('.sheet-back')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!busy && !animating) requestBack();
-      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen && !inUi) {
+      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) {
         var tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         e.stopImmediatePropagation();
         if (!busy && !animating) stepMedia(e.key === 'ArrowRight' ? 1 : -1);
-      } else if (e.key === 'Tab' && isOpen && !inUi) {
+      } else if (e.key === 'Tab' && isOpen) {
         var f = [].slice.call(pv.querySelectorAll('button:not([hidden]), a[href], [tabindex="0"]'));
         if (!f.length) return;
         var a = f[0], z = f[f.length - 1];
@@ -1486,46 +1592,6 @@
         } else if (!e.shiftKey && document.activeElement === z) {
           e.preventDefault();
           a.focus();
-        }
-      }
-    }
-
-    function syncLive() {
-      if (!isOpen || busy || animating || !cur) return;
-      cur.card = cfg.cardFor ? cfg.cardFor(cur.i) : null;
-      if (cur.card) hideCard(cur.card, true);
-      var p = projects[cur.i];
-      if (!p) { close(); return; }
-      applyProjectColors(p);
-      if (!cfg.render) {
-        var eb = body.querySelector('.pv-eyebrow');
-        if (eb && ((p.meta || '') !== cur.metaText || projects.length !== cur.totalCount)) {
-          cur.metaText = p.meta || '';
-          cur.totalCount = projects.length;
-          eb.textContent = ['PROJECT ' + pad(cur.i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ');
-        }
-        var ttl = body.querySelector('.pv-title');
-        if (ttl && (p.title || '') !== cur.titleText) {
-          cur.titleText = p.title || '';
-          letters(ttl, p.title || '');
-          pv.setAttribute('aria-label', p.title || 'Project');
-        }
-        var nextDesc = p.description || '';
-        if (nextDesc !== cur.descText) {
-          cur.descText = nextDesc;
-          var descEl = body.querySelector('.pv-desc');
-          if (nextDesc) {
-            if (!descEl) {
-              descEl = el('p', 'pv-desc pv-in', nextDesc);
-              var before = body.querySelector('.pv-facts') || body.querySelector('.pv-nav');
-              if (before) body.insertBefore(descEl, before);
-              else body.appendChild(descEl);
-            } else {
-              descEl.textContent = nextDesc;
-            }
-          } else if (descEl) {
-            descEl.remove();
-          }
         }
       }
     }
@@ -1548,6 +1614,89 @@
       projects = (Array.isArray(list) ? list : (list && list.projects) || []).filter(function (p) { return p && p.id; });
     }
     setProjects(opts.projects);
+
+    function refresh(list) {
+      if (list) setProjects(list);
+      if (!isOpen || !cur || animating || busy) return false;
+      var i = cur.i;
+      if (cur.id) {
+        var byId = indexOf(cur.id);
+        if (byId >= 0) i = byId;
+      }
+      var p = projects[i];
+      if (!p) return false;
+      cur.i = i;
+      cur.id = p.id;
+      cur.card = cfg.cardFor ? cfg.cardFor(i) : cur.card;
+      applyProjectTheme(p);
+
+      var card = cur.card;
+      var ci = card && card.querySelector('img');
+      var src = p.img || (ci && ci.getAttribute('src')) || '';
+      var nextMedia = buildMediaList(p, src);
+      var mediaKey = function (arr) {
+        return arr.map(function (m) { return [m.src, m.video ? 1 : 0, m.embed ? 1 : 0].join('|'); }).join(';;');
+      };
+      var mediaChanged = mediaKey(cur.media || []) !== mediaKey(nextMedia);
+      var prevIndex = index;
+
+      if (!cfg.render) {
+        var ey = body.querySelector('.pv-eyebrow');
+        var eyText = ['PROJECT ' + pad(i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ');
+        if (ey && ey.textContent !== eyText) ey.textContent = eyText;
+
+        var ttl = body.querySelector('.pv-title');
+        if (ttl && cur.title !== (p.title || '')) {
+          letters(ttl, p.title || '');
+          cur.title = p.title || '';
+        }
+
+        var descEl = body.querySelector('.pv-desc');
+        if (p.description) {
+          if (!descEl) {
+            descEl = el('p', 'pv-desc pv-in show');
+            var nav = body.querySelector('.pv-nav');
+            if (nav) body.insertBefore(descEl, nav);
+            else body.appendChild(descEl);
+          }
+          if (descEl.textContent !== p.description) descEl.textContent = p.description;
+        } else if (descEl) {
+          descEl.remove();
+        }
+      }
+
+      if (mediaChanged) {
+        cur.media = nextMedia;
+        buildSlides(cur.media);
+        index = Math.max(0, Math.min(cur.media.length - 1, prevIndex));
+        cur.mi = index;
+        var head = body.querySelector('.pv-head');
+        var oldDots = body.querySelector('.pv-dots');
+        if (oldDots) oldDots.remove();
+        dots = [];
+        if (head && cur.media.length > 0) {
+          var dotsWrap = el('div', 'pv-dots');
+          dotsWrap.setAttribute('role', 'group');
+          dotsWrap.setAttribute('aria-label', 'Project media');
+          cur.media.forEach(function (_m, k) {
+            var dot = el('button', 'pv-dot');
+            dot.type = 'button';
+            dot.setAttribute('aria-label', 'Media ' + (k + 1) + ' of ' + cur.media.length);
+            dot.addEventListener('click', function () {
+              if (!animating && !busy && k !== index) showMedia(k, true, 0);
+            });
+            dotsWrap.appendChild(dot);
+            dots.push(dot);
+          });
+          head.appendChild(dotsWrap);
+        }
+        showMedia(index, false);
+      }
+
+      pv.setAttribute('aria-label', p.title || 'Project');
+      settle(false);
+      return true;
+    }
 
     var ready = Promise.resolve();
     if (opts.url) {
@@ -1579,10 +1728,10 @@
       stepMedia: stepMedia,
       showMedia: showMedia,
       settle: settle,
-      syncLive: syncLive,
       bind: bind,
       setProjects: setProjects,
-      currentIndex: function () { return isOpen && cur ? cur.i : -1; },
+      refresh: refresh,
+      getCurrentIndex: function () { return isOpen && cur ? cur.i : -1; },
       list: function () { return projects.slice(); },
       isOpen: function () { return isOpen; },
       isAnimating: function () { return animating; },
@@ -1599,7 +1748,8 @@
       computeFinalWidth: computeFinalWidth,
       computeBoxGeometry: computeBoxGeometry,
       computeTextFlip: computeTextFlip,
-      elementZoom: elementZoom
+      elementZoom: elementZoom,
+      resolveProjectTheme: resolveProjectTheme
     }
   };
 });
