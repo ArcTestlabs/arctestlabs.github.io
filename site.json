@@ -300,7 +300,25 @@
             "src": "https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479"
           }
         ],
-        "description": "The Story continues the Testlabs was trying to inject Arc memory to see if he is a normal robot or he has something special. \nproject \"Prismarine\""
+        "description": "The Story continues the Testlabs was trying to inject Arc memory to see if he is a normal robot or he has something special. \nproject \"Prismarine\"",
+        "colors": {
+          "dimBg": "",
+          "border": "#d9d9d9",
+          "shadow": "",
+          "titleFg": "#d9d9d9",
+          "descFg": "#d9d9d9",
+          "metaFg": "#d9d9d9",
+          "closeBg": "#d9d9d9",
+          "closeFg": "",
+          "nextBg": "#d9d9d9",
+          "arrowBg": "#9b23a4",
+          "arrowFg": "#000000",
+          "cardBg": "",
+          "cardTitleFg": "",
+          "cardMetaFg": "",
+          "cardBorder": "",
+          "dotFg": "#e28ace"
+        }
       },
       {
         "id": "tkeedl",
