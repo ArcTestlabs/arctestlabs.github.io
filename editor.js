@@ -178,7 +178,7 @@
       if (!obj || typeof obj !== 'object') return;
       Object.keys(obj).forEach(function (k) {
         var v = obj[k];
-        if (typeof v === 'string' && /color|bg|fg|ink|shadow|shade|muted|line/i.test(k)) {
+        if (typeof v === 'string' && /color|bg|fg|ink|shadow|shade|muted|line|border/i.test(k)) {
           if (v) {
             var c = normHex(v);
             obj[k] = c || '';
@@ -195,6 +195,7 @@
     walk(o.landing && o.landing.colors);
     (o.buttons || []).forEach(function (b) { if (b.bg) b.bg = normHex(b.bg) || ''; if (b.fg) b.fg = normHex(b.fg) || ''; });
     ((o.workPage && o.workPage.buttons) || []).forEach(function (b) { if (b.bg) b.bg = normHex(b.bg) || ''; if (b.fg) b.fg = normHex(b.fg) || ''; });
+    ((o.projects && o.projects.items) || []).forEach(function (p) { if (p && p.colors) walk(p.colors); });
   }
 
   function normHex(v) {
@@ -1123,6 +1124,12 @@
     }
 
     var card = h('div', { class: 'project' }, media);
+    var pc = it.colors || {};
+    if (hv(pc.cardBg)) card.style.setProperty('--p-card-bg', pc.cardBg);
+    if (hv(pc.cardTitleFg)) card.style.setProperty('--p-card-title', pc.cardTitleFg);
+    if (hv(pc.cardMetaFg)) card.style.setProperty('--p-card-meta', pc.cardMetaFg);
+    if (hv(pc.cardBorder)) card.style.setProperty('--p-card-border', pc.cardBorder);
+    if (hv(pc.cardShadow)) card.style.setProperty('--p-card-shadow', pc.cardShadow);
     card.setAttribute('data-pi', i);
     if (!editing && openIdx === i) card.classList.add('picked');
     card.style.setProperty('--pi', i);
@@ -1159,6 +1166,11 @@
     return pr.media;
   }
 
+  function projectColors(pr) {
+    if (!pr.colors || typeof pr.colors !== 'object') pr.colors = {};
+    return pr.colors;
+  }
+
   function closeDetail() {
     var sheet = document.querySelector('.pdetail-sheet');
     if (sheet) sheet.remove();
@@ -1169,6 +1181,7 @@
     });
     var view = document.getElementById('view-work');
     if (view) view.classList.remove('has-open');
+    syncProjPrevBtn();
   }
 
   /* Claude's expanding preview. It grows the real box (left/top/width/height)
@@ -1185,6 +1198,7 @@
         video: p.video ? (embedSrc(p.video) || imgSrc(p.video)) : '',
         videoEmbed: p.video ? !!embedSrc(p.video) : false,
         description: p.description || '',
+        colors: p.colors || {},
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
         }).map(function (m) {
@@ -1219,7 +1233,25 @@
         maxWidth: 760,
         duration: 460,
         /* lets 'Next' find the card for any project, however many there are */
-        cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); }
+        cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); },
+        bounds: function () {
+          if (!editing) return null;
+          var vw = window.innerWidth, vh = window.innerHeight;
+          var top = tbar ? tbar.offsetHeight : 56;
+          if (vw >= 900) {
+            var rw = insp && !insp.hidden ? insp.offsetWidth : 340;
+            return { left: 0, top: top, width: Math.max(240, vw - rw), height: Math.max(220, vh - top) };
+          }
+          var bh = insp && !insp.hidden ? insp.offsetHeight : 0;
+          return { left: 0, top: top, width: vw, height: Math.max(220, vh - top - bh) };
+        },
+        onChange: function (_p, idx) {
+          if (editing && sel && sel.t === 'project') {
+            sel = { t: 'project', i: idx };
+            render();
+            renderInspector();
+          }
+        }
       });
     }
     return ptInst;
@@ -1252,10 +1284,12 @@
 
     if (style === 'inline') {
       var d = detailEl(it, i);
-      if (src && src.parentNode) src.parentNode.insertBefore(d, src.nextSibling);
+      var slot = (src && src.closest && src.closest('.blk')) || src;
+      if (slot && slot.parentNode) slot.parentNode.insertBefore(d, slot.nextSibling);
       else if (view) view.appendChild(d);
       if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (view) view.classList.remove('has-open');
+      syncProjPrevBtn();
       return;
     }
 
@@ -1263,6 +1297,7 @@
     var sheet = detailSheet(it, i);
     view.appendChild(sheet);
     view.classList.add('has-open');
+    syncProjPrevBtn();
   }
 
   function closeProject() {
@@ -1334,6 +1369,26 @@
 
   function detailBody(it, i) {
     var d = h('article', { class: 'pdetail' });
+    var pc = it.colors || {};
+    var bgContrast = hv(pc.bg) ? onColor(pc.bg) : '';
+    if (hv(pc.bg)) d.style.setProperty('--p-bg', pc.bg);
+    if (hv(pc.border)) d.style.setProperty('--p-border', pc.border);
+    else if (bgContrast === '#111111') d.style.setProperty('--p-border', '#111111');
+    if (hv(pc.shadow)) d.style.setProperty('--p-shadow', pc.shadow);
+    if (hv(pc.titleFg)) d.style.setProperty('--p-title-fg', pc.titleFg);
+    else if (bgContrast === '#111111') d.style.setProperty('--p-title-fg', '#111111');
+    if (hv(pc.descFg)) d.style.setProperty('--p-desc-fg', pc.descFg);
+    else if (bgContrast === '#111111') d.style.setProperty('--p-desc-fg', '#4a4a4a');
+    if (hv(pc.metaFg)) d.style.setProperty('--p-meta-fg', pc.metaFg);
+    else if (bgContrast === '#111111') d.style.setProperty('--p-meta-fg', '#555555');
+    if (hv(pc.closeBg)) d.style.setProperty('--p-close-bg', pc.closeBg);
+    if (hv(pc.closeFg)) d.style.setProperty('--p-close-fg', pc.closeFg);
+    else if (hv(pc.closeBg)) d.style.setProperty('--p-close-fg', onColor(pc.closeBg));
+    if (hv(pc.closeBorder)) d.style.setProperty('--p-close-bd', pc.closeBorder);
+    if (hv(pc.arrowBg)) d.style.setProperty('--p-arrow-bg', pc.arrowBg);
+    if (hv(pc.arrowFg)) d.style.setProperty('--p-arrow-fg', pc.arrowFg);
+    else if (hv(pc.arrowBg)) d.style.setProperty('--p-arrow-fg', onColor(pc.arrowBg));
+    if (hv(pc.arrowBorder)) d.style.setProperty('--p-arrow-bd', pc.arrowBorder);
     var total = ensureProjects().items.length;
     var kicker = [it.meta, total > 1 ? (i + 1) + ' / ' + total : ''].filter(Boolean).join('  ·  ');
 
@@ -1587,6 +1642,10 @@
     app.appendChild(col);
     renderChoose();
     renderWork();
+    if (ptInst && ptInst.isOpen()) {
+      ptInst.setProjects(ptProjects());
+      ptInst.syncLive();
+    }
   }
 
   /* Scroll the newly opened panel into view and keep it there while the page
@@ -2250,6 +2309,63 @@
           body.appendChild(fText('Link (optional)', pr.url, function (v) { pr.url = v; chg(); }, { url: true, ph: 'https://…' }));
           arrange(body, ensureProjects().items, i, 'project');
           body.appendChild(h('p', { class: 'note', text: 'Tap the work screen title to change the card width and the screen colours.' }));
+        } },
+        { n: 'Colors', f: function (body) {
+          var PC = projectColors(pr);
+          function isThisOpen() {
+            if (projectsStyle() === 'inline') return openIdx === i;
+            return !!(ptInst && ptInst.isOpen() && ptInst.currentIndex() === i);
+          }
+          var prevBtn = sb(isThisOpen() ? 'Close project preview' : 'Preview open project', function () {
+            if (isThisOpen()) {
+              closeProject();
+            } else if (ptInst && ptInst.isOpen()) {
+              ptInst.close().then(function () { openProject(i); });
+            } else {
+              openProject(i);
+            }
+          }, 'primary', 'eye');
+          prevBtn.setAttribute('data-proj-prev', String(i));
+          body.appendChild(prevBtn);
+          body.appendChild(h('p', { class: 'note', text: 'Open the preview to see your color changes live. Leave any color on Default to follow the site theme.' }));
+
+          section(body, 'Open project · Background');
+          body.appendChild(fColor('Background', function () { return PC.bg; }, function (v) { PC.bg = v; }));
+          body.appendChild(fColor('Media background', function () { return PC.mediaBg; }, function (v) { PC.mediaBg = v; }));
+          body.appendChild(fColor('Backdrop tint', function () { return PC.dimBg; }, function (v) { PC.dimBg = v; }));
+          body.appendChild(fColor('Border & divider', function () { return PC.border; }, function (v) { PC.border = v; }));
+          body.appendChild(fColor('Shadow', function () { return PC.shadow; }, function (v) { PC.shadow = v; }));
+
+          section(body, 'Open project · Text');
+          body.appendChild(fColor('Main title', function () { return PC.titleFg; }, function (v) { PC.titleFg = v; }));
+          body.appendChild(fColor('Body text (description)', function () { return PC.descFg; }, function (v) { PC.descFg = v; }));
+          body.appendChild(fColor('Small top line', function () { return PC.metaFg; }, function (v) { PC.metaFg = v; }));
+
+          section(body, 'Open project · Close & Next buttons');
+          body.appendChild(fColor('Close button fill', function () { return PC.closeBg; }, function (v) { PC.closeBg = v; }));
+          body.appendChild(fColor('Close button text', function () { return PC.closeFg; }, function (v) { PC.closeFg = v; }));
+          body.appendChild(fColor('Close button border & shadow', function () { return PC.closeBorder; }, function (v) { PC.closeBorder = v; }));
+          body.appendChild(fColor('Next button fill', function () { return PC.nextBg; }, function (v) { PC.nextBg = v; }));
+          body.appendChild(fColor('Next button text', function () { return PC.nextFg; }, function (v) { PC.nextFg = v; }));
+          body.appendChild(fColor('Next button border & shadow', function () { return PC.nextBorder; }, function (v) { PC.nextBorder = v; }));
+
+          section(body, 'Open project · Left & right media buttons');
+          body.appendChild(fColor('Media buttons fill', function () { return PC.arrowBg; }, function (v) { PC.arrowBg = v; }));
+          body.appendChild(fColor('Media buttons arrow', function () { return PC.arrowFg; }, function (v) { PC.arrowFg = v; }));
+          body.appendChild(fColor('Media buttons border & shadow', function () { return PC.arrowBorder; }, function (v) { PC.arrowBorder = v; }));
+
+          section(body, 'Project card (on Work screen)');
+          body.appendChild(fColor('Card fill', function () { return PC.cardBg; }, function (v) { PC.cardBg = v; }));
+          body.appendChild(fColor('Card title', function () { return PC.cardTitleFg; }, function (v) { PC.cardTitleFg = v; }));
+          body.appendChild(fColor('Card small line', function () { return PC.cardMetaFg; }, function (v) { PC.cardMetaFg = v; }));
+          body.appendChild(fColor('Card border', function () { return PC.cardBorder; }, function (v) { PC.cardBorder = v; }));
+          body.appendChild(fColor('Card shadow', function () { return PC.cardShadow; }, function (v) { PC.cardShadow = v; }));
+
+          section(body, 'Reset');
+          body.appendChild(sb('Reset project colors', function () {
+            pr.colors = {};
+            chg(); renderInspector();
+          }));
         } }
       ];
     }
@@ -2824,7 +2940,10 @@
     insp.appendChild(inspBody);
     ui.appendChild(insp);
     if (window.ResizeObserver) {
-      ro = new ResizeObserver(function () { root.style.setProperty('--insp-h', insp.offsetHeight + 'px'); });
+      ro = new ResizeObserver(function () {
+        root.style.setProperty('--insp-h', insp.offsetHeight + 'px');
+        if (ptInst && ptInst.isOpen()) ptInst.reposition();
+      });
       ro.observe(insp);
     }
     updateBar();
@@ -2860,6 +2979,7 @@
     ui.appendChild(backBtn);
     render();
     scrollBox().scrollTo(0, 0);
+    if (ptInst && ptInst.isOpen()) ptInst.reposition();
   }
   function previewOff() {
     previewing = false;
@@ -2869,6 +2989,7 @@
     insp.hidden = false;
     render();
     renderInspector();
+    if (ptInst && ptInst.isOpen()) ptInst.reposition();
   }
 
   function enterEdit() {
@@ -2887,6 +3008,7 @@
     }
   }
   function leave() {
+    if (ptInst && ptInst.isOpen()) closeProject();
     editing = false;
     previewing = false;
     sel = null;
@@ -2935,6 +3057,19 @@
       closeProject();
     }
   }, true);
+
+  function syncProjPrevBtn() {
+    var btn = inspBody && inspBody.querySelector('[data-proj-prev]');
+    if (!btn) return;
+    var idx = Number(btn.getAttribute('data-proj-prev'));
+    var open = projectsStyle() === 'inline'
+      ? openIdx === idx
+      : !!(ptInst && ptInst.isOpen() && ptInst.currentIndex() === idx);
+    if (btn.lastChild) btn.lastChild.textContent = open ? 'Close project preview' : 'Preview open project';
+  }
+  document.addEventListener('pt:opened', syncProjPrevBtn);
+  document.addEventListener('pt:closed', syncProjPrevBtn);
+  document.addEventListener('pt:change', syncProjPrevBtn);
 
   window.addEventListener('beforeunload', function (e) {
     if ((editing || previewing) && isDirty()) { e.preventDefault(); e.returnValue = ''; }
