@@ -265,7 +265,21 @@
             "src": "images/card-mx3vcmsl.jpg"
           }
         ],
-        "description": "\"Sometimes the ego takes the throne and the greedy pulse of human nature starves for more than it was ever owed. Yet when the smoke clears, you are still only mortal you cannot conjure gold from illusions nor carve real worth out of hollow air, no matter how recklessly you trespass beyond your true limits.\""
+        "description": "\"Sometimes the ego takes the throne and the greedy pulse of human nature starves for more than it was ever owed. Yet when the smoke clears, you are still only mortal you cannot conjure gold from illusions nor carve real worth out of hollow air, no matter how recklessly you trespass beyond your true limits.\"",
+        "colors": {
+          "border": "",
+          "dotFg": "#df3649",
+          "closeBg": "#2b2b2b",
+          "arrowBg": "#9d2a35",
+          "arrowFg": "",
+          "arrowBorder": "",
+          "cardBorder": "",
+          "descFg": "",
+          "metaFg": "",
+          "titleFg": "#df3649",
+          "nextBg": "#2b2b2b",
+          "closeFg": ""
+        }
       },
       {
         "id": "1c3l20",
