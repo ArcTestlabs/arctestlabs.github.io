@@ -193,6 +193,7 @@
     },
     "customCursor": true,
     "cursorLabel": "GO",
+    "buttons": [],
     "cursorCardLabel": "",
     "cursorCtaLabel": "",
     "ctaCursor": true,
@@ -267,20 +268,20 @@
         "description": "\"Sometimes the ego takes the throne and the greedy pulse of human nature starves for more than it was ever owed. Yet when the smoke clears, you are still only mortal you cannot conjure gold from illusions nor carve real worth out of hollow air, no matter how recklessly you trespass beyond your true limits.\""
       },
       {
+        "id": "1c3l20",
+        "image": "images/project-mx2oxbst.jpg",
+        "video": "",
+        "title": "New project",
+        "meta": "67",
+        "url": "",
+        "media": []
+      },
+      {
         "id": "0ldbbk",
         "image": "images/project-mx2qqm2e.jpg",
         "video": "",
         "title": "New project",
         "meta": "",
-        "url": "",
-        "media": []
-      },
-      {
-        "id": "1c3l20",
-        "image": "images/project-mx2oxbst.jpg",
-        "video": "",
-        "title": "New project",
-        "meta": "799097",
         "url": "",
         "media": []
       },
@@ -293,9 +294,13 @@
         "url": "",
         "media": [
           {
-            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Must%20be%20anotha%20one.mp4"
+            "type": "video",
+            "url": "<iframe src=\"https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479\" width=\"2048\" height=\"2048\" frameborder=\"0\" allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" title=\"Another one another life\"></iframe>",
+            "embed": "https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479",
+            "src": "https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479"
           }
-        ]
+        ],
+        "description": "The Story continues the Testlabs was trying to inject Arc memory to see if he is a normal robot or he has something special. \nproject \"Prismarine\""
       },
       {
         "id": "tkeedl",
