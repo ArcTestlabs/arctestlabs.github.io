@@ -1,86 +1,77 @@
 <!doctype html>
 <html lang="en" class="boot">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Testlabs</title>
-<meta name="description" content="Links and ways to work with me.">
-
-<!-- Link previews when the page is shared. Edit these two lines by hand. -->
-<meta property="og:type" content="website">
-<meta property="og:title" content="Testlabs">
-<meta property="og:description" content="Links and ways to work with me.">
-<meta name="twitter:card" content="summary">
-
-<!-- Browser chrome on phones, matching the page greys. -->
-<meta name="theme-color" content="#f2f2f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
-
-<link rel="icon" type="image/png" href="assets/favicon.png">
-<link rel="apple-touch-icon" href="assets/favicon.png">
-
-<!-- Loaded early so Google Fonts open faster when the editor picks one. -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<!-- Smooth inertia scrolling (Lenis). -->
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css">
-
-<!-- Nothing paints until the first render with real data. -->
-<style>
-  html.boot { background: #0e0e0e; }
-  html.boot body { opacity: 0; }
-  body { transition: opacity .18s linear; }
-</style>
-
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-
-<!-- Three panels in one row: WORK on the left, the chooser in the middle,
-     NETWORK on the right. Moving between them slides the row sideways, so
-     they must stay in this order. -->
-<div id="stage" class="no-anim">
-
-  <section id="view-work" class="view view-work" aria-label="Work">
-    <main class="work-page">
-      <header class="work-head" id="work-head"></header>
-      <div class="projects" id="projects"></div>
-      <div class="work-foot" id="work-foot"></div>
-    </main>
-  </section>
-
-  <section id="view-choose" class="view view-choose" aria-label="Choose a section">
-    <!-- renderChoose() fills this with the current layout from site.json.
-         Keep the .choose element: it is the host it draws into. -->
-    <div class="choose"></div>
-  </section>
-
-  <section id="view-network" class="view view-network" aria-label="Network">
-    <div id="app" class="loading"></div>
-  </section>
-
-</div>
-
-<button class="to-choose" id="to-choose" type="button" hidden aria-label="Back to the choose screen">
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-       stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-</button>
-
-<!-- Editor chrome lives outside the stage, so the sliding never clips it. -->
-<div id="ui"></div>
-
-<noscript>
-  <p style="max-width:32rem;margin:4rem auto;padding:0 1rem;font:1rem/1.5 system-ui,sans-serif;text-align:center">
-    This page needs JavaScript to draw itself.
-  </p>
-</noscript>
-
-<script src="router.js"></script>
-<script src="project-transition.js"></script>
-<script src="editor.js"></script>
-<script src="smooth-scroll.js"></script>
-</body>
+  <head>
+    <script>
+      window.addEventListener('error', function (e) {
+        if (e && typeof e.filename === 'string' && e.filename.indexOf('chrome-extension://') === 0) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Testlabs</title>
+    <meta name="description" content="Links and ways to work with me." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Testlabs" />
+    <meta property="og:description" content="Links and ways to work with me." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <link rel="apple-touch-icon" href="assets/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" />
+    <style>
+      html.boot { background: #0e0e0e; }
+      html.boot body { opacity: 0; }
+      body { transition: opacity .18s linear; }
+    </style>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="stage" class="no-anim">
+      <section id="view-work" class="view view-work" aria-label="Work">
+        <main class="work-page">
+          <header class="work-head" id="work-head"></header>
+          <div class="projects" id="projects"></div>
+          <div class="work-foot" id="work-foot"></div>
+        </main>
+      </section>
+      <section id="view-choose" class="view view-choose" aria-label="Choose a section">
+        <div class="choose"></div>
+      </section>
+      <section id="view-network" class="view view-network" aria-label="Network">
+        <div id="app" class="loading"></div>
+      </section>
+      <section id="view-shop" class="view view-shop view-sub" aria-label="The Shop">
+        <main class="work-page shop-page">
+          <div class="shop-back-slot" id="shop-back-slot"></div>
+          <header class="work-head shop-head" id="shop-head"></header>
+          <div class="projects shop-items" id="shop-items"></div>
+          <div class="shop-actions" id="shop-actions"></div>
+          <footer class="work-foot shop-foot" id="shop-foot"></footer>
+        </main>
+      </section>
+    </div>
+    <button class="to-choose" id="to-choose" type="button" hidden aria-label="Back to the choose screen">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </button>
+    <div id="ui"></div>
+    <noscript>
+      <p style="max-width:32rem;margin:4rem auto;padding:0 1rem;font:1rem/1.5 system-ui,sans-serif;text-align:center">
+        This page needs JavaScript to draw itself.
+      </p>
+    </noscript>
+    <script src="router.js"></script>
+    <script src="project-transition.js"></script>
+    <script src="editor.js"></script>
+    <script src="smooth-scroll.js"></script>
+  </body>
 </html>
