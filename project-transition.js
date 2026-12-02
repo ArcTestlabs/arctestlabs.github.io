@@ -292,8 +292,10 @@
       sc.style.position = 'relative';
       var natural = sc.offsetHeight + 4;
       sc.style.position = '';
-      var h = Math.min(natural, vh - m * 2 - 12);
-      return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
+      /* the sheet is exactly as tall as its own content, so the picture and the
+         caption always travel together and neither can be clipped away */
+      var h = natural;
+      return { left: Math.round((vw - w - 12) / 2), top: Math.max(0, Math.round((vh - h - 12) / 2)), width: w, height: h };
     }
     function playIn() {
       body.classList.add('show');
@@ -355,7 +357,16 @@
       emit('pt:open');
 
       var T = dur(EASE_MS);
-      var a1 = pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      /* the whole sheet is scaled as ONE piece (uniform scale, never warped):
+         the picture, the arrows, the caption and the outline all grow together,
+         so nothing is clipped, nothing sticks out and the outline never jumps */
+      var k0 = from.width > 4 ? from.width / to.width : 0.2;
+      pv.style.transformOrigin = '0 0';
+      pv.style.transform = 'translate3d(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px,0) scale(' + k0 + ')';
+      void pv.offsetWidth;
+      pv.style.transition = 'transform ' + T + 'ms ' + EASE_CURVE;
+      pv.style.transform = 'translate3d(0,0,0) scale(1)';
+      var a1 = pv.animate([{ opacity: 0.001 }, { opacity: 1 }], { duration: 1, easing: 'linear', fill: 'both' });
       var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'linear', fill: 'both' });
 
       /* 2. at ~70% the inner UI is revealed on its own opacity transition */
@@ -365,9 +376,17 @@
         body.classList.add('show');
       }, Math.round(T * 0.7));
 
-      await wait(a1);
+      await new Promise(function (r) {
+        var done = false;
+        function fin(e) { if (e && e.target !== pv) return; if (done) return; done = true; pv.removeEventListener('transitionend', fin); r(); }
+        pv.addEventListener('transitionend', fin);
+        setTimeout(fin, T + 120);
+      });
       clearTimeout(reveal);
       a1.cancel(); a2.cancel();
+      pv.style.transition = '';
+      pv.style.transform = '';
+      pv.style.transformOrigin = '';
       dim.classList.remove('pv-anim'); dim.style.opacity = 1;
       pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
       pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
@@ -408,13 +427,22 @@
       /* fresh measurement: the page may have scrolled since the open */
       var to = card && card.isConnected ? rectOf(card) : null;
 
-      var a1 = to ? pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' })
-                  : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
+      var k1 = to && from.width ? to.width / from.width : 0.2;
+      pv.style.transformOrigin = '0 0';
+      pv.style.transition = 'none';
+      pv.style.transform = 'translate3d(0,0,0) scale(1)';
+      void pv.offsetWidth;
+      pv.style.transition = 'transform ' + T + 'ms ' + EASE_CURVE;
+      pv.style.transform = to ? 'translate3d(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px,0) scale(' + k1 + ')' : 'scale(.2)';
+      var a1 = pv.animate([{ opacity: 0.999 }, { opacity: 1 }], { duration: 1, easing: 'linear', fill: 'both' });
       var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
 
-      return Promise.all([wait(a1), wait(a2)]).then(function () {
-        /* hide first, then release: cancelling while still visible flashed the
-           box back to full size for one frame */
+      return new Promise(function (r) {
+        var done = false;
+        function fin(e) { if (e && e.target !== pv) return; if (done) return; done = true; pv.removeEventListener('transitionend', fin); r(); }
+        pv.addEventListener('transitionend', fin);
+        setTimeout(fin, T + 120);
+      }).then(function () {
         pv.classList.remove('on', 'closing');
         uiHidden(pv, false);
         /* the card comes back in the same frame the sheet goes, and the dim

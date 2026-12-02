@@ -2053,9 +2053,3 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 .pv.morphing .pv-img { border-bottom-color: transparent; }
 
-/* when the sheet starts shrinking, its controls get out of the way quickly
-   (they used to sit on the picture and then pop out at the very end) */
-.pv-arrow, .pv-btn, .pv-body { transition: opacity 150ms ease; }
-.pv.closing .pv-arrow,
-.pv.closing .pv-btn,
-.pv.closing .pv-body { opacity: 0; pointer-events: none; }
