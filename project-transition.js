@@ -108,6 +108,15 @@
     };
   }
 
+  /* Detect effective CSS zoom ratio (e.g. .work-page { zoom: 1.4 }) */
+  function elementZoom(node) {
+    if (!node || !node.offsetWidth || !node.getBoundingClientRect) return 1;
+    var r = node.getBoundingClientRect();
+    if (!r || !r.width) return 1;
+    var z = r.width / node.offsetWidth;
+    return (z > 0.25 && z < 4 && Math.abs(z - 1) > 0.01) ? z : 1;
+  }
+
   /* Pure FLIP delta calculator for seamless text transfer between card and modal */
   function computeTextFlip(params) {
     var cardRect = params.cardRect;
@@ -116,18 +125,28 @@
     var modalImgH = params.modalImgH || 0;
     var cardTextRect = params.cardTextRect;
     var modalTextRect = params.modalTextRect;
-    var cardFontSize = params.cardFontSize || 16;
+    var cardZoom = params.cardZoom || 1;
+    var cardFontSize = (params.cardFontSize || 16) * cardZoom;
     var modalFontSize = params.modalFontSize || 16;
+    var cardGlyphOffset = params.cardGlyphOffset || 0;
+    var modalGlyphOffset = params.modalGlyphOffset || 0;
+    var cardTopInset = params.cardTopInset || 0;
+    var modalTopInset = params.modalTopInset || 0;
+    var flipTopInset = params.flipTopInset != null ? params.flipTopInset : modalTopInset;
+    var modalLeftInset = params.modalLeftInset || 0;
+    var flipLeftInset = params.flipLeftInset != null ? params.flipLeftInset : modalLeftInset;
 
     var cardLocalX = cardTextRect.left - cardRect.left;
-    var modalLocalX = modalTextRect.left - modalRect.left;
-    var cardLocalY = cardTextRect.top - cardRect.top - cardImgH;
-    var modalLocalY = modalTextRect.top - modalRect.top - modalImgH;
-
+    var modalLocalX = modalTextRect.left - modalRect.left + (flipLeftInset - modalLeftInset);
     var scale = modalFontSize > 0 ? cardFontSize / modalFontSize : 1;
+
+    var cardGlyphY = (cardTextRect.top + cardGlyphOffset) - (cardRect.top + cardTopInset + cardImgH);
+    var modalBodyY = modalTextRect.top - (modalRect.top + modalTopInset + modalImgH);
+    var flipShiftY = flipTopInset - cardTopInset;
+
     return {
       dx: cardLocalX - modalLocalX,
-      dy: cardLocalY - modalLocalY,
+      dy: cardGlyphY - modalBodyY - modalGlyphOffset * scale - flipShiftY,
       scale: scale
     };
   }
@@ -153,6 +172,8 @@
     var settleTimer = null;
     var closeTimer = null;
     var playInTimer = null;
+    var playHopTimer = null;
+    var usedKeyboard = false;
     var activeAnims = [];
     var settleCalls = 0;
 
@@ -169,7 +190,9 @@
     imgBox.appendChild(track);
 
     var slides = [];
+    var dots = [];
     var index = 0;
+    var trackAnim = null;
 
     var prevBtn = el('button', 'pv-arrow pv-prev');
     prevBtn.type = 'button';
@@ -191,9 +214,15 @@
     imgBox.appendChild(nextBtn);
 
     var body = el('div', 'pv-body');
+    var ring = el('div', 'pv-ring');
+    ring.setAttribute('aria-hidden', 'true');
+    var divider = el('div', 'pv-divider');
+    divider.setAttribute('aria-hidden', 'true');
+    imgBox.appendChild(divider);
     sc.appendChild(imgBox);
     sc.appendChild(body);
     pv.appendChild(sc);
+    pv.appendChild(ring);
     cfg.root.appendChild(dim);
     cfg.root.appendChild(pv);
 
@@ -468,25 +497,129 @@
       return to;
     }
 
-    function showMedia(i, animate) {
+    function resetTrackOrder() {
+      for (var k = 0; k < slides.length; k++) {
+        slides[k].style.order = '';
+      }
+    }
+
+    function stopTrackAnim(commitToIndex) {
+      if (trackAnim) {
+        try { trackAnim.cancel(); } catch (x) {}
+        trackAnim = null;
+      }
+      resetTrackOrder();
+      if (typeof commitToIndex === 'number') {
+        track.style.transform = 'translateX(' + (-100 * commitToIndex) + '%)';
+      }
+    }
+
+    function currentTrackPct() {
+      var w = imgBox.clientWidth || track.getBoundingClientRect().width || 1;
+      var cs = typeof getComputedStyle === 'function' ? getComputedStyle(track) : null;
+      var tr = cs && cs.transform;
+      if (tr && tr !== 'none') {
+        var m = tr.match(/matrix\(([^)]+)\)/);
+        if (m) {
+          var parts = m[1].split(',');
+          var tx = parseFloat(parts[4]) || 0;
+          return (tx / w) * 100;
+        }
+      }
+      return -100 * index;
+    }
+
+    function syncDots() {
+      for (var k = 0; k < dots.length; k++) {
+        var on = k === index;
+        dots[k].classList.toggle('is-active', on);
+        if (on) dots[k].setAttribute('aria-current', 'true');
+        else dots[k].removeAttribute('aria-current');
+      }
+    }
+
+    function showMedia(i, animate, wrapDir) {
       var n = slides.length;
       if (!n) return;
       i = Math.max(0, Math.min(n - 1, i));
+      var prevIndex = index;
       var anim = animate !== false && !reduced();
 
-      if (!anim) {
-        track.style.transition = 'none';
-      } else {
-        track.style.transition = 'transform ' + SETTLE_TRANS;
+      var startPct = -100 * prevIndex;
+      var endPct = -100 * i;
+      var dir = typeof wrapDir === 'number' ? wrapDir : 0;
+      var wrappingLeft = anim && n > 1 && dir < 0 && prevIndex === 0 && i === n - 1;
+      var wrappingRight = anim && n > 1 && dir > 0 && prevIndex === n - 1 && i === 0;
+
+      if (trackAnim && !wrappingLeft && !wrappingRight) {
+        var hadOrder = slides.some(function (sl) { return !!(sl.style && sl.style.order); });
+        if (!hadOrder) {
+          startPct = currentTrackPct();
+        }
       }
-      track.style.transform = 'translateX(' + (-100 * i) + '%)';
+      stopTrackAnim();
+
       index = i;
       if (cur) cur.mi = i;
+      syncDots();
       activateVideo(i);
 
-      if (!anim) {
+      if (!anim || startPct === endPct) {
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(' + endPct + '%)';
         void track.offsetWidth;
         track.style.transition = '';
+      } else if (wrappingLeft) {
+        slides[n - 1].style.order = '-1';
+        startPct = -100;
+        endPct = 0;
+        track.style.transform = 'translateX(' + (-100 * i) + '%)';
+        var waLeft = track.animate(
+          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+          { duration: SETTLE_MS, easing: SETTLE_CURVE, fill: 'forwards' }
+        );
+        trackAnim = waLeft;
+        if (waLeft && waLeft.finished) {
+          waLeft.finished.then(function () {
+            if (trackAnim !== waLeft) return;
+            trackAnim = null;
+            resetTrackOrder();
+            track.style.transform = 'translateX(' + (-100 * i) + '%)';
+            try { waLeft.cancel(); } catch (x) {}
+          }).catch(function () {});
+        }
+      } else if (wrappingRight) {
+        slides[0].style.order = String(n);
+        startPct = -100 * Math.max(0, n - 2);
+        endPct = -100 * (n - 1);
+        track.style.transform = 'translateX(' + (-100 * i) + '%)';
+        var waRight = track.animate(
+          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+          { duration: SETTLE_MS, easing: SETTLE_CURVE, fill: 'forwards' }
+        );
+        trackAnim = waRight;
+        if (waRight && waRight.finished) {
+          waRight.finished.then(function () {
+            if (trackAnim !== waRight) return;
+            trackAnim = null;
+            resetTrackOrder();
+            track.style.transform = 'translateX(' + (-100 * i) + '%)';
+            try { waRight.cancel(); } catch (x) {}
+          }).catch(function () {});
+        }
+      } else {
+        track.style.transform = 'translateX(' + endPct + '%)';
+        var wa = track.animate(
+          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+          { duration: SETTLE_MS, easing: SETTLE_CURVE }
+        );
+        trackAnim = wa;
+        if (wa && wa.finished) {
+          wa.finished.then(function () {
+            if (trackAnim !== wa) return;
+            trackAnim = null;
+          }).catch(function () {});
+        }
       }
 
       /* Call the unified settle function ONLY when not in a shell animation */
@@ -498,7 +631,7 @@
     function stepMedia(d) {
       var n = slides.length;
       if (n < 2) return;
-      showMedia((index + d + n) % n, true);
+      showMedia((index + d + n) % n, true, d);
     }
 
     /* Swipe left/right on the photo area (phones) */
@@ -526,13 +659,36 @@
       buildSlides(cur.media);
       index = 0;
       cur.mi = 0;
+      dots = [];
       showMedia(0, false);
       body.textContent = '';
 
       if (cfg.render) {
         cfg.render(body, p, i, projects.length);
       } else {
-        body.appendChild(el('div', 'pv-eyebrow pv-in', ['PROJECT ' + pad(i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ')));
+        var head = el('div', 'pv-head pv-in');
+        head.appendChild(el('div', 'pv-eyebrow', ['PROJECT ' + pad(i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ')));
+        if (cur.media.length > 0) {
+          var dotsWrap = el('div', 'pv-dots');
+          dotsWrap.setAttribute('role', 'group');
+          dotsWrap.setAttribute('aria-label', 'Project media');
+          cur.media.forEach(function (_m, k) {
+            var dot = el('button', 'pv-dot');
+            dot.type = 'button';
+            dot.setAttribute('aria-label', 'Media ' + (k + 1) + ' of ' + cur.media.length);
+            dot.addEventListener('click', function () {
+              if (!animating && !busy && k !== index) {
+                showMedia(k, true, 0);
+              }
+            });
+            dotsWrap.appendChild(dot);
+            dots.push(dot);
+          });
+          head.appendChild(dotsWrap);
+        }
+        body.appendChild(head);
+        syncDots();
+
         var h = el('h2', 'pv-title pv-in');
         letters(h, p.title || '');
         body.appendChild(h);
@@ -553,7 +709,7 @@
         closeBtn.addEventListener('click', requestBack);
         nav.appendChild(closeBtn);
         if (projects.length > 1) {
-          var nx = el('button', 'pv-btn pv-next', 'Next \u2192');
+          var nx = el('button', 'pv-btn pv-next', 'Next');
           nx.type = 'button';
           nx.addEventListener('click', function () { go(1); });
           nav.appendChild(nx);
@@ -578,6 +734,17 @@
       }, 1500);
     }
 
+    function playHop() {
+      if (reduced()) return;
+      pv.classList.remove('pv-hop');
+      void pv.offsetWidth;
+      pv.classList.add('pv-hop');
+      clearTimeout(playHopTimer);
+      playHopTimer = setTimeout(function () {
+        pv.classList.remove('pv-hop');
+      }, 1400);
+    }
+
     function hideCard(c, v) {
       if (c) c.style.visibility = v ? 'hidden' : '';
     }
@@ -586,10 +753,10 @@
       if (!card || !cardRect) return 0;
       var pvCs = getComputedStyle(pv);
       var pvBorderY = (parseFloat(pvCs.borderTopWidth) || 0) + (parseFloat(pvCs.borderBottomWidth) || 0);
-      var maxInnerH = Math.max(0, Math.round(cardRect.height - pvBorderY));
-      var cardImg = card.querySelector('img');
+      var maxInnerH = Math.max(0, cardRect.height - pvBorderY);
+      var cardImg = card.querySelector('.project-media, img, video');
       if (cardImg) {
-        var h = Math.round(rectOf(cardImg).height);
+        var h = rectOf(cardImg).height;
         if (h > 0) return Math.min(h, maxInnerH);
       }
       return maxInnerH;
@@ -600,33 +767,105 @@
       return card.querySelector('[data-pt-title], h1, h2, h3, .card-title, .project-title');
     }
 
-    function findCardMeta(card, titleEl) {
+    function findCardMeta(card) {
       if (!card) return null;
-      var explicit = card.querySelector('[data-pt-meta], .card-meta, .project-meta, .eyebrow');
-      if (explicit) return explicit;
-      if (titleEl && titleEl.previousElementSibling) return titleEl.previousElementSibling;
-      return null;
+      return card.querySelector('[data-pt-meta], .card-meta, .project-meta');
+    }
+
+    function cardBorderWidths(card, cardZoom) {
+      var z = cardZoom || 1;
+      var outer = 1;
+      var inner = 1;
+      if (card) {
+        var cs = getComputedStyle(card);
+        outer = (parseFloat(cs.borderTopWidth) || 1) * z;
+        var media = card.querySelector('.project-media');
+        if (media) {
+          inner = (parseFloat(getComputedStyle(media).borderBottomWidth) || 1) * z;
+        } else {
+          inner = outer;
+        }
+      }
+      return {
+        outer: Math.max(0.5, Math.round(outer * 100) / 100) + 'px',
+        inner: Math.max(0.5, Math.round(inner * 100) / 100) + 'px'
+      };
     }
 
     function secondaryBodyNodes() {
       var out = [];
       for (var k = 0; k < body.children.length; k++) {
         var ch = body.children[k];
-        if (ch.classList.contains('pv-title') || ch.classList.contains('pv-eyebrow')) continue;
+        if (ch.classList.contains('pv-title')) continue;
         out.push(ch);
       }
       return out;
     }
 
-    function buildTextTransfers(card, cardRect, modalRect, cardImgH, modalImgH, T, direction) {
+    function animateDim(direction, T) {
+      var cs = getComputedStyle(dim);
+      var bf = cs.backdropFilter || cs.webkitBackdropFilter || '';
+      var hasBlur = bf && bf !== 'none' && bf.indexOf('blur(') !== -1;
+      var startKf = direction === 'open' ? { opacity: 0 } : { opacity: 1 };
+      var endKf = direction === 'open' ? { opacity: 1 } : { opacity: 0 };
+      if (hasBlur) {
+        startKf.backdropFilter = direction === 'open' ? 'blur(0px)' : bf;
+        endKf.backdropFilter = direction === 'open' ? bf : 'blur(0px)';
+      }
+      return dim.animate([startKf, endKf], {
+        duration: T,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'both'
+      });
+    }
+
+    function buildTextTransfers(card, cardRect, modalRect, cardImgH, modalImgH, T, direction, insetInfo) {
       var anims = [];
       var lockedNodes = [];
       if (!card || !cardRect || !T) return { anims: anims, lockedNodes: lockedNodes };
 
       var cardTitle = findCardTitle(card);
       var modalTitle = body.querySelector('.pv-title');
-      var cardMeta = findCardMeta(card, cardTitle);
-      var modalMeta = body.querySelector('.pv-eyebrow');
+      var cardZoom = elementZoom(card);
+      var cardImgNode = card.querySelector('.project-media, img, video');
+      var cardImgRect = cardImgNode ? rectOf(cardImgNode) : null;
+      var modalImgRect = rectOf(imgBox);
+      var cardTopInset = insetInfo && insetInfo.cardTopInset != null
+        ? insetInfo.cardTopInset
+        : (cardImgRect ? Math.max(0, cardImgRect.top - cardRect.top) : 0);
+      var modalTopInset = insetInfo && insetInfo.modalTopInset != null
+        ? insetInfo.modalTopInset
+        : Math.max(0, modalImgRect.top - modalRect.top);
+      var modalLeftInset = insetInfo && insetInfo.modalLeftInset != null
+        ? insetInfo.modalLeftInset
+        : Math.max(0, modalImgRect.left - modalRect.left);
+      var flipTopInset = insetInfo && insetInfo.flipTopInset != null ? insetInfo.flipTopInset : modalTopInset;
+      var flipLeftInset = insetInfo && insetInfo.flipLeftInset != null ? insetInfo.flipLeftInset : modalLeftInset;
+
+      function firstGlyphTopOffset(node, boxTop) {
+        if (!node || typeof document.createRange !== 'function') return 0;
+        function findText(el) {
+          if (!el) return null;
+          if (el.nodeType === 3 && el.nodeValue && el.nodeValue.trim()) return el;
+          var kids = el.childNodes || [];
+          for (var k = 0; k < kids.length; k++) {
+            var found = findText(kids[k]);
+            if (found) return found;
+          }
+          return null;
+        }
+        var tn = findText(node);
+        if (!tn) return 0;
+        try {
+          var r = document.createRange();
+          r.selectNodeContents(tn);
+          var gr = r.getBoundingClientRect();
+          if (gr && gr.width > 0 && gr.height > 0) {
+            return gr.top - boxTop;
+          }
+        } catch (x) {}
+        return 0;
+      }
 
       function queueFlip(cardNode, modalNode) {
         if (!cardNode || !modalNode) return;
@@ -636,6 +875,8 @@
 
         var cardFs = parseFloat(getComputedStyle(cardNode).fontSize) || 16;
         var modalFs = parseFloat(getComputedStyle(modalNode).fontSize) || 16;
+        var cardGlyphOffset = firstGlyphTopOffset(cardNode, cardTextRect.top);
+        var modalGlyphOffset = firstGlyphTopOffset(modalNode, modalTextRect.top);
         var flip = computeTextFlip({
           cardRect: cardRect,
           modalRect: modalRect,
@@ -643,29 +884,42 @@
           modalImgH: modalImgH,
           cardTextRect: cardTextRect,
           modalTextRect: modalTextRect,
+          cardZoom: cardZoom,
           cardFontSize: cardFs,
-          modalFontSize: modalFs
+          modalFontSize: modalFs,
+          cardGlyphOffset: cardGlyphOffset,
+          modalGlyphOffset: modalGlyphOffset,
+          cardTopInset: cardTopInset,
+          modalTopInset: modalTopInset,
+          flipTopInset: flipTopInset,
+          modalLeftInset: modalLeftInset,
+          flipLeftInset: flipLeftInset
         });
 
-        /* Lock width during morph so text never wraps/reflows mid-flight */
+        /* Lock width (+2px rounding margin) during morph so flex-wrap text never wraps mid-flight */
         lockedNodes.push({
           node: modalNode,
           width: modalNode.style.width,
           maxWidth: modalNode.style.maxWidth,
           transformOrigin: modalNode.style.transformOrigin
         });
-        modalNode.style.width = Math.ceil(modalTextRect.width) + 'px';
+        modalNode.style.width = (Math.ceil(modalTextRect.width) + 2) + 'px';
         modalNode.style.maxWidth = 'none';
         modalNode.style.transformOrigin = 'left top';
 
+        var isBelowFold = modalTextRect.top >= (modalRect.top + modalRect.height - 8);
         var kfCard = { transform: 'translate(' + flip.dx + 'px, ' + flip.dy + 'px) scale(' + flip.scale + ')' };
         var kfModal = { transform: 'translate(0px, 0px) scale(1)' };
+        if (isBelowFold) {
+          kfCard.opacity = 1;
+          kfModal.opacity = 0;
+        }
         var keyframes = direction === 'open' ? [kfCard, kfModal] : [kfModal, kfCard];
         anims.push(modalNode.animate(keyframes, { duration: T, easing: EASE_CURVE, fill: 'both' }));
       }
 
+      /* Only transfer the shared main title; eyebrow/description differ and fade cleanly */
       queueFlip(cardTitle, modalTitle);
-      queueFlip(cardMeta, modalMeta);
       return { anims: anims, lockedNodes: lockedNodes };
     }
 
@@ -704,7 +958,7 @@
 
       /* Measure target geometry and modal text positions at final width while hidden from paint */
       var w = computeFinalWidth(window.innerWidth, cfg.maxWidth);
-      pv.classList.add('on', 'pv-no-trans');
+      pv.classList.add('on', 'pv-no-trans', 'ui-hidden');
       pv.style.opacity = '0';
       pv.style.left = '0px';
       pv.style.top = '0px';
@@ -725,10 +979,32 @@
       if (to.slideH > 0) imgBox.style.height = to.slideH + 'px';
       void pv.offsetWidth;
 
+      var cardZoom = from ? elementZoom(card) : 1;
+      var cardBorders = cardBorderWidths(card, cardZoom);
+      var pvCs = getComputedStyle(pv);
+      var imgCs = getComputedStyle(imgBox);
+      var fromShadow = card ? getComputedStyle(card).boxShadow : '';
+      var toShadow = pvCs.boxShadow;
+      var fromRadius = card ? getComputedStyle(card).borderRadius : '';
+      var toRadius = pvCs.borderRadius;
+      var cardOuterNum = parseFloat(cardBorders.outer) || 1;
+      var toBorderNum = parseFloat(pvCs.borderTopWidth) || 2;
+      var extraOuter = from ? Math.max(0, Math.round((toBorderNum - cardOuterNum) * 100) / 100) : 0;
+      var cardInnerNum = parseFloat(cardBorders.inner) || 1;
+      var toImgBorderNum = parseFloat(imgCs.borderBottomWidth) || 2;
+      var extraInner = from ? Math.max(0, Math.round((toImgBorderNum - cardInnerNum) * 100) / 100) : 0;
+
       var finalBodyH = body.offsetHeight;
       var T = dur(cfg.duration);
       var fromImgH = from ? cardImageHeight(card, from) : 0;
-      var textTransfer = buildTextTransfers(card, from, to, fromImgH, to.slideH, T, 'open');
+      var openHasRing = !!(from && extraOuter >= 0.25);
+      var openInset = openHasRing ? (cardOuterNum + extraOuter) : toBorderNum;
+      var textTransfer = buildTextTransfers(card, from, to, fromImgH, to.slideH, T, 'open', {
+        modalTopInset: toBorderNum,
+        modalLeftInset: parseFloat(pvCs.borderLeftWidth) || toBorderNum,
+        flipTopInset: openInset,
+        flipLeftInset: openInset
+      });
       var hasTextTransfer = textTransfer.anims.length > 0;
 
       /* Lock body height to its final-width height so copy doesn't reflow during morph */
@@ -744,11 +1020,6 @@
       hideCard(card, true);
       emit('pt:open');
 
-      var fromShadow = card ? getComputedStyle(card).boxShadow : '';
-      var toShadow = getComputedStyle(pv).boxShadow;
-      var fromRadius = card ? getComputedStyle(card).borderRadius : '';
-      var toRadius = getComputedStyle(pv).borderRadius;
-
       var openStartKf = from ? rectKf(from) : { opacity: 0, transform: 'scale(0.95)' };
       var openEndKf = from ? rectKf(to) : { opacity: 1, transform: 'scale(1)' };
       if (from && fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
@@ -760,13 +1031,42 @@
         openEndKf.borderRadius = toRadius;
       }
 
+      var ringAnim = null;
+      if (openHasRing) {
+        pv.style.borderWidth = cardOuterNum + 'px';
+        sc.style.inset = extraOuter + 'px';
+        ring.style.borderWidth = extraOuter + 'px';
+        ringAnim = ring.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      } else {
+        ring.style.display = 'none';
+      }
+
+      var divAnim = null;
+      if (from && to.slideH > 0 && extraInner >= 0.25) {
+        imgBox.style.borderBottomWidth = cardInnerNum + 'px';
+        imgBox.style.paddingBottom = extraInner + 'px';
+        divider.style.height = extraInner + 'px';
+        divAnim = divider.animate(
+          [
+            { transform: 'scaleY(0)', opacity: 0 },
+            { transform: 'scaleY(1)', opacity: 1 }
+          ],
+          { duration: T, easing: EASE_CURVE, fill: 'both' }
+        );
+      } else {
+        divider.style.display = 'none';
+      }
+
       var a1 = pv.animate([openStartKf, openEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
       var aImg = (from && to.slideH > 0)
-        ? imgBox.animate([{ height: fromImgH + 'px' }, { height: to.slideH + 'px' }], { duration: T, easing: EASE_CURVE, fill: 'both' })
+        ? imgBox.animate(
+            [{ height: fromImgH + 'px' }, { height: to.slideH + 'px' }],
+            { duration: T, easing: EASE_CURVE, fill: 'both' }
+          )
         : null;
-      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+      var a2 = animateDim('open', T);
 
-      /* Secondary details (description, facts, buttons) rise and fade in smoothly after title begins gliding */
+      /* Eyebrow, description, facts, buttons simply fade in cleanly without jumping or morphing */
       var secondary = secondaryBodyNodes();
       var secAnims = [];
       if (T > 0) {
@@ -774,15 +1074,15 @@
           body.classList.remove('show');
         } else {
           body.classList.add('show');
-          secondary.forEach(function (node, idx) {
-            var delay = Math.round(T * 0.28) + idx * 35;
+          secondary.forEach(function (node) {
+            var delay = Math.round(T * 0.34);
             var durMs = Math.max(120, T - delay);
             secAnims.push(node.animate(
               [
-                { opacity: 0, transform: 'translateY(10px)' },
-                { opacity: 1, transform: 'translateY(0px)' }
+                { opacity: 0 },
+                { opacity: 1 }
               ],
-              { duration: durMs, delay: delay, easing: SETTLE_CURVE, fill: 'both' }
+              { duration: durMs, delay: delay, easing: 'ease-out', fill: 'both' }
             ));
           });
         }
@@ -790,6 +1090,8 @@
 
       activeAnims = [a1, a2].concat(textTransfer.anims, secAnims);
       if (aImg) activeAnims.push(aImg);
+      if (ringAnim) activeAnims.push(ringAnim);
+      if (divAnim) activeAnims.push(divAnim);
 
       /* Reveal arrows (and fallback body if no shared text transfer) smoothly midway through morph */
       var reveal = setTimeout(function () {
@@ -800,6 +1102,15 @@
 
       await wait(a1);
       clearTimeout(reveal);
+      pv.classList.remove('morphing', 'ui-hidden');
+      pv.style.borderWidth = '';
+      sc.style.inset = '';
+      imgBox.style.borderBottomWidth = '';
+      imgBox.style.paddingBottom = '';
+      ring.style.display = '';
+      ring.style.borderWidth = '';
+      divider.style.display = '';
+      divider.style.height = '';
       activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
       activeAnims = [];
       restoreLockedNodes(textTransfer.lockedNodes);
@@ -807,7 +1118,6 @@
       dim.classList.remove('pv-anim');
       dim.style.opacity = '1';
 
-      pv.classList.remove('morphing', 'ui-hidden');
       body.classList.add('show');
       body.style.height = '';
 
@@ -817,6 +1127,9 @@
 
       /* Shell width is now final and animation is done: settle ONCE */
       settle(false);
+
+      /* Trigger the card-hover letter dance on the opened modal title */
+      playHop();
 
       try {
         (pv.querySelector('.pv-back') || pv.querySelector('.pv-close') || pv).focus({ preventScroll: true });
@@ -851,10 +1164,14 @@
     }
 
     function runClose() {
+      stopTrackAnim(index);
       var from = rectOf(pv);
-      var fromImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
+      var fromImgH = rectOf(imgBox).height || imgBox.offsetHeight;
       animating = true;
       clearSettleTransition();
+      if (sc.__lenis) {
+        try { sc.__lenis.stop(); sc.__lenis.scrollTo(0, { immediate: true, force: true }); } catch (x) {}
+      }
       sc.scrollTop = 0;
 
       var card = cur && cur.card;
@@ -862,22 +1179,43 @@
       var to = card && card.isConnected ? rectOf(card) : null;
       var toImgH = to ? cardImageHeight(card, to) : 0;
 
-      /* Measure modal title/meta & build seamless reverse FLIP before entering .closing */
-      var textTransfer = buildTextTransfers(card, to, from, toImgH, fromImgH, T, 'close');
+      /* Clear letter-hop/play animations before measuring modal glyph positions */
+      pv.classList.remove('closing-media', 'ui-hidden', 'pv-hop', 'pv-play');
+
+      var cardZoom = to ? elementZoom(card) : 1;
+      var cardBorders = cardBorderWidths(card, cardZoom);
+      var pvCs = getComputedStyle(pv);
+      var imgCs = getComputedStyle(imgBox);
+      var fromShadow = pvCs.boxShadow;
+      var toShadow = card ? getComputedStyle(card).boxShadow : '';
+      var fromRadius = pvCs.borderRadius;
+      var toRadius = card ? getComputedStyle(card).borderRadius : '';
+      var cardImgEl = to ? card.querySelector('.project-media, img, video') : null;
+      var cardTopInset = (to && cardImgEl) ? Math.max(0, rectOf(cardImgEl).top - to.top) : (parseFloat(cardBorders.outer) || 1);
+      var cardOuterNum = cardTopInset || (parseFloat(cardBorders.outer) || 1);
+      var fromBorderNum = parseFloat(pvCs.borderTopWidth) || 2;
+      var extraOuter = to ? Math.max(0, Math.round((fromBorderNum - cardOuterNum) * 100) / 100) : 0;
+      var cardInnerNum = parseFloat(cardBorders.inner) || 1;
+      var fromImgBorderNum = parseFloat(imgCs.borderBottomWidth) || 2;
+      var extraInner = to ? Math.max(0, Math.round((fromImgBorderNum - cardInnerNum) * 100) / 100) : 0;
+
+      /* Keep sc flush with card's outer border during close so image/divider/title land at exact card coordinates */
+      var closeTopInset = (to && extraOuter >= 0.25) ? cardOuterNum : fromBorderNum;
+      var textTransfer = buildTextTransfers(card, to, from, toImgH, fromImgH, T, 'close', {
+        cardTopInset: cardTopInset,
+        modalTopInset: fromBorderNum,
+        modalLeftInset: parseFloat(pvCs.borderLeftWidth) || fromBorderNum,
+        flipTopInset: closeTopInset,
+        flipLeftInset: closeTopInset
+      });
       var hasTextTransfer = textTransfer.anims.length > 0;
 
-      pv.classList.remove('closing-media', 'ui-hidden');
       pv.classList.add('closing');
       if (hasTextTransfer) pv.classList.add('closing-text-transfer');
       sc.style.overflowY = 'hidden';
 
-      /* Preserve body height inside overflow:hidden so text glides cleanly without reflowing */
+      /* Preserve body height inside overflow:hidden so title glides cleanly without reflowing */
       body.style.height = body.offsetHeight + 'px';
-
-      var fromShadow = getComputedStyle(pv).boxShadow;
-      var toShadow = card ? getComputedStyle(card).boxShadow : '';
-      var fromRadius = getComputedStyle(pv).borderRadius;
-      var toRadius = card ? getComputedStyle(card).borderRadius : '';
 
       var closeStartKf = to ? rectKf(from) : { opacity: 1, transform: 'scale(1)' };
       var closeEndKf = to ? rectKf(to) : { opacity: 0, transform: 'scale(0.96)' };
@@ -890,32 +1228,65 @@
         closeEndKf.borderRadius = toRadius;
       }
 
+      var ringAnim = null;
+      if (to && extraOuter >= 0.25) {
+        pv.style.borderWidth = cardOuterNum + 'px';
+        sc.style.inset = '';
+        ring.style.borderWidth = extraOuter + 'px';
+        ringAnim = ring.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      } else {
+        ring.style.display = 'none';
+      }
+
+      var divAnim = null;
+      if (to && fromImgH > 0 && extraInner >= 0.25) {
+        imgBox.style.borderBottomWidth = cardInnerNum + 'px';
+        imgBox.style.paddingBottom = '';
+        divider.style.height = extraInner + 'px';
+        divAnim = divider.animate(
+          [
+            { transform: 'scaleY(1)', opacity: 1 },
+            { transform: 'scaleY(0)', opacity: 0 }
+          ],
+          { duration: T, easing: EASE_CURVE, fill: 'both' }
+        );
+      } else {
+        divider.style.display = 'none';
+      }
+
       var a1 = pv.animate([closeStartKf, closeEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
       var aImg = (to && fromImgH > 0)
         ? imgBox.animate([{ height: fromImgH + 'px' }, { height: toImgH + 'px' }], { duration: T, easing: EASE_CURVE, fill: 'both' })
         : null;
-      var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+      var a2 = animateDim('close', T);
 
       var secAnims = [];
       if (T > 0 && hasTextTransfer) {
+        /* Fade out eyebrow/description/buttons quickly and cleanly so old modal copy never lingers */
         secondaryBodyNodes().forEach(function (node) {
           secAnims.push(node.animate(
             [
-              { opacity: 1, transform: 'translateY(0px)' },
-              { opacity: 0, transform: 'translateY(6px)' }
+              { opacity: 1 },
+              { opacity: 0 }
             ],
-            { duration: Math.round(T * 0.48), easing: 'ease-out', fill: 'both' }
+            { duration: Math.max(90, Math.round(T * 0.34)), easing: 'ease-out', fill: 'both' }
           ));
         });
       }
 
       activeAnims = [a1, a2].concat(textTransfer.anims, secAnims);
       if (aImg) activeAnims.push(aImg);
+      if (ringAnim) activeAnims.push(ringAnim);
+      if (divAnim) activeAnims.push(divAnim);
 
       return Promise.all([wait(a1), wait(a2), wait(aImg)]).then(function () {
         /* Hide box BEFORE cancelling WAAPI so it never flashes at full size */
         pv.classList.remove('on', 'closing', 'closing-text-transfer', 'closing-media', 'morphing', 'ui-hidden', 'pv-settling', 'pv-no-trans');
         hideCard(card, false);
+        var cardMeta = findCardMeta(card);
+        if (cardMeta && !reduced() && cardMeta.animate) {
+          cardMeta.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        }
         dim.classList.remove('on', 'pv-anim');
         dim.style.opacity = '';
 
@@ -923,9 +1294,17 @@
         pv.style.top = '';
         pv.style.width = '';
         pv.style.height = '';
+        pv.style.borderWidth = '';
         pv.style.transition = '';
+        sc.style.inset = '';
         imgBox.style.height = '';
+        imgBox.style.borderBottomWidth = '';
+        imgBox.style.paddingBottom = '';
         imgBox.style.transition = '';
+        ring.style.display = '';
+        ring.style.borderWidth = '';
+        divider.style.display = '';
+        divider.style.height = '';
 
         activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
         activeAnims = [];
@@ -941,8 +1320,10 @@
         busy = false;
         isOpen = false;
 
-        var fx = card || returnFocus;
-        try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+        if (usedKeyboard) {
+          var fx = card || returnFocus;
+          try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
+        }
         emit('pt:closed');
         cur = null;
         return true;
@@ -1017,7 +1398,12 @@
       });
     }
 
+    function onPointerDown() {
+      usedKeyboard = false;
+    }
+
     function onKey(e) {
+      usedKeyboard = true;
       if (!isOpen && !busy) return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1051,6 +1437,7 @@
       if (isOpen && !busy && !animating) requestBack();
     }
 
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKey, true);
     dim.addEventListener('click', onDimClick);
     window.addEventListener('resize', onResize);
@@ -1066,12 +1453,15 @@
     }
 
     function destroy() {
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKey, true);
       dim.removeEventListener('click', onDimClick);
       window.removeEventListener('resize', onResize);
       clearSettleTransition();
+      stopTrackAnim();
       if (closeTimer) clearTimeout(closeTimer);
       if (playInTimer) clearTimeout(playInTimer);
+      if (playHopTimer) clearTimeout(playHopTimer);
       activeAnims.forEach(function (a) { try { a.cancel(); } catch (x) {} });
       activeAnims = [];
       if (cur && cur.card) hideCard(cur.card, false);
@@ -1104,7 +1494,8 @@
       buildMediaList: buildMediaList,
       computeFinalWidth: computeFinalWidth,
       computeBoxGeometry: computeBoxGeometry,
-      computeTextFlip: computeTextFlip
+      computeTextFlip: computeTextFlip,
+      elementZoom: elementZoom
     }
   };
 });
