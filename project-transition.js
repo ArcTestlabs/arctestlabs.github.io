@@ -48,6 +48,7 @@
       duration: opts.duration || 460
     };
     var projects = [], cur = null, isOpen = false, busy = false, returnFocus = null;
+    var deferSettle = false, pendingSettle = false;   /* see settle() */
 
     var dim = el('div', 'pv-dim');
     var pv = el('div', 'pv');
@@ -135,11 +136,9 @@
           im.alt = '';
           im.addEventListener('load', function () {
             applyEmbedRatio();
-            /* NEVER measure while the sheet is still opening: the width is
-               animating, so offsetHeight returns a transient height and the
-               picture area stays too short (that was the caption sitting high
-               with dead space under it, until you changed the picture). */
-            if (slides[index] === sl && !busy) syncHeight(false);
+            /* only the picture you are looking at (or an embed whose ratio
+               just became known) can change the box height */
+            if (slides[index] === sl || (slides[index] && slides[index].querySelector('.pv-embed'))) mediaLoaded();
           });
           sl.appendChild(im);
         }
@@ -175,15 +174,47 @@
       syncHeight(false);
     }
 
-    function syncHeight(animate) {
-      var sl = slides[index];
-      if (!sl) return;
-      var hh = sl.offsetHeight;
-      if (!hh) return;
+    /* The picture's own height at the CURRENT width. It is read from the media
+       element itself, never from the slide box: the slide can be stretched by
+       its row or by the area we set earlier, which would feed our own old
+       number back to us. Returns 0 when it cannot be known yet (not loaded). */
+    function mediaH(sl) {
+      var m = sl && (sl.querySelector('.pv-embed') || sl.querySelector('img, video'));
+      if (!m) return 0;
+      if (m.tagName === 'IMG' && !m.naturalWidth) return 0;
+      return m.offsetHeight || 0;
+    }
+
+    /* THE settle function. Open, picture change, late image load, resize and
+       next-project all end up here, so they can never disagree.
+       - never runs while the shell's width is still moving (deferSettle/busy)
+       - fitShell also re-fits the shell rectangle to the new content */
+    function settle(animate, fitShell) {
+      if (deferSettle) return false;
+      var hh = mediaH(slides[index]);
+      if (!hh) return false;
       var anim = animate !== false && !reduced();
       imgBox.style.transition = anim ? 'height .45s cubic-bezier(.75, 0, .2, 1)' : 'none';
       imgBox.style.height = hh + 'px';
       if (!anim) void imgBox.offsetWidth;
+      if (fitShell) {
+        var to = target();
+        pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
+        pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
+      }
+      return true;
+    }
+    function syncHeight(animate) { return settle(animate, false); }
+
+    /* an image finished loading */
+    function mediaLoaded() {
+      if (busy || deferSettle) { pendingSettle = true; return; }   /* done once the animation ends */
+      if (isOpen) settle(false, true);
+    }
+    function flushSettle() {
+      if (!pendingSettle) return;
+      pendingSettle = false;
+      settle(false, true);
     }
 
     function showMedia(i, animate) {
@@ -284,11 +315,11 @@
       var w = Math.min(cfg.maxWidth, vw - m * 2 - 12);
       pv.style.left = '0px'; pv.style.top = '0px'; pv.style.width = w + 'px'; pv.style.height = 'auto';
       imgBox.style.transition = 'none';
-      /* the media area is the height of the slide you are about to see (not the
-         tallest one), measured at the final width — so the box opens at exactly
-         the right size and nothing moves when the animation lands */
-      var firstSlide = slides[index];
-      imgBox.style.height = firstSlide && firstSlide.offsetHeight ? firstSlide.offsetHeight + 'px' : '';
+      /* the media area is the height of the picture you are about to see,
+         measured at the final width by the one settle function */
+      var wasDeferred = deferSettle; deferSettle = false;
+      if (!settle(false, false)) imgBox.style.height = '';
+      deferSettle = wasDeferred;
       sc.style.position = 'relative';
       var natural = sc.offsetHeight + 4;
       sc.style.position = '';
@@ -318,6 +349,17 @@
       pv.classList.toggle('morphing', !!on);
     }
 
+    /* "rgb(0, 0, 0) 12px 12px 0px 0px" -> { c, x, y }  (hard shadow only) */
+    function parseShadow(s) {
+      if (!s || s === 'none') return null;
+      var m = String(s).match(/^(rgba?\([^)]*\)|#[0-9a-f]+|[a-z]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px/i)
+           || String(s).match(/^(-?[\d.]+)px\s+(-?[\d.]+)px\s+[\d.]+px(?:\s+[\d.]+px)?\s+(rgba?\([^)]*\)|#[0-9a-f]+|[a-z]+)/i);
+      if (!m) return null;
+      return isNaN(parseFloat(m[1])) ? { c: m[1], x: parseFloat(m[2]), y: parseFloat(m[3]) }
+                                     : { c: m[3], x: parseFloat(m[1]), y: parseFloat(m[2]) };
+    }
+    function shadowCss(o, k) { return o.c + ' ' + (o.x * k) + 'px ' + (o.y * k) + 'px 0px 0px'; }
+
     function rectKf(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
 
     async function open(ref, srcEl) {
@@ -329,10 +371,12 @@
       returnFocus = document.activeElement;
 
       /* 1. build the content and settle the layout ONCE, at final size */
+      deferSettle = true;                       /* nothing is measured until the width is final */
       fill(i);
       sc.scrollTop = 0;
       body.classList.remove('show');
       await firstReady();
+      deferSettle = false;
 
       var to = target();                        /* the true settled box (Last) */
       var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
@@ -376,6 +420,7 @@
       body.classList.add('show');
       body.style.height = '';
       busy = false; isOpen = true;
+      flushSettle();                            /* a picture that finished loading mid-animation */
       try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
       emit('pt:opened');
       return true;
@@ -407,8 +452,45 @@
       var from = rectOf(pv);                    /* the settled box, right now */
       /* fresh measurement: the page may have scrolled since the open */
       var to = card && card.isConnected ? rectOf(card) : null;
+      var extra = [];                           /* animations that run in step with the shell */
+      var fromFrame = rectKf(from), toFrame = to ? rectKf(to) : null;
 
-      var a1 = to ? pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' })
+      if (to) {
+        /* The shell gets narrower, so everything inside it follows the same
+           width ratio on the same curve. Nothing is clipped; nothing keeps
+           its full size. */
+        var s = to.width / from.width;
+        var ib = imgBox.getBoundingClientRect();
+        /* the picture area follows the width instead of keeping a fixed height */
+        imgBox.style.transition = 'none';
+        imgBox.style.height = 'auto';
+        imgBox.style.aspectRatio = ib.width + ' / ' + ib.height;
+        /* the caption keeps its layout width and is scaled by the same ratio
+           (top-left anchored), so it stays inside the shrinking box */
+        var bw = body.getBoundingClientRect().width;
+        body.style.width = bw + 'px';
+        body.style.transformOrigin = '0 0';
+        extra.push(body.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + s + ')' }],
+          { duration: T, easing: EASE_CURVE, fill: 'both' }));
+        /* the arrows shrink away with the picture instead of staying 52px and popping off */
+        [prevBtn, nextBtn].forEach(function (b) {
+          if (!b || b.hidden) return;
+          extra.push(b.animate([{ transform: 'translateY(-50%) scale(1)' }, { transform: 'translateY(-50%) scale(0)' }],
+            { duration: T, easing: EASE_CURVE, fill: 'both' }));
+        });
+        /* outline and shadow travel from the sheet's values to the card's real
+           values (read from the card, including the page zoom), so there is no
+           change of thickness at the handover */
+        var k = card.offsetWidth ? to.width / card.offsetWidth : 1;
+        if (!(k > 0.2 && k < 5)) k = 1;
+        var pcs = getComputedStyle(pv), ccs = getComputedStyle(card);
+        var bFrom = parseFloat(pcs.borderTopWidth), bTo = parseFloat(ccs.borderTopWidth) * k;
+        if (isFinite(bFrom) && isFinite(bTo) && bTo > 0) { fromFrame.borderWidth = bFrom + 'px'; toFrame.borderWidth = bTo + 'px'; }
+        var sFrom = parseShadow(pcs.boxShadow), sTo = parseShadow(ccs.boxShadow);
+        if (sFrom && sTo) { fromFrame.boxShadow = shadowCss(sFrom, 1); toFrame.boxShadow = shadowCss(sTo, k); }
+      }
+
+      var a1 = to ? pv.animate([fromFrame, toFrame], { duration: T, easing: EASE_CURVE, fill: 'both' })
                   : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
       var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
 
@@ -427,6 +509,12 @@
         pv.style.width = to ? to.width + 'px' : '';
         pv.style.height = to ? to.height + 'px' : '';
         a1.cancel(); a2.cancel();
+        extra.forEach(function (x) { x.cancel(); });
+        imgBox.style.aspectRatio = '';
+        imgBox.style.height = '';
+        imgBox.style.transition = '';
+        body.style.width = '';
+        body.style.transformOrigin = '';
         body.style.height = '';
         sc.scrollTop = 0;
         blankEmbeds();
@@ -455,9 +543,12 @@
         body.style.height = body.offsetHeight + 'px';
         body.classList.remove('show');
         fo.cancel();
+        deferSettle = true;
         fill(i);
         sc.scrollTop = 0;
         return firstReady().then(function () {
+          deferSettle = false;
+          body.style.height = '';               /* the old caption's height must not leak into the new box */
           var to = target();
           pv.style.transition = 'none';
           pv.style.left = to.left + 'px';
@@ -467,6 +558,7 @@
           void pv.offsetWidth;
           body.style.height = '';
           busy = false;
+          flushSettle();
           playIn();
           emit('pt:change');
           if (cfg.onChange) cfg.onChange(projects[i], i);
