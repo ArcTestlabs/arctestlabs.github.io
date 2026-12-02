@@ -1,39 +1,135 @@
-/* project-transition.js  (v2: expanding preview)
+/* project-transition.js  (v3: unified settle + contained close)
    Click a project card: the page dims and blurs behind it, and the card itself
    grows (not full screen) into a centered preview box with the details.
-   Close (Back, Esc, click outside): content fades, the box shrinks back into
-   its card, the dim fades out. Plain JavaScript, no libraries.
-   Creates window.ProjectTransition. */
+   Close (Back, Esc, click outside): inner UI fades inside the clipped shell
+   while the box shrinks cleanly back into its card, and the dim fades out.
+   Plain JavaScript, no libraries. Creates window.ProjectTransition. */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.ProjectTransition = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var EASE = 'cubic-bezier(.2,.8,.2,1)';
 
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var EASE_MS = 400;
+  var EASE_CURVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  var SETTLE_MS = 440;
+  var SETTLE_CURVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  var SETTLE_TRANS = SETTLE_MS + 'ms ' + SETTLE_CURVE;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function reduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-  function rectOf(n) { var r = n.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; }
-  function px(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
-  function wait(a) { return a && a.finished ? a.finished.catch(function () {}) : Promise.resolve(); }
+
+  function reduced() {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function rectOf(n) {
+    var r = n.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+
+  function rectKf(r) {
+    return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' };
+  }
+
+  function wait(a) {
+    return a && a.finished ? a.finished.catch(function () {}) : Promise.resolve();
+  }
+
   function imageReady(im) {
     if (!im || !im.getAttribute('src')) return Promise.resolve();
     var loaded = im.complete && im.naturalWidth
       ? Promise.resolve()
       : new Promise(function (res) {
-        var t = setTimeout(res, 1500);
-        im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
-        im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
-      });
+          var t = setTimeout(res, 1500);
+          im.addEventListener('load', function () { clearTimeout(t); res(); }, { once: true });
+          im.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+        });
     return loaded.then(function () {
       return im.decode ? im.decode().catch(function () {}) : null;
     });
   }
+
   function letters(node, text) {
     node.textContent = '';
-    String(text).split('').forEach(function (ch, k) { var i = document.createElement('i'); i.textContent = ch === ' ' ? ' ' : ch; i.style.setProperty('--i', k); node.appendChild(i); });
+    String(text).split('').forEach(function (ch, k) {
+      var i = document.createElement('i');
+      i.textContent = ch === ' ' ? '\u00a0' : ch;
+      i.style.setProperty('--i', k);
+      node.appendChild(i);
+    });
+  }
+
+  /* Pure helpers (exposed for unit tests) */
+  function buildMediaList(p, src) {
+    var out = [];
+    function known(u) {
+      if (!u) return true;
+      return out.some(function (x) { return x.src === u; });
+    }
+    if (src) out.push({ src: src, video: false });
+    if (p && p.video && !known(p.video)) {
+      out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed, aspect: p.videoAspect || 0 });
+    }
+    ((p && p.gallery) || []).forEach(function (g) {
+      if (!g || !g.src || known(g.src)) return;
+      out.push({ src: g.src, video: !!g.video, embed: !!g.embed, aspect: g.aspect || 0 });
+    });
+    return out;
+  }
+
+  function computeFinalWidth(vw, maxWidth) {
+    var m = vw < 560 ? 12 : 24;
+    return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - 12));
+  }
+
+  function computeBoxGeometry(params) {
+    var vw = params.vw;
+    var vh = params.vh;
+    var m = vw < 560 ? 12 : 24;
+    var w = computeFinalWidth(vw, params.maxWidth);
+    var maxH = Math.max(160, vh - m * 2 - 12);
+    var naturalH = Math.ceil(params.naturalHeight || 0);
+    var h = Math.min(naturalH, maxH);
+    return {
+      left: Math.round((vw - w - 12) / 2),
+      top: Math.round((vh - h - 12) / 2),
+      width: w,
+      height: h,
+      maxH: maxH,
+      scrollable: naturalH > maxH
+    };
+  }
+
+  /* Pure FLIP delta calculator for seamless text transfer between card and modal */
+  function computeTextFlip(params) {
+    var cardRect = params.cardRect;
+    var modalRect = params.modalRect;
+    var cardImgH = params.cardImgH || 0;
+    var modalImgH = params.modalImgH || 0;
+    var cardTextRect = params.cardTextRect;
+    var modalTextRect = params.modalTextRect;
+    var cardFontSize = params.cardFontSize || 16;
+    var modalFontSize = params.modalFontSize || 16;
+
+    var cardLocalX = cardTextRect.left - cardRect.left;
+    var modalLocalX = modalTextRect.left - modalRect.left;
+    var cardLocalY = cardTextRect.top - cardRect.top - cardImgH;
+    var modalLocalY = modalTextRect.top - modalRect.top - modalImgH;
+
+    var scale = modalFontSize > 0 ? cardFontSize / modalFontSize : 1;
+    return {
+      dx: cardLocalX - modalLocalX,
+      dy: cardLocalY - modalLocalY,
+      scale: scale
+    };
   }
 
   function create(opts) {
@@ -45,67 +141,104 @@
       onBack: opts.onBack || null,
       onChange: opts.onChange || null,
       maxWidth: opts.maxWidth || 720,
-      duration: opts.duration || 460
+      duration: opts.duration || EASE_MS
     };
-    var projects = [], cur = null, isOpen = false, busy = false, returnFocus = null;
-    var deferSettle = false, pendingSettle = false;   /* see settle() */
+
+    var projects = [];
+    var cur = null;
+    var isOpen = false;
+    var busy = false;
+    var animating = false;
+    var returnFocus = null;
+    var settleTimer = null;
+    var closeTimer = null;
+    var playInTimer = null;
+    var activeAnims = [];
+    var settleCalls = 0;
 
     var dim = el('div', 'pv-dim');
     var pv = el('div', 'pv');
-    pv.setAttribute('role', 'dialog'); pv.setAttribute('aria-modal', 'true'); pv.setAttribute('aria-hidden', 'true'); pv.tabIndex = -1;
+    pv.setAttribute('role', 'dialog');
+    pv.setAttribute('aria-modal', 'true');
+    pv.setAttribute('aria-hidden', 'true');
+    pv.tabIndex = -1;
+
     var sc = el('div', 'pv-scroll');
     var imgBox = el('div', 'pv-img');
     var track = el('div', 'pv-track');
     imgBox.appendChild(track);
-    var prevBtn = null, nextBtn = null;
-    var slides = [], index = 0;
-    prevBtn = el('button', 'pv-arrow pv-prev');
+
+    var slides = [];
+    var index = 0;
+
+    var prevBtn = el('button', 'pv-arrow pv-prev');
     prevBtn.type = 'button';
     prevBtn.setAttribute('aria-label', 'Previous picture');
     prevBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-    prevBtn.addEventListener('click', function () { stepMedia(-1); });
-    nextBtn = el('button', 'pv-arrow pv-next');
+    prevBtn.addEventListener('click', function () {
+      if (!animating && !busy) stepMedia(-1);
+    });
+
+    var nextBtn = el('button', 'pv-arrow pv-next');
     nextBtn.type = 'button';
     nextBtn.setAttribute('aria-label', 'Next picture');
     nextBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-    nextBtn.addEventListener('click', function () { stepMedia(1); });
+    nextBtn.addEventListener('click', function () {
+      if (!animating && !busy) stepMedia(1);
+    });
+
     imgBox.appendChild(prevBtn);
     imgBox.appendChild(nextBtn);
+
     var body = el('div', 'pv-body');
-    sc.appendChild(imgBox); sc.appendChild(body); pv.appendChild(sc);
-    cfg.root.appendChild(dim); cfg.root.appendChild(pv);
+    sc.appendChild(imgBox);
+    sc.appendChild(body);
+    pv.appendChild(sc);
+    cfg.root.appendChild(dim);
+    cfg.root.appendChild(pv);
 
     function dur(ms) { return reduced() ? 0 : ms; }
-    function emit(name) { var i = cur ? cur.i : -1; document.dispatchEvent(new CustomEvent(name, { detail: { index: i, project: projects[i] || null } })); }
+
+    function emit(name, extra) {
+      var i = cur ? cur.i : -1;
+      var detail = { index: i, project: projects[i] || null };
+      if (extra) {
+        Object.keys(extra).forEach(function (k) { detail[k] = extra[k]; });
+      }
+      document.dispatchEvent(new CustomEvent(name, { detail: detail }));
+    }
+
     function indexOf(ref) {
       if (typeof ref === 'number') return ref >= 0 && ref < projects.length ? ref : -1;
       for (var k = 0; k < projects.length; k++) if (projects[k].id === ref) return k;
       return -1;
     }
-    function requestBack() { if (cfg.onBack) cfg.onBack(); else close(); }
 
-    /* ---- a real carousel: one .pv-slide per photo/video, on a moving track ---- */
-    /* The list is ALWAYS [cover, ...everything else], no duplicates:
-       the cover is the project picture (the one on the card). If a project has
-       no cover we simply start with the first item of its gallery. */
-    function mediaList(p, src) {
-      var out = [];
-      function known(u) {
-        if (!u) return true;
-        return out.some(function (x) { return x.src === u; });
-      }
-      if (src) out.push({ src: src, video: false });
-      if (p.video && !known(p.video)) {
-        out.push({ src: p.video, video: !p.videoEmbed, embed: !!p.videoEmbed });
-      }
-      (p.gallery || []).forEach(function (g) {
-        if (!g || !g.src || known(g.src)) return;
-        out.push({ src: g.src, video: !!g.video, embed: !!g.embed });
-      });
-      return out;
+    function requestBack() {
+      if (cfg.onBack) cfg.onBack();
+      else close();
     }
 
-    function slideMedia(sl) { return sl.querySelector('img, video, iframe'); }
+    function slideMedia(sl) {
+      return sl ? sl.querySelector('.pv-embed, video, img') : null;
+    }
+
+    function projectRatio() {
+      for (var k = 0; k < slides.length; k++) {
+        var im = slides[k].querySelector('img');
+        if (im && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
+      }
+      return 0;
+    }
+
+    function applyEmbedRatio() {
+      var r = projectRatio();
+      for (var k = 0; k < slides.length; k++) {
+        var w = slides[k].querySelector('.pv-embed');
+        if (!w || w.style.aspectRatio) continue;
+        w.style.aspectRatio = String(r || 16 / 9);
+      }
+    }
 
     function buildSlides(list) {
       track.textContent = '';
@@ -113,8 +246,6 @@
       list.forEach(function (item) {
         var sl = el('div', 'pv-slide');
         if (item.embed) {
-          /* a wrapper with the project's own ratio; the player fills it exactly,
-             so there is never a 16:9 letterbox or an empty band */
           var wrap = el('div', 'pv-embed');
           if (item.aspect) wrap.style.aspectRatio = String(item.aspect);
           var f = el('iframe');
@@ -128,7 +259,13 @@
           sl.appendChild(wrap);
         } else if (item.video) {
           var v = el('video', 'pv-video');
-          v.src = item.src; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+          v.src = item.src;
+          v.controls = true;
+          v.playsInline = true;
+          v.preload = 'metadata';
+          v.addEventListener('loadedmetadata', function () {
+            if (slides[index] === sl && isOpen && !animating) settle(true);
+          });
           sl.appendChild(v);
         } else if (item.src) {
           var im = el('img');
@@ -136,9 +273,8 @@
           im.alt = '';
           im.addEventListener('load', function () {
             applyEmbedRatio();
-            /* only the picture you are looking at (or an embed whose ratio
-               just became known) can change the box height */
-            if (slides[index] === sl || (slides[index] && slides[index].querySelector('.pv-embed'))) mediaLoaded();
+            /* Never settle while a shell animation is in progress or before width is final */
+            if (slides[index] === sl && isOpen && !animating) settle(true);
           });
           sl.appendChild(im);
         }
@@ -147,19 +283,24 @@
       });
       applyEmbedRatio();
       var multi = list.length > 1;
-      if (prevBtn) prevBtn.hidden = !multi;
-      if (nextBtn) nextBtn.hidden = !multi;
+      prevBtn.hidden = !multi;
+      nextBtn.hidden = !multi;
     }
 
-    /* only the slide you can see keeps a loaded player */
     function activateVideo(i) {
       for (var k = 0; k < slides.length; k++) {
         var f = slides[k].querySelector('iframe');
-        if (!f) continue;
-        var want = k === i ? (f.getAttribute('data-src') || 'about:blank') : 'about:blank';
-        if (f.getAttribute('src') !== want) f.setAttribute('src', want);
+        if (f) {
+          var want = k === i ? (f.getAttribute('data-src') || 'about:blank') : 'about:blank';
+          if (f.getAttribute('src') !== want) f.setAttribute('src', want);
+        }
+        var v = slides[k].querySelector('video');
+        if (v && k !== i && !v.paused) {
+          try { v.pause(); } catch (x) {}
+        }
       }
     }
+
     function blankEmbeds() {
       for (var k = 0; k < slides.length; k++) {
         var f = slides[k].querySelector('iframe');
@@ -167,90 +308,12 @@
       }
     }
 
-    /* the media area is exactly as tall as the picture: the box takes the
-       picture's shape instead of framing it */
-    function fitMedia() {
-      imgBox.style.removeProperty('--pv-media-h');
-      syncHeight(false);
-    }
-
-    /* The picture's own height at the CURRENT width. It is read from the media
-       element itself, never from the slide box: the slide can be stretched by
-       its row or by the area we set earlier, which would feed our own old
-       number back to us. Returns 0 when it cannot be known yet (not loaded). */
-    function mediaH(sl) {
-      var m = sl && (sl.querySelector('.pv-embed') || sl.querySelector('img, video'));
-      if (!m) return 0;
-      if (m.tagName === 'IMG' && !m.naturalWidth) return 0;
-      return m.offsetHeight || 0;
-    }
-
-    /* THE settle function. Open, picture change, late image load, resize and
-       next-project all end up here, so they can never disagree.
-       - never runs while the shell's width is still moving (deferSettle/busy)
-       - fitShell also re-fits the shell rectangle to the new content */
-    function settle(animate, fitShell) {
-      if (deferSettle) return false;
-      var hh = mediaH(slides[index]);
-      if (!hh) return false;
-      var anim = animate !== false && !reduced();
-      imgBox.style.transition = anim ? 'height .45s cubic-bezier(.75, 0, .2, 1)' : 'none';
-      imgBox.style.height = hh + 'px';
-      if (!anim) void imgBox.offsetWidth;
-      if (fitShell) {
-        var to = target();
-        pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
-        pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
-      }
-      return true;
-    }
-    function syncHeight(animate) { return settle(animate, false); }
-
-    /* an image finished loading */
-    function mediaLoaded() {
-      if (busy || deferSettle) { pendingSettle = true; return; }   /* done once the animation ends */
-      if (isOpen) settle(false, true);
-    }
-    function flushSettle() {
-      if (!pendingSettle) return;
-      pendingSettle = false;
-      settle(false, true);
-    }
-
-    function showMedia(i, animate) {
-      var n = slides.length;
-      if (!n) return;
-      i = Math.max(0, Math.min(n - 1, i));
-      var anim = animate !== false && !reduced();
-      track.style.transition = anim ? '' : 'none';
-      track.style.transform = 'translateX(' + (-100 * i) + '%)';
-      index = i;
-      if (cur) cur.mi = i;
-      activateVideo(i);
-      syncHeight(anim);
-      if (!anim) { void track.offsetWidth; track.style.transition = ''; }
-    }
-
-    function stepMedia(d) {
-      var n = slides.length;
-      if (n < 2) return;
-      showMedia((index + d + n) % n, true);
-    }
-
-    /* the project's own shape: the first picture that has loaded wins */
-    function projectRatio() {
+    function pauseVideos() {
       for (var k = 0; k < slides.length; k++) {
-        var im = slides[k].querySelector('img');
-        if (im && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
-      }
-      return 0;
-    }
-    function applyEmbedRatio() {
-      var r = projectRatio();
-      for (var k = 0; k < slides.length; k++) {
-        var w = slides[k].querySelector('.pv-embed');
-        if (!w || w.style.aspectRatio) continue;
-        w.style.aspectRatio = String(r || 16 / 9);
+        var v = slides[k].querySelector('video');
+        if (v && !v.paused) {
+          try { v.pause(); } catch (x) {}
+        }
       }
     }
 
@@ -260,7 +323,185 @@
       return m ? imageReady(m) : Promise.resolve();
     }
 
-    /* swipe left/right on the photo area (phones) */
+    function clearSettleTransition() {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      pv.classList.remove('pv-settling');
+      pv.style.transition = '';
+      imgBox.style.transition = '';
+    }
+
+    function slideNaturalHeight(sl, fallbackWidth) {
+      if (!sl) return 0;
+      var prevAlign = track.style.alignItems;
+      var prevSlH = sl.style.height;
+      track.style.alignItems = 'flex-start';
+      sl.style.height = 'auto';
+      var media = slideMedia(sl);
+      var h = 0;
+      if (media) {
+        h = Math.round(media.getBoundingClientRect().height) || media.offsetHeight || 0;
+      }
+      if (!h) {
+        h = Math.round(sl.getBoundingClientRect().height) || sl.offsetHeight || 0;
+      }
+      sl.style.height = prevSlH;
+      track.style.alignItems = prevAlign;
+
+      if (!h) {
+        var r = projectRatio();
+        if (r > 0) {
+          h = Math.round((imgBox.clientWidth || fallbackWidth) / r);
+        }
+      }
+      return h;
+    }
+
+    /* Measures the exact settled target rect at final width w without disturbing
+       running transitions or leaving pv in an auto-sized state. */
+    function measureSettledBox(w, slideH) {
+      var prevPvW = pv.style.width;
+      var prevPvH = pv.style.height;
+      var prevImgH = imgBox.style.height;
+      var prevScPos = sc.style.position;
+      var prevBodyH = body.style.height;
+
+      pv.classList.add('pv-no-trans');
+      pv.style.width = w + 'px';
+      pv.style.height = 'auto';
+      if (slideH > 0) imgBox.style.height = slideH + 'px';
+      else imgBox.style.height = '';
+      sc.style.position = 'relative';
+      body.style.height = '';
+
+      void pv.offsetWidth;
+      var natural = Math.ceil(pv.getBoundingClientRect().height || pv.offsetHeight || (sc.offsetHeight + 4));
+
+      pv.style.width = prevPvW;
+      pv.style.height = prevPvH;
+      imgBox.style.height = prevImgH;
+      sc.style.position = prevScPos;
+      body.style.height = prevBodyH;
+      pv.classList.remove('pv-no-trans');
+
+      var geom = computeBoxGeometry({
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        maxWidth: cfg.maxWidth,
+        naturalHeight: natural
+      });
+      geom.slideH = slideH;
+      return geom;
+    }
+
+    /* Unified settle function: called ONCE after open's shell width is final,
+       and called by picture-change (showMedia), project-change (go), late image
+       load, and window resize. Never runs while an open/close/go animation is active. */
+    function settle(animate) {
+      if (animating) return null;
+      var sl = slides[index];
+      if (!sl) return null;
+
+      settleCalls += 1;
+      var w = computeFinalWidth(window.innerWidth, cfg.maxWidth);
+      var anim = animate !== false && !reduced();
+
+      /* Ensure width is already at final w before measuring slide height */
+      if (Math.round(pv.getBoundingClientRect().width) !== w) {
+        pv.classList.add('pv-no-trans');
+        pv.style.width = w + 'px';
+        void pv.offsetWidth;
+        pv.classList.remove('pv-no-trans');
+      }
+
+      /* Capture current in-flight pixels so mid-transition interrupts never jump */
+      var curRect = rectOf(pv);
+      var curImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
+
+      var slideH = slideNaturalHeight(sl, w);
+      var to = measureSettledBox(w, slideH);
+
+      clearSettleTransition();
+
+      if (!anim) {
+        pv.classList.add('pv-no-trans');
+        pv.style.left = to.left + 'px';
+        pv.style.top = to.top + 'px';
+        pv.style.width = to.width + 'px';
+        pv.style.height = to.height + 'px';
+        if (slideH > 0) imgBox.style.height = slideH + 'px';
+        else imgBox.style.height = '';
+        sc.style.overflowY = to.scrollable ? 'auto' : 'hidden';
+        void pv.offsetWidth;
+        pv.classList.remove('pv-no-trans');
+        emit('pt:settle', { animate: false, target: to });
+        return to;
+      }
+
+      /* Park synchronously at current in-flight dimensions, then transition cleanly */
+      pv.classList.add('pv-no-trans');
+      pv.style.left = Math.round(curRect.left) + 'px';
+      pv.style.top = Math.round(curRect.top) + 'px';
+      pv.style.width = Math.round(curRect.width) + 'px';
+      pv.style.height = Math.round(curRect.height) + 'px';
+      if (curImgH > 0) imgBox.style.height = curImgH + 'px';
+      void pv.offsetWidth;
+      pv.classList.remove('pv-no-trans');
+
+      pv.classList.add('pv-settling');
+      pv.style.transition =
+        'top ' + SETTLE_TRANS + ', left ' + SETTLE_TRANS +
+        ', width ' + SETTLE_TRANS + ', height ' + SETTLE_TRANS;
+      imgBox.style.transition = 'height ' + SETTLE_TRANS;
+      sc.style.overflowY = to.scrollable ? 'auto' : 'hidden';
+
+      pv.style.left = to.left + 'px';
+      pv.style.top = to.top + 'px';
+      pv.style.width = to.width + 'px';
+      pv.style.height = to.height + 'px';
+      if (slideH > 0) imgBox.style.height = slideH + 'px';
+
+      settleTimer = setTimeout(clearSettleTransition, SETTLE_MS + 60);
+      emit('pt:settle', { animate: true, target: to });
+      return to;
+    }
+
+    function showMedia(i, animate) {
+      var n = slides.length;
+      if (!n) return;
+      i = Math.max(0, Math.min(n - 1, i));
+      var anim = animate !== false && !reduced();
+
+      if (!anim) {
+        track.style.transition = 'none';
+      } else {
+        track.style.transition = 'transform ' + SETTLE_TRANS;
+      }
+      track.style.transform = 'translateX(' + (-100 * i) + '%)';
+      index = i;
+      if (cur) cur.mi = i;
+      activateVideo(i);
+
+      if (!anim) {
+        void track.offsetWidth;
+        track.style.transition = '';
+      }
+
+      /* Call the unified settle function ONLY when not in a shell animation */
+      if (!animating) {
+        settle(anim);
+      }
+    }
+
+    function stepMedia(d) {
+      var n = slides.length;
+      if (n < 2) return;
+      showMedia((index + d + n) % n, true);
+    }
+
+    /* Swipe left/right on the photo area (phones) */
     var swX = 0, swY = 0, swOn = false;
     imgBox.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse') return;
@@ -270,26 +511,40 @@
       if (!swOn) return;
       swOn = false;
       var dx = e.clientX - swX, dy = e.clientY - swY;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) stepMedia(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && !animating && !busy) {
+        stepMedia(dx < 0 ? 1 : -1);
+      }
     });
 
     function fill(i) {
-      var p = projects[i], card = cur && cur.card, ci = card && card.querySelector('img');
+      var p = projects[i];
+      var card = cur && cur.card;
+      var ci = card && card.querySelector('img');
       var src = p.img || (ci && ci.getAttribute('src')) || '';
-      cur.media = mediaList(p, src);
+      cur.media = buildMediaList(p, src);
       cur.title = p.title || 'Video';
       buildSlides(cur.media);
-      index = 0; cur.mi = 0;
+      index = 0;
+      cur.mi = 0;
       showMedia(0, false);
       body.textContent = '';
-      if (cfg.render) cfg.render(body, p, i, projects.length);
-      else {
+
+      if (cfg.render) {
+        cfg.render(body, p, i, projects.length);
+      } else {
         body.appendChild(el('div', 'pv-eyebrow pv-in', ['PROJECT ' + pad(i + 1) + ' / ' + pad(projects.length), p.meta].filter(Boolean).join('  \u00b7  ')));
-        var h = el('h2', 'pv-title pv-in'); letters(h, p.title || ''); body.appendChild(h);
+        var h = el('h2', 'pv-title pv-in');
+        letters(h, p.title || '');
+        body.appendChild(h);
         if (p.description) body.appendChild(el('p', 'pv-desc pv-in', p.description));
         if ((p.facts || []).length) {
           var fw = el('div', 'pv-facts pv-in');
-          p.facts.forEach(function (f) { var d = el('div', 'pv-fact'); d.appendChild(el('b', null, f.label)); d.appendChild(el('span', null, f.value)); fw.appendChild(d); });
+          p.facts.forEach(function (f) {
+            var d = el('div', 'pv-fact');
+            d.appendChild(el('b', null, f.label));
+            d.appendChild(el('span', null, f.value));
+            fw.appendChild(d);
+          });
           body.appendChild(fw);
         }
         var nav = el('div', 'pv-nav pv-in');
@@ -305,222 +560,387 @@
         }
         body.appendChild(nav);
       }
-      [].forEach.call(body.querySelectorAll('.pv-in'), function (n, k) { n.style.setProperty('--n', k); });
+
+      [].forEach.call(body.querySelectorAll('.pv-in'), function (n, k) {
+        n.style.setProperty('--n', k);
+      });
       pv.setAttribute('aria-label', p.title || 'Project');
     }
 
-    /* final centered box: measured at the final width so the height fits the content */
-    function target() {
-      var vw = window.innerWidth, vh = window.innerHeight, m = vw < 560 ? 12 : 24;
-      var w = Math.min(cfg.maxWidth, vw - m * 2 - 12);
-      pv.style.left = '0px'; pv.style.top = '0px'; pv.style.width = w + 'px'; pv.style.height = 'auto';
-      imgBox.style.transition = 'none';
-      /* the media area is the height of the picture you are about to see,
-         measured at the final width by the one settle function */
-      var wasDeferred = deferSettle; deferSettle = false;
-      if (!settle(false, false)) imgBox.style.height = '';
-      deferSettle = wasDeferred;
-      sc.style.position = 'relative';
-      var natural = sc.offsetHeight + 4;
-      sc.style.position = '';
-      var h = Math.min(natural, vh - m * 2 - 12);
-      return { left: Math.round((vw - w - 12) / 2), top: Math.round((vh - h - 12) / 2), width: w, height: h };
-    }
     function playIn() {
       body.classList.add('show');
-      pv.classList.remove('pv-play'); void pv.offsetWidth; pv.classList.add('pv-play');
-      clearTimeout(playIn.t); playIn.t = setTimeout(function () { pv.classList.remove('pv-play'); }, 1500);
-    }
-    function hideCard(c, v) { if (c) c.style.visibility = v ? 'hidden' : ''; }
-
-    /* ---------- open / close ----------
-       The shell's own rectangle is interpolated (top/left/width/height) from the
-       clicked card's exact border box to the final settled box and back. The
-       media inside is never scaled, stretched or re-fitted: it is laid out at
-       its true natural ratio, so every frame keeps the real aspect.
-       One curve for both directions. */
-
-    var EASE_MS = 400;
-    var EASE_CURVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
-    /* inner controls (divider, footer, arrows, buttons) are hidden while the
-       shell moves and fade in/out on their own 180ms opacity transition */
-    function uiHidden(pv, on) {
-      pv.classList.toggle('morphing', !!on);
+      pv.classList.remove('pv-play');
+      void pv.offsetWidth;
+      pv.classList.add('pv-play');
+      clearTimeout(playInTimer);
+      playInTimer = setTimeout(function () {
+        pv.classList.remove('pv-play');
+      }, 1500);
     }
 
-    /* "rgb(0, 0, 0) 12px 12px 0px 0px" -> { c, x, y }  (hard shadow only) */
-    function parseShadow(s) {
-      if (!s || s === 'none') return null;
-      var m = String(s).match(/^(rgba?\([^)]*\)|#[0-9a-f]+|[a-z]+)\s+(-?[\d.]+)px\s+(-?[\d.]+)px/i)
-           || String(s).match(/^(-?[\d.]+)px\s+(-?[\d.]+)px\s+[\d.]+px(?:\s+[\d.]+px)?\s+(rgba?\([^)]*\)|#[0-9a-f]+|[a-z]+)/i);
-      if (!m) return null;
-      return isNaN(parseFloat(m[1])) ? { c: m[1], x: parseFloat(m[2]), y: parseFloat(m[3]) }
-                                     : { c: m[3], x: parseFloat(m[1]), y: parseFloat(m[2]) };
+    function hideCard(c, v) {
+      if (c) c.style.visibility = v ? 'hidden' : '';
     }
-    function shadowCss(o, k) { return o.c + ' ' + (o.x * k) + 'px ' + (o.y * k) + 'px 0px 0px'; }
 
-    function rectKf(r) { return { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }; }
+    function cardImageHeight(card, cardRect) {
+      if (!card || !cardRect) return 0;
+      var pvCs = getComputedStyle(pv);
+      var pvBorderY = (parseFloat(pvCs.borderTopWidth) || 0) + (parseFloat(pvCs.borderBottomWidth) || 0);
+      var maxInnerH = Math.max(0, Math.round(cardRect.height - pvBorderY));
+      var cardImg = card.querySelector('img');
+      if (cardImg) {
+        var h = Math.round(rectOf(cardImg).height);
+        if (h > 0) return Math.min(h, maxInnerH);
+      }
+      return maxInnerH;
+    }
+
+    function findCardTitle(card) {
+      if (!card) return null;
+      return card.querySelector('[data-pt-title], h1, h2, h3, .card-title, .project-title');
+    }
+
+    function findCardMeta(card, titleEl) {
+      if (!card) return null;
+      var explicit = card.querySelector('[data-pt-meta], .card-meta, .project-meta, .eyebrow');
+      if (explicit) return explicit;
+      if (titleEl && titleEl.previousElementSibling) return titleEl.previousElementSibling;
+      return null;
+    }
+
+    function secondaryBodyNodes() {
+      var out = [];
+      for (var k = 0; k < body.children.length; k++) {
+        var ch = body.children[k];
+        if (ch.classList.contains('pv-title') || ch.classList.contains('pv-eyebrow')) continue;
+        out.push(ch);
+      }
+      return out;
+    }
+
+    function buildTextTransfers(card, cardRect, modalRect, cardImgH, modalImgH, T, direction) {
+      var anims = [];
+      var lockedNodes = [];
+      if (!card || !cardRect || !T) return { anims: anims, lockedNodes: lockedNodes };
+
+      var cardTitle = findCardTitle(card);
+      var modalTitle = body.querySelector('.pv-title');
+      var cardMeta = findCardMeta(card, cardTitle);
+      var modalMeta = body.querySelector('.pv-eyebrow');
+
+      function queueFlip(cardNode, modalNode) {
+        if (!cardNode || !modalNode) return;
+        var cardTextRect = rectOf(cardNode);
+        var modalTextRect = rectOf(modalNode);
+        if (!cardTextRect.width || !modalTextRect.width) return;
+
+        var cardFs = parseFloat(getComputedStyle(cardNode).fontSize) || 16;
+        var modalFs = parseFloat(getComputedStyle(modalNode).fontSize) || 16;
+        var flip = computeTextFlip({
+          cardRect: cardRect,
+          modalRect: modalRect,
+          cardImgH: cardImgH,
+          modalImgH: modalImgH,
+          cardTextRect: cardTextRect,
+          modalTextRect: modalTextRect,
+          cardFontSize: cardFs,
+          modalFontSize: modalFs
+        });
+
+        /* Lock width during morph so text never wraps/reflows mid-flight */
+        lockedNodes.push({
+          node: modalNode,
+          width: modalNode.style.width,
+          maxWidth: modalNode.style.maxWidth,
+          transformOrigin: modalNode.style.transformOrigin
+        });
+        modalNode.style.width = Math.ceil(modalTextRect.width) + 'px';
+        modalNode.style.maxWidth = 'none';
+        modalNode.style.transformOrigin = 'left top';
+
+        var kfCard = { transform: 'translate(' + flip.dx + 'px, ' + flip.dy + 'px) scale(' + flip.scale + ')' };
+        var kfModal = { transform: 'translate(0px, 0px) scale(1)' };
+        var keyframes = direction === 'open' ? [kfCard, kfModal] : [kfModal, kfCard];
+        anims.push(modalNode.animate(keyframes, { duration: T, easing: EASE_CURVE, fill: 'both' }));
+      }
+
+      queueFlip(cardTitle, modalTitle);
+      queueFlip(cardMeta, modalMeta);
+      return { anims: anims, lockedNodes: lockedNodes };
+    }
+
+    function restoreLockedNodes(lockedNodes) {
+      lockedNodes.forEach(function (item) {
+        item.node.style.width = item.width;
+        item.node.style.maxWidth = item.maxWidth;
+        item.node.style.transformOrigin = item.transformOrigin;
+      });
+    }
+
+    function blurInsidePv() {
+      var active = document.activeElement;
+      if (active && pv.contains(active) && active.blur) {
+        try { active.blur(); } catch (x) {}
+      }
+    }
 
     async function open(ref, srcEl) {
       if (busy || isOpen) return Promise.resolve(false);
-      var i = indexOf(ref); if (i < 0) return Promise.resolve(false);
+      var i = indexOf(ref);
+      if (i < 0) return Promise.resolve(false);
+
       busy = true;
+      animating = true;
+      clearSettleTransition();
+
       var card = srcEl || (cfg.cardFor ? cfg.cardFor(i) : null);
       cur = { i: i, card: card, id: projects[i] && projects[i].id };
       returnFocus = document.activeElement;
 
-      /* 1. build the content and settle the layout ONCE, at final size */
-      deferSettle = true;                       /* nothing is measured until the width is final */
       fill(i);
       sc.scrollTop = 0;
       body.classList.remove('show');
       await firstReady();
-      deferSettle = false;
 
-      var to = target();                        /* the true settled box (Last) */
-      var from = card ? rectOf(card) : { left: to.left + to.width / 2, top: to.top + to.height / 2, width: 0, height: 0 };
+      /* Measure target geometry and modal text positions at final width while hidden from paint */
+      var w = computeFinalWidth(window.innerWidth, cfg.maxWidth);
+      pv.classList.add('on', 'pv-no-trans');
+      pv.style.opacity = '0';
+      pv.style.left = '0px';
+      pv.style.top = '0px';
+      pv.style.width = w + 'px';
+      pv.style.height = 'auto';
+      imgBox.style.height = '';
+      void pv.offsetWidth;
 
-      /* the footer keeps its natural height for the whole morph */
-      body.style.height = body.offsetHeight + 'px';
+      var firstSlideH = slideNaturalHeight(slides[index], w);
+      var to = measureSettledBox(w, firstSlideH);
+      var from = card && card.isConnected ? rectOf(card) : null;
 
-      pv.classList.add('on');
-      uiHidden(pv, true);
-      pv.setAttribute('aria-hidden', 'false');
-      dim.classList.add('on', 'pv-anim');
-      sc.style.overflowY = 'hidden';
-
-      /* park the shell on the card, then run the one and only animation */
+      /* Place pv at exact `to` to measure modal text rects & final body height */
       pv.style.left = to.left + 'px';
       pv.style.top = to.top + 'px';
       pv.style.width = to.width + 'px';
       pv.style.height = to.height + 'px';
+      if (to.slideH > 0) imgBox.style.height = to.slideH + 'px';
+      void pv.offsetWidth;
+
+      var finalBodyH = body.offsetHeight;
+      var T = dur(cfg.duration);
+      var fromImgH = from ? cardImageHeight(card, from) : 0;
+      var textTransfer = buildTextTransfers(card, from, to, fromImgH, to.slideH, T, 'open');
+      var hasTextTransfer = textTransfer.anims.length > 0;
+
+      /* Lock body height to its final-width height so copy doesn't reflow during morph */
+      body.style.height = finalBodyH + 'px';
+
+      pv.classList.remove('pv-no-trans');
+      pv.classList.add('morphing', 'ui-hidden');
+      pv.style.opacity = '';
+      pv.setAttribute('aria-hidden', 'false');
+      dim.classList.add('on', 'pv-anim');
+      sc.style.overflowY = 'hidden';
+
       hideCard(card, true);
       emit('pt:open');
 
-      var T = dur(EASE_MS);
-      var a1 = pv.animate([rectKf(from), rectKf(to)], { duration: T, easing: EASE_CURVE, fill: 'both' });
-      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'linear', fill: 'both' });
+      var fromShadow = card ? getComputedStyle(card).boxShadow : '';
+      var toShadow = getComputedStyle(pv).boxShadow;
+      var fromRadius = card ? getComputedStyle(card).borderRadius : '';
+      var toRadius = getComputedStyle(pv).borderRadius;
 
-      /* 2. at ~70% the inner UI is revealed on its own opacity transition */
+      var openStartKf = from ? rectKf(from) : { opacity: 0, transform: 'scale(0.95)' };
+      var openEndKf = from ? rectKf(to) : { opacity: 1, transform: 'scale(1)' };
+      if (from && fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
+        openStartKf.boxShadow = fromShadow;
+        openEndKf.boxShadow = toShadow;
+      }
+      if (from && fromRadius && toRadius) {
+        openStartKf.borderRadius = fromRadius;
+        openEndKf.borderRadius = toRadius;
+      }
+
+      var a1 = pv.animate([openStartKf, openEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      var aImg = (from && to.slideH > 0)
+        ? imgBox.animate([{ height: fromImgH + 'px' }, { height: to.slideH + 'px' }], { duration: T, easing: EASE_CURVE, fill: 'both' })
+        : null;
+      var a2 = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+
+      /* Secondary details (description, facts, buttons) rise and fade in smoothly after title begins gliding */
+      var secondary = secondaryBodyNodes();
+      var secAnims = [];
+      if (T > 0) {
+        if (!hasTextTransfer) {
+          body.classList.remove('show');
+        } else {
+          body.classList.add('show');
+          secondary.forEach(function (node, idx) {
+            var delay = Math.round(T * 0.28) + idx * 35;
+            var durMs = Math.max(120, T - delay);
+            secAnims.push(node.animate(
+              [
+                { opacity: 0, transform: 'translateY(10px)' },
+                { opacity: 1, transform: 'translateY(0px)' }
+              ],
+              { duration: durMs, delay: delay, easing: SETTLE_CURVE, fill: 'both' }
+            ));
+          });
+        }
+      }
+
+      activeAnims = [a1, a2].concat(textTransfer.anims, secAnims);
+      if (aImg) activeAnims.push(aImg);
+
+      /* Reveal arrows (and fallback body if no shared text transfer) smoothly midway through morph */
       var reveal = setTimeout(function () {
         if (!isOpen && !busy) return;
-        uiHidden(pv, false);
+        pv.classList.remove('ui-hidden');
         body.classList.add('show');
-      }, Math.round(T * 0.7));
+      }, Math.round(T * 0.52));
 
       await wait(a1);
       clearTimeout(reveal);
-      a1.cancel(); a2.cancel();
-      dim.classList.remove('pv-anim'); dim.style.opacity = 1;
-      pv.style.left = to.left + 'px'; pv.style.top = to.top + 'px';
-      pv.style.width = to.width + 'px'; pv.style.height = to.height + 'px';
-      sc.style.overflowY = '';
-      uiHidden(pv, false);
+      activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
+      activeAnims = [];
+      restoreLockedNodes(textTransfer.lockedNodes);
+
+      dim.classList.remove('pv-anim');
+      dim.style.opacity = '1';
+
+      pv.classList.remove('morphing', 'ui-hidden');
       body.classList.add('show');
       body.style.height = '';
-      busy = false; isOpen = true;
-      flushSettle();                            /* a picture that finished loading mid-animation */
-      try { (pv.querySelector('.pv-back') || pv).focus({ preventScroll: true }); } catch (x) {}
+
+      animating = false;
+      busy = false;
+      isOpen = true;
+
+      /* Shell width is now final and animation is done: settle ONCE */
+      settle(false);
+
+      try {
+        (pv.querySelector('.pv-back') || pv.querySelector('.pv-close') || pv).focus({ preventScroll: true });
+      } catch (x) {}
       emit('pt:opened');
       return true;
     }
 
     function close() {
       if (!isOpen || busy) return Promise.resolve(false);
-      busy = true; emit('pt:close');
-
-      /* the inner UI fades out over its 180ms transition while the shell is
-         still whole, and the footer keeps its height so nothing collapses */
-      pv.classList.add('closing');
-      /* the caption stays on screen while the sheet shrinks: hiding it first
-         left a black band inside the box for half the close */
-      body.style.height = body.offsetHeight + 'px';
+      busy = true;
+      emit('pt:close');
+      blurInsidePv();
+      pauseVideos();
+      clearSettleTransition();
 
       if (index !== 0 && !reduced()) {
+        pv.classList.add('closing-media');
         showMedia(0, true);
-        return new Promise(function (r) { setTimeout(r, 470); }).then(runClose);
+        return new Promise(function (r) {
+          closeTimer = setTimeout(r, SETTLE_MS + 20);
+        }).then(function () {
+          closeTimer = null;
+          return runClose();
+        });
       }
-      showMedia(0, false);
+
+      if (index !== 0) {
+        showMedia(0, false);
+      }
       return runClose();
     }
 
     function runClose() {
-      sc.style.overflowY = 'hidden';
-      var card = cur && cur.card;
-      var T = dur(EASE_MS);
-      var from = rectOf(pv);                    /* the settled box, right now */
-      /* fresh measurement: the page may have scrolled since the open */
-      var to = card && card.isConnected ? rectOf(card) : null;
-      var extra = [];                           /* animations that run in step with the shell */
-      var fromFrame = rectKf(from), toFrame = to ? rectKf(to) : null;
+      var from = rectOf(pv);
+      var fromImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
+      animating = true;
+      clearSettleTransition();
+      sc.scrollTop = 0;
 
-      if (to) {
-        /* The shell gets narrower, so everything inside it follows the same
-           width ratio on the same curve. Nothing is clipped; nothing keeps
-           its full size. */
-        var s = to.width / from.width;
-        var ib = imgBox.getBoundingClientRect();
-        /* the picture area follows the width instead of keeping a fixed height */
-        imgBox.style.transition = 'none';
-        imgBox.style.height = 'auto';
-        imgBox.style.aspectRatio = ib.width + ' / ' + ib.height;
-        /* the caption keeps its layout width and is scaled by the same ratio
-           (top-left anchored), so it stays inside the shrinking box */
-        var bw = body.getBoundingClientRect().width;
-        body.style.width = bw + 'px';
-        body.style.transformOrigin = '0 0';
-        extra.push(body.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + s + ')' }],
-          { duration: T, easing: EASE_CURVE, fill: 'both' }));
-        /* the arrows shrink away with the picture instead of staying 52px and popping off */
-        [prevBtn, nextBtn].forEach(function (b) {
-          if (!b || b.hidden) return;
-          extra.push(b.animate([{ transform: 'translateY(-50%) scale(1)' }, { transform: 'translateY(-50%) scale(0)' }],
-            { duration: T, easing: EASE_CURVE, fill: 'both' }));
-        });
-        /* outline and shadow travel from the sheet's values to the card's real
-           values (read from the card, including the page zoom), so there is no
-           change of thickness at the handover */
-        var k = card.offsetWidth ? to.width / card.offsetWidth : 1;
-        if (!(k > 0.2 && k < 5)) k = 1;
-        var pcs = getComputedStyle(pv), ccs = getComputedStyle(card);
-        var bFrom = parseFloat(pcs.borderTopWidth), bTo = parseFloat(ccs.borderTopWidth) * k;
-        if (isFinite(bFrom) && isFinite(bTo) && bTo > 0) { fromFrame.borderWidth = bFrom + 'px'; toFrame.borderWidth = bTo + 'px'; }
-        var sFrom = parseShadow(pcs.boxShadow), sTo = parseShadow(ccs.boxShadow);
-        if (sFrom && sTo) { fromFrame.boxShadow = shadowCss(sFrom, 1); toFrame.boxShadow = shadowCss(sTo, k); }
+      var card = cur && cur.card;
+      var T = dur(cfg.duration);
+      var to = card && card.isConnected ? rectOf(card) : null;
+      var toImgH = to ? cardImageHeight(card, to) : 0;
+
+      /* Measure modal title/meta & build seamless reverse FLIP before entering .closing */
+      var textTransfer = buildTextTransfers(card, to, from, toImgH, fromImgH, T, 'close');
+      var hasTextTransfer = textTransfer.anims.length > 0;
+
+      pv.classList.remove('closing-media', 'ui-hidden');
+      pv.classList.add('closing');
+      if (hasTextTransfer) pv.classList.add('closing-text-transfer');
+      sc.style.overflowY = 'hidden';
+
+      /* Preserve body height inside overflow:hidden so text glides cleanly without reflowing */
+      body.style.height = body.offsetHeight + 'px';
+
+      var fromShadow = getComputedStyle(pv).boxShadow;
+      var toShadow = card ? getComputedStyle(card).boxShadow : '';
+      var fromRadius = getComputedStyle(pv).borderRadius;
+      var toRadius = card ? getComputedStyle(card).borderRadius : '';
+
+      var closeStartKf = to ? rectKf(from) : { opacity: 1, transform: 'scale(1)' };
+      var closeEndKf = to ? rectKf(to) : { opacity: 0, transform: 'scale(0.96)' };
+      if (to && fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
+        closeStartKf.boxShadow = fromShadow;
+        closeEndKf.boxShadow = toShadow;
+      }
+      if (to && fromRadius && toRadius) {
+        closeStartKf.borderRadius = fromRadius;
+        closeEndKf.borderRadius = toRadius;
       }
 
-      var a1 = to ? pv.animate([fromFrame, toFrame], { duration: T, easing: EASE_CURVE, fill: 'both' })
-                  : pv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
-      var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'linear', fill: 'both' });
+      var a1 = pv.animate([closeStartKf, closeEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
+      var aImg = (to && fromImgH > 0)
+        ? imgBox.animate([{ height: fromImgH + 'px' }, { height: toImgH + 'px' }], { duration: T, easing: EASE_CURVE, fill: 'both' })
+        : null;
+      var a2 = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
 
-      return Promise.all([wait(a1), wait(a2)]).then(function () {
-        /* hide first, then release: cancelling while still visible flashed the
-           box back to full size for one frame */
-        pv.classList.remove('on', 'closing');
-        uiHidden(pv, false);
-        /* the card comes back in the same frame the sheet goes, and the dim
-           goes with it, so there is no black gap between the two */
+      var secAnims = [];
+      if (T > 0 && hasTextTransfer) {
+        secondaryBodyNodes().forEach(function (node) {
+          secAnims.push(node.animate(
+            [
+              { opacity: 1, transform: 'translateY(0px)' },
+              { opacity: 0, transform: 'translateY(6px)' }
+            ],
+            { duration: Math.round(T * 0.48), easing: 'ease-out', fill: 'both' }
+          ));
+        });
+      }
+
+      activeAnims = [a1, a2].concat(textTransfer.anims, secAnims);
+      if (aImg) activeAnims.push(aImg);
+
+      return Promise.all([wait(a1), wait(a2), wait(aImg)]).then(function () {
+        /* Hide box BEFORE cancelling WAAPI so it never flashes at full size */
+        pv.classList.remove('on', 'closing', 'closing-text-transfer', 'closing-media', 'morphing', 'ui-hidden', 'pv-settling', 'pv-no-trans');
         hideCard(card, false);
         dim.classList.remove('on', 'pv-anim');
-        dim.style.opacity = 0;
-        pv.style.left = to ? to.left + 'px' : '';
-        pv.style.top = to ? to.top + 'px' : '';
-        pv.style.width = to ? to.width + 'px' : '';
-        pv.style.height = to ? to.height + 'px' : '';
-        a1.cancel(); a2.cancel();
-        extra.forEach(function (x) { x.cancel(); });
-        imgBox.style.aspectRatio = '';
+        dim.style.opacity = '';
+
+        pv.style.left = '';
+        pv.style.top = '';
+        pv.style.width = '';
+        pv.style.height = '';
+        pv.style.transition = '';
         imgBox.style.height = '';
         imgBox.style.transition = '';
-        body.style.width = '';
-        body.style.transformOrigin = '';
+
+        activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
+        activeAnims = [];
+        restoreLockedNodes(textTransfer.lockedNodes);
+
         body.style.height = '';
         sc.scrollTop = 0;
-        blankEmbeds();
         sc.style.overflowY = '';
+        blankEmbeds();
         pv.setAttribute('aria-hidden', 'true');
-        busy = false; isOpen = false;
+
+        animating = false;
+        busy = false;
+        isOpen = false;
+
         var fx = card || returnFocus;
         try { if (fx && fx.focus) fx.focus({ preventScroll: true }); } catch (x) {}
         emit('pt:closed');
@@ -529,40 +949,44 @@
       });
     }
 
-    /* next / previous project: same box, new content, short crossfade */
+    /* Next / previous project: same box, crossfade content, smooth settle */
     function go(delta) {
       if (!isOpen || busy || projects.length < 2) return Promise.resolve(false);
       busy = true;
+      animating = true;
+      clearSettleTransition();
+
       var i = (cur.i + delta + projects.length) % projects.length;
       var fo = body.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(110), easing: 'linear', fill: 'forwards' });
+      activeAnims = [fo];
+
       return wait(fo).then(function () {
+        activeAnims = [];
+        pauseVideos();
+        blankEmbeds();
         hideCard(cur.card, false);
         cur.i = i;
         cur.card = cfg.cardFor ? cfg.cardFor(i) : null;
         hideCard(cur.card, true);
+
         body.style.height = body.offsetHeight + 'px';
         body.classList.remove('show');
         fo.cancel();
-        deferSettle = true;
+
         fill(i);
         sc.scrollTop = 0;
+
         return firstReady().then(function () {
-          deferSettle = false;
-          body.style.height = '';               /* the old caption's height must not leak into the new box */
-          var to = target();
-          pv.style.transition = 'none';
-          pv.style.left = to.left + 'px';
-          pv.style.top = to.top + 'px';
-          pv.style.width = to.width + 'px';
-          pv.style.height = to.height + 'px';
-          void pv.offsetWidth;
           body.style.height = '';
+          animating = false;
           busy = false;
-          flushSettle();
+          settle(true);
           playIn();
           emit('pt:change');
           if (cfg.onChange) cfg.onChange(projects[i], i);
-          try { (pv.querySelector('.pv-next') || pv.querySelector('.pv-back')).focus({ preventScroll: true }); } catch (x) {}
+          try {
+            (pv.querySelector('.pv-body .pv-next') || pv.querySelector('.pv-back') || pv.querySelector('.pv-close') || pv).focus({ preventScroll: true });
+          } catch (x) {}
           return true;
         });
       });
@@ -570,45 +994,117 @@
 
     function bind(cards, opt) {
       [].forEach.call(cards, function (c, i) {
-        if (c._ptClick) { c.removeEventListener('click', c._ptClick); c.removeEventListener('keydown', c._ptKey); }
+        if (c._ptClick) {
+          c.removeEventListener('click', c._ptClick);
+          c.removeEventListener('keydown', c._ptKey);
+        }
         c.setAttribute('data-pt-card', '');
         if (!c.hasAttribute('tabindex')) c.setAttribute('tabindex', '0');
         if (!c.hasAttribute('role')) c.setAttribute('role', 'button');
-        c._ptClick = function (e) { e.preventDefault(); if (opt && opt.onRequestOpen) opt.onRequestOpen(i, c, e); else open(i, c); };
-        c._ptKey = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } };
-        c.addEventListener('click', c._ptClick); c.addEventListener('keydown', c._ptKey);
+        c._ptClick = function (e) {
+          e.preventDefault();
+          if (opt && opt.onRequestOpen) opt.onRequestOpen(i, c, e);
+          else open(i, c);
+        };
+        c._ptKey = function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            c.click();
+          }
+        };
+        c.addEventListener('click', c._ptClick);
+        c.addEventListener('keydown', c._ptKey);
       });
     }
+
     function onKey(e) {
       if (!isOpen && !busy) return;
-      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!busy) requestBack(); }
-      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) { e.stopImmediatePropagation(); if (!busy) stepMedia(e.key === 'ArrowRight' ? 1 : -1); }
-      else if (e.key === 'Tab' && isOpen) {
-        var f = [].slice.call(pv.querySelectorAll('button, a[href], [tabindex="0"]')); if (!f.length) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!busy && !animating) requestBack();
+      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && isOpen) {
+        var tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        e.stopImmediatePropagation();
+        if (!busy && !animating) stepMedia(e.key === 'ArrowRight' ? 1 : -1);
+      } else if (e.key === 'Tab' && isOpen) {
+        var f = [].slice.call(pv.querySelectorAll('button:not([hidden]), a[href], [tabindex="0"]'));
+        if (!f.length) return;
         var a = f[0], z = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
-        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+        if (e.shiftKey && document.activeElement === a) {
+          e.preventDefault();
+          z.focus();
+        } else if (!e.shiftKey && document.activeElement === z) {
+          e.preventDefault();
+          a.focus();
+        }
       }
     }
-    document.addEventListener('keydown', onKey, true);
-    dim.addEventListener('click', function () { if (isOpen && !busy) requestBack(); });
-    window.addEventListener('resize', function () {
-      if (!isOpen || busy) return;
-      fitMedia();
-      var e = px(target());
-      pv.style.left = e.left; pv.style.top = e.top; pv.style.width = e.width; pv.style.height = e.height;
-    });
 
-    function setProjects(list) { projects = (Array.isArray(list) ? list : (list && list.projects) || []).filter(function (p) { return p && p.id; }); }
+    function onResize() {
+      if (!isOpen || busy || animating) return;
+      settle(false);
+    }
+
+    function onDimClick() {
+      if (isOpen && !busy && !animating) requestBack();
+    }
+
+    document.addEventListener('keydown', onKey, true);
+    dim.addEventListener('click', onDimClick);
+    window.addEventListener('resize', onResize);
+
+    function setProjects(list) {
+      projects = (Array.isArray(list) ? list : (list && list.projects) || []).filter(function (p) { return p && p.id; });
+    }
     setProjects(opts.projects);
+
     var ready = Promise.resolve();
-    if (opts.url) ready = fetch(opts.url).then(function (r) { return r.json(); }).then(setProjects);
+    if (opts.url) {
+      ready = fetch(opts.url).then(function (r) { return r.json(); }).then(setProjects);
+    }
+
+    function destroy() {
+      document.removeEventListener('keydown', onKey, true);
+      dim.removeEventListener('click', onDimClick);
+      window.removeEventListener('resize', onResize);
+      clearSettleTransition();
+      if (closeTimer) clearTimeout(closeTimer);
+      if (playInTimer) clearTimeout(playInTimer);
+      activeAnims.forEach(function (a) { try { a.cancel(); } catch (x) {} });
+      activeAnims = [];
+      if (cur && cur.card) hideCard(cur.card, false);
+      pv.remove();
+      dim.remove();
+    }
 
     return {
-      ready: ready, open: open, close: close, go: go, bind: bind, setProjects: setProjects,
-      list: function () { return projects.slice(); }, isOpen: function () { return isOpen; },
-      destroy: function () { document.removeEventListener('keydown', onKey, true); pv.remove(); dim.remove(); }
+      ready: ready,
+      open: open,
+      close: close,
+      go: go,
+      stepMedia: stepMedia,
+      showMedia: showMedia,
+      settle: settle,
+      bind: bind,
+      setProjects: setProjects,
+      list: function () { return projects.slice(); },
+      isOpen: function () { return isOpen; },
+      isAnimating: function () { return animating; },
+      getSettleCount: function () { return settleCalls; },
+      getElements: function () { return { dim: dim, pv: pv, scroll: sc, imgBox: imgBox, track: track, body: body, prevBtn: prevBtn, nextBtn: nextBtn }; },
+      destroy: destroy
     };
   }
-  return { create: create };
+
+  return {
+    create: create,
+    _internal: {
+      buildMediaList: buildMediaList,
+      computeFinalWidth: computeFinalWidth,
+      computeBoxGeometry: computeBoxGeometry,
+      computeTextFlip: computeTextFlip
+    }
+  };
 });
