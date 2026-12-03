@@ -587,7 +587,7 @@
     else root.style.removeProperty('--ld-font-main');
     if (LF.caption) root.style.setProperty('--ld-font-caption', '"' + LF.caption + '", "Edit Undo", monospace');
     else root.style.removeProperty('--ld-font-caption');
-    var CF = CURSOR_FONTS[LD.cursorFont || 'sans'] || CURSOR_FONTS.sans;
+    var CF = CURSOR_FONTS[LD.cursorFont || 'editundo'] || CURSOR_FONTS.sans;
     root.style.setProperty('--cur-font', CF.css);
     root.style.setProperty('--cur-size', CF.size);
     root.style.setProperty('--cur-weight', CF.weight);
@@ -1414,7 +1414,7 @@
     if (!ldCursorBound && !TOUCH) {
       ldCursorBound = true;
       function moveCursor(x, y) {
-        var tf = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+        var tf = 'translate3d(' + x + 'px,' + y + 'px,0)';
         if (gCur) gCur.style.transform = tf;
         if (gTxt) gTxt.style.transform = tf;
       }
@@ -3126,7 +3126,7 @@
           section(body, 'Extras');
           body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
           body.appendChild(fText('Cursor text (whole site)', L.cursorLabel, function (v) { L.cursorLabel = v; chg(); }, { ph: 'HIRE' }));
-          body.appendChild(fSelect('Cursor cube font', Object.keys(CURSOR_FONTS).map(function (k) { return [k, CURSOR_FONTS[k].name]; }), L.cursorFont || 'sans', function (v) {
+          body.appendChild(fSelect('Cursor cube font', Object.keys(CURSOR_FONTS).map(function (k) { return [k, CURSOR_FONTS[k].name]; }), L.cursorFont || 'editundo', function (v) {
             L.cursorFont = v; chg(); renderInspector();
           }));
           body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));

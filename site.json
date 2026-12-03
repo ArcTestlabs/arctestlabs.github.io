@@ -195,7 +195,7 @@
     },
     "customCursor": true,
     "cursorLabel": "GO",
-    "cursorFont": "sans",
+    "cursorFont": "editundo",
     "buttons": [
       {
         "id": "shop-entry",
