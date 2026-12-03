@@ -4,12 +4,13 @@
   "bio": "What you do, in one short line.",
   "logo": "",
   "banner": "images/banner-mwqf5br8.jpg",
-  "footer": "\u00a9 2025 Arc testlabs",
+  "footer": "© 2025 Arc testlabs",
   "show": {
     "banner": true,
     "logo": false,
     "name": false,
-    "bio": false
+    "bio": false,
+    "footer": true
   },
   "fontFile": "",
   "buttons": [
@@ -206,8 +207,8 @@
         "action": "shop",
         "pageId": "",
         "placement": "below",
-        "dir": "up",
-        "anim": "up",
+        "dir": "down",
+        "anim": "down",
         "url": "",
         "openTarget": "panel",
         "bg": "",
@@ -228,7 +229,7 @@
     "tickerEverywhere": false,
     "tickerSpeed": 40,
     "tickerReverse": false,
-    "tickerText": "Testlabs   \u25c6   Monochrome   \u25c6   Contrast   \u25c6   Visual   \u25c6   Credit",
+    "tickerText": "Testlabs   ◆   Monochrome   ◆   Contrast   ◆   Visual   ◆   Credit",
     "tickerWords": [
       "Testlabs",
       "Work",
@@ -275,6 +276,38 @@
       "url": ""
     }
   },
+  "shop": {
+    "kicker": "",
+    "title": "The Shop",
+    "intro": "",
+    "backLabel": "Back",
+    "font": "",
+    "scale": 110,
+    "transitionDir": "down",
+    "bg": "#0e0e0e",
+    "fg": "#d9d9d9",
+    "cardBg": "#181818",
+    "muted": "#a6a6a6",
+    "line": "#d9d9d9",
+    "buttons": [],
+    "items": [
+      {
+        "id": "shop-item-1",
+        "title": "ENTER THE SHOP",
+        "tag": "01",
+        "description": "",
+        "image": "",
+        "url": "",
+        "ctaLabel": "",
+        "openTarget": "panel",
+        "bg": "#181818",
+        "fg": "#d9d9d9",
+        "border": "#d9d9d9"
+      }
+    ],
+    "showFooter": false
+  },
+  "customPages": [],
   "projects": {
     "items": [
       {
@@ -282,7 +315,7 @@
         "image": "images/project-mx2paro7.jpg",
         "video": "",
         "title": "Credit is art",
-        "meta": "2026 \u00b7 Uncredited collab",
+        "meta": "2026 · Uncredited collab",
         "url": "",
         "media": [
           {
@@ -305,7 +338,8 @@
           "metaFg": "",
           "titleFg": "#df3649",
           "nextBg": "#2b2b2b",
-          "closeFg": ""
+          "closeFg": "",
+          "title": "#df3649"
         }
       },
       {
@@ -331,7 +365,7 @@
         "image": "images/project-mx495hq4.jpg",
         "video": "",
         "title": "Prismarine",
-        "meta": "2026 \u00b7 Arc story",
+        "meta": "2026 · Arc story",
         "url": "",
         "media": [
           {
@@ -358,7 +392,11 @@
           "cardTitleFg": "",
           "cardMetaFg": "",
           "cardBorder": "",
-          "dotFg": "#e28ace"
+          "dotFg": "#e28ace",
+          "line": "#d9d9d9",
+          "title": "#e18cd0",
+          "desc": "#d9d9d9",
+          "meta": "#d9d9d9"
         }
       },
       {
@@ -381,36 +419,5 @@
       }
     ],
     "openStyle": "sheet"
-  },
-  "shop": {
-    "kicker": "",
-    "title": "The Shop",
-    "intro": "",
-    "backLabel": "Back",
-    "font": "",
-    "scale": 140,
-    "transitionDir": "up",
-    "bg": "#0e0e0e",
-    "fg": "#d9d9d9",
-    "cardBg": "#181818",
-    "muted": "#a6a6a6",
-    "line": "#d9d9d9",
-    "buttons": [],
-    "items": [
-      {
-        "id": "shop-item-1",
-        "title": "ENTER THE SHOP",
-        "tag": "01",
-        "description": "",
-        "image": "",
-        "url": "",
-        "ctaLabel": "",
-        "openTarget": "panel",
-        "bg": "#181818",
-        "fg": "#d9d9d9",
-        "border": "#d9d9d9"
-      }
-    ]
-  },
-  "customPages": []
+  }
 }
