@@ -1958,17 +1958,22 @@ html, body { overscroll-behavior: none; }
 /* The cursor is TWO sibling layers, never parent and child: a mixed element
    cannot have a readable label inside it, because the child inherits the blend.
    .ld-cur    = the box (background, border, shadow, blend)
-   .ld-cur-txt = the label (text only, own blend) */
+   .ld-cur-txt = the label (text only, own blend)
+
+   THE BOX IS SIZED WITH width/height, NEVER WITH `scale`. The script moves both
+   layers by writing `transform: translate3d(x, y, 0)`, and the individual
+   `scale` property is applied OUTSIDE that transform — so a `scale: .2` box
+   only travels 20% of the pointer's distance and the cursor crawls away from
+   the mouse. Changing width/height instead leaves the movement 1:1, and the
+   dot still grows into the 70px cube. */
 .ld-cur {
   position: fixed;
   left: 0;
   top: 0;
-  width: 70px;
-  height: 70px;
-  margin: -35px 0 0 -35px;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
   box-sizing: border-box;
-  transform-origin: center;
-  scale: 0.2;
   background: var(--cur-bg, #fff);
   border: var(--cur-border, none);
   box-shadow: var(--cur-shadow, none);
@@ -1976,38 +1981,41 @@ html, body { overscroll-behavior: none; }
   pointer-events: none;
   z-index: 99;
   display: none;
-  transition: scale .2s cubic-bezier(.22, .61, .36, 1), background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+  transition: width .2s, height .2s, background-color .2s, border-color .2s, box-shadow .2s;
 }
-.ld-cur.big { scale: 1; }
+.ld-cur.big { width: 70px; height: 70px; margin: -35px 0 0 -35px; }
 
 .ld-cur-txt {
   position: fixed;
   left: 0;
   top: 0;
+  /* same box as the grown cursor, so the text sits dead centre on the
+     pointer: a 0x0 grid would start the text AT the point instead. */
   width: 70px;
   height: 70px;
   margin: -35px 0 0 -35px;
-  transform-origin: center;
-  scale: 0.78;
   display: none;
   place-items: center;
   text-align: center;
-  padding: 4px;
   pointer-events: none;
   z-index: 100;
   white-space: nowrap;
   color: var(--cur-text, #fff);
   mix-blend-mode: var(--cur-text-blend, difference);
-  font-family: var(--cur-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
-  font-size: var(--cur-size, 12px);
-  font-weight: var(--cur-weight, 700);
-  letter-spacing: var(--cur-track, .06em);
+  /* The label is never scaled and never tracked. A pixel face re-sampled by a
+     fractional `scale` or a fractional `letter-spacing` loses its square
+     pixels and reads soft/rounded — so it is drawn at its own size, and the
+     fallback is the page's heading face rather than a system sans. */
+  font-family: var(--cur-font, var(--font-head));
+  font-size: var(--cur-size, 15px);
+  font-weight: var(--cur-weight, 400);
+  letter-spacing: 0;
   text-transform: uppercase;
   line-height: 1;
   opacity: 0;
-  transition: opacity .16s ease, scale .2s cubic-bezier(.22, .61, .36, 1), color .18s ease;
+  transition: opacity .2s ease, color .2s ease;
 }
-.ld-cur-txt.big { opacity: 1; scale: 1; }
+.ld-cur-txt.big { opacity: 1; }
 
 @media (pointer: fine) {
   .ld-cur { display: block; }
