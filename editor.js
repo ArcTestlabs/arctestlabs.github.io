@@ -197,7 +197,8 @@
     sans: { name: 'Clean Sans (sharp)', css: SYS, size: '12px', weight: '700', track: '.06em' },
     dmmono: { name: 'DM Mono (crisp)', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace', size: '12px', weight: '500', track: '.05em' },
     silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', size: '12px', weight: '700', track: '.04em' },
-    editundo: { name: 'Edit Undo', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '15px', weight: '400', track: '.02em' }
+    /* grid:true = the size is snapped to the font's pixel grid at runtime, so it is razor sharp */
+    editundo: { name: 'Edit Undo (crisp, on its pixel grid)', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '14px', weight: '400', track: '0', grid: true }
   };
   var ICONS = {
     up: '<path d="M5 15l7-7 7 7"/>',
@@ -1329,14 +1330,44 @@
     }
   }
 
+  /* ---- the label: sized on the font's pixel grid, placed on whole device pixels ----
+     It is never scaled: scaling a layer that holds text is what made it blurry.
+     The cube grows (width/height); the text just fades in once there is room. */
+  var curKey = '', curMoved = false;
+  function curFit(text) {
+    if (!gTxt) return;
+    var LD = S.landing || DEFAULT.landing;
+    var CF = CURSOR_FONTS[LD.cursorFont || 'sans'] || CURSOR_FONTS.sans;
+    var dpr = window.devicePixelRatio || 1, box = 72;
+    gTxt.textContent = '';
+    var sp = document.createElement('span');
+    sp.textContent = text;
+    gTxt.appendChild(sp);
+    gTxt.style.paddingLeft = '0px';
+    if (CF.grid) {
+      var U = 1000 / 72, k = Math.max(1, Math.floor(28 * dpr / U));
+      for (; k >= 1; k--) {
+        gTxt.style.fontSize = (k * U / dpr) + 'px';
+        if (sp.getBoundingClientRect().width <= box - 10) break;
+      }
+      if (k < 1) gTxt.style.fontSize = (U / dpr) + 'px';
+    } else {
+      gTxt.style.fontSize = '';
+    }
+    var w = sp.getBoundingClientRect().width;
+    gTxt.style.paddingLeft = (Math.round(Math.max(0, (box - w) / 2) * dpr) / dpr) + 'px';
+  }
+
   function showCursorTarget(t) {
     if (!gCur) return;
+    var key = t ? (t.style + '|' + (t.label || '')) : '';
+    if (key === curKey) return;
+    curKey = key;
     paintCursor(t);
     gCur.classList.toggle('big', !!t);
     if (gTxt) {
-      var text = t ? (t.label || '') : '';
-      gTxt.textContent = text;
-      gTxt.classList.toggle('big', !!t && !!text);
+      if (t && t.label && gTxt._t !== t.label) { gTxt._t = t.label; curFit(t.label); }
+      gTxt.classList.toggle('big', !!t && !!t.label);
     }
   }
 
@@ -1355,7 +1386,9 @@
       gTxt = h('div', { class: 'ld-cur-txt', 'aria-hidden': 'true' });
       document.body.appendChild(gTxt);
       paintCursor(null);
+      if (curMoved) gCur.classList.add('on');
     }
+    curKey = ''; if (gTxt) gTxt._t = null;      /* a font change must re-fit the label */
     gCur.style.display = editing ? 'none' : '';
     if (gTxt) gTxt.style.display = editing ? 'none' : '';
     document.documentElement.classList.add('ld-has-cursor');
@@ -1413,10 +1446,19 @@
     }
     if (!ldCursorBound && !TOUCH) {
       ldCursorBound = true;
-      function moveCursor(x, y) {
-        var tf = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
-        if (gCur) gCur.style.transform = tf;
+      /* one write per frame, on whole device pixels, both layers together */
+      var cx = 0, cy = 0, curRaf = 0;
+      function applyCursor() {
+        curRaf = 0;
+        var d = window.devicePixelRatio || 1;
+        var tf = 'translate3d(' + (Math.round(cx * d) / d) + 'px,' + (Math.round(cy * d) / d) + 'px,0)';
+        if (gCur) { gCur.style.transform = tf; if (!curMoved) gCur.classList.add('on'); }
         if (gTxt) gTxt.style.transform = tf;
+        curMoved = true;
+      }
+      function moveCursor(x, y) {
+        cx = x; cy = y;
+        if (!curRaf) curRaf = requestAnimationFrame(applyCursor);
       }
       document.addEventListener('pointermove', function (e) {
         moveCursor(e.clientX, e.clientY);
@@ -4558,4 +4600,142 @@
   }
 
 
+})();
+/* ======================================================================
+   PIXEL SNAP — keeps the Edit Undo font razor sharp everywhere.
+
+   Edit Undo is drawn on a grid: one font pixel is 72/1000 of the font size.
+   The page sizes text fluidly (vw, clamp, zoom, device pixel ratio), so a font
+   pixel usually lands on a fraction of a screen pixel and every edge is
+   smeared. This measures the real on-screen scale of each piece of Edit Undo
+   text and nudges its size to the nearest size where a font pixel is a whole
+   number of screen pixels. Hard text shadows and letter spacing are rounded to
+   whole screen pixels too. It re-runs when the page is redrawn or resized.
+   Switch it off for testing with:  window.__pixelSnap.off()
+   ====================================================================== */
+(function () {
+  'use strict';
+  var U = 1000 / 72;                       /* screen px per font pixel at "1 step" */
+  var FAM = /edit undo/i;
+  var SKIP = '.ld-cur, .ld-cur-txt, #ui, .chrome';
+  var enabled = true, timer = 0, ob = null, busy = false;
+
+  function hasText(el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) return true;
+    return false;
+  }
+  function nearestK(D) {
+    var lo = Math.max(1, Math.floor(D / U)), hi = lo + 1;
+    return Math.abs(Math.log((lo * U) / D)) <= Math.abs(Math.log((hi * U) / D)) ? lo : hi;
+  }
+  function wholePx(v, s) {                  /* round a css px length to whole screen pixels */
+    if (!v) return 0;
+    var r = Math.round(Math.abs(v) * s);
+    return (v < 0 ? -1 : 1) * Math.max(1, r) / s;
+  }
+  /* the page is scaled with CSS zoom in places: multiply the zoom of the element and all its parents */
+  function effZoom(el) {
+    var z = 1, seen = false;
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var v = parseFloat(getComputedStyle(n).zoom);
+      if (v > 0) { z *= v; seen = true; }
+    }
+    return seen ? z : 0;
+  }
+  function restore(list) {
+    list.forEach(function (el) {
+      var o = el.__snap; if (!o) return;
+      if (el.style.fontSize === o.fs1) el.style.fontSize = o.fs0;
+      if (el.style.textShadow === o.ts1) el.style.textShadow = o.ts0;
+      if (el.style.letterSpacing === o.ls1) el.style.letterSpacing = o.ls0;
+      el.__snap = null;
+    });
+  }
+
+  function pass() {
+    timer = 0;
+    if (busy) return;
+    busy = true;
+    if (ob) ob.disconnect();
+    try {
+      var dpr = window.devicePixelRatio || 1;
+      var all = document.body.querySelectorAll('*'), list = [];
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (el.closest && el.closest(SKIP)) continue;
+        if (hasText(el)) list.push(el);
+      }
+      restore(list);
+      if (!enabled) return;
+      var jobs = [];
+      list.forEach(function (el) {
+        var cs = getComputedStyle(el);
+        if (!FAM.test(cs.fontFamily)) return;
+        var ow = el.offsetWidth, r = el.getBoundingClientRect();
+        if (!ow || !r.width) return;
+        var z = effZoom(el);
+        if (!z) z = r.width / ow;                 /* browsers without a readable zoom */
+        if (!(z > 0.2 && z < 6)) return;
+        var s = z * dpr, fs = parseFloat(cs.fontSize);
+        if (!(fs > 0)) return;
+        var job = { el: el, fs: (nearestK(fs * s) * U / s) };
+        var ts = cs.textShadow;
+        if (ts && ts !== 'none') {
+          job.ts = ts.replace(/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/g, function (m, x, y, b) {
+            return wholePx(parseFloat(x), s) + 'px ' + wholePx(parseFloat(y), s) + 'px ' + b + 'px';
+          });
+        }
+        var ls = parseFloat(cs.letterSpacing);
+        if (isFinite(ls) && ls !== 0) job.ls = wholePx(ls, s) + 'px';
+        jobs.push(job);
+      });
+      jobs.forEach(function (j) {
+        var el = j.el, o = { fs0: el.style.fontSize, ts0: el.style.textShadow, ls0: el.style.letterSpacing };
+        el.style.fontSize = j.fs + 'px'; o.fs1 = el.style.fontSize;
+        if (j.ts) { el.style.textShadow = j.ts; o.ts1 = el.style.textShadow; }
+        if (j.ls) { el.style.letterSpacing = j.ls; o.ls1 = el.style.letterSpacing; }
+        el.__snap = o;
+      });
+    } finally {
+      busy = false;
+      watch();
+    }
+  }
+
+  function schedule() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () { requestAnimationFrame(pass); }, 90);
+  }
+
+  function watch() {
+    if (!window.MutationObserver) return;
+    if (!ob) {
+      ob = new MutationObserver(function (list) {
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i].target;
+          var node = t.nodeType === 1 ? t : t.parentElement;
+          if (node && node.closest && node.closest(SKIP)) continue;
+          schedule();
+          return;
+        }
+      });
+    }
+    ob.observe(document.body, { childList: true, subtree: true, characterData: true });
+    ob.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-view'] });
+  }
+
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', schedule);
+  if (document.fonts) {
+    if (document.fonts.ready) document.fonts.ready.then(schedule);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', schedule);
+  }
+  schedule();
+  watch();
+
+  window.__pixelSnap = {
+    run: pass,
+    off: function () { enabled = false; pass(); },
+    on: function () { enabled = true; pass(); }
+  };
 })();
