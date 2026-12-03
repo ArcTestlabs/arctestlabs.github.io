@@ -4,7 +4,7 @@
   "bio": "What you do, in one short line.",
   "logo": "",
   "banner": "images/banner-mwqf5br8.jpg",
-  "footer": "© 2025 Arc testlabs",
+  "footer": "\u00a9 2025 Arc testlabs",
   "show": {
     "banner": true,
     "logo": false,
@@ -195,7 +195,7 @@
     },
     "customCursor": true,
     "cursorLabel": "GO",
-    "cursorFont": "editundo",
+    "cursorFont": "sans",
     "buttons": [
       {
         "id": "shop-entry",
@@ -228,7 +228,7 @@
     "tickerEverywhere": false,
     "tickerSpeed": 40,
     "tickerReverse": false,
-    "tickerText": "Testlabs   ◆   Monochrome   ◆   Contrast   ◆   Visual   ◆   Credit",
+    "tickerText": "Testlabs   \u25c6   Monochrome   \u25c6   Contrast   \u25c6   Visual   \u25c6   Credit",
     "tickerWords": [
       "Testlabs",
       "Work",
@@ -282,7 +282,7 @@
         "image": "images/project-mx2paro7.jpg",
         "video": "",
         "title": "Credit is art",
-        "meta": "2026 · Uncredited collab",
+        "meta": "2026 \u00b7 Uncredited collab",
         "url": "",
         "media": [
           {
@@ -331,7 +331,7 @@
         "image": "images/project-mx495hq4.jpg",
         "video": "",
         "title": "Prismarine",
-        "meta": "2026 · Arc story",
+        "meta": "2026 \u00b7 Arc story",
         "url": "",
         "media": [
           {

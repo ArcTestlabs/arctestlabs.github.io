@@ -1963,10 +1963,12 @@ html, body { overscroll-behavior: none; }
   position: fixed;
   left: 0;
   top: 0;
-  width: 14px;
-  height: 14px;
-  translate: -50% -50%;                 /* centred on the pointer at every size */
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
   box-sizing: border-box;
+  transform-origin: center;
+  scale: 0.2;
   background: var(--cur-bg, #fff);
   border: var(--cur-border, none);
   box-shadow: var(--cur-shadow, none);
@@ -1974,36 +1976,26 @@ html, body { overscroll-behavior: none; }
   pointer-events: none;
   z-index: 99;
   display: none;
-  opacity: 0;
-  /* shrinking is quick, growing is a soft expo-out */
-  transition: width .22s cubic-bezier(.4, 0, .2, 1), height .22s cubic-bezier(.4, 0, .2, 1),
-              background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .12s linear;
+  transition: scale .2s cubic-bezier(.22, .61, .36, 1), background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.ld-cur.on { opacity: 1; }
-.ld-cur.big {
-  width: 72px;
-  height: 72px;
-  transition: width .36s cubic-bezier(.16, 1, .3, 1), height .36s cubic-bezier(.16, 1, .3, 1),
-              background-color .18s ease, border-color .18s ease, box-shadow .18s ease, opacity .12s linear;
-}
+.ld-cur.big { scale: 1; }
 
-/* The label is never scaled. The cube grows; the text fades in once there is room.
-   Its size and position are set in whole device pixels from the script. */
 .ld-cur-txt {
   position: fixed;
   left: 0;
   top: 0;
-  width: 72px;
-  height: 72px;
-  margin: -36px 0 0 -36px;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  transform-origin: center;
+  scale: 0.78;
   display: none;
-  overflow: hidden;
-  white-space: nowrap;
-  text-align: left;
-  line-height: 72px;
-  padding-left: 0;
+  place-items: center;
+  text-align: center;
+  padding: 4px;
   pointer-events: none;
   z-index: 100;
+  white-space: nowrap;
   color: var(--cur-text, #fff);
   mix-blend-mode: var(--cur-text-blend, difference);
   font-family: var(--cur-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
@@ -2011,15 +2003,15 @@ html, body { overscroll-behavior: none; }
   font-weight: var(--cur-weight, 700);
   letter-spacing: var(--cur-track, .06em);
   text-transform: uppercase;
-  -webkit-font-smoothing: antialiased;
+  line-height: 1;
   opacity: 0;
-  transition: opacity .08s linear;
+  transition: opacity .16s ease, scale .2s cubic-bezier(.22, .61, .36, 1), color .18s ease;
 }
-.ld-cur-txt.big { opacity: 1; transition: opacity .14s ease .14s; }
+.ld-cur-txt.big { opacity: 1; scale: 1; }
 
 @media (pointer: fine) {
   .ld-cur { display: block; }
-  .ld-cur-txt { display: block; }
+  .ld-cur-txt { display: grid; }
   .ld-card { cursor: none; }
 }
 
