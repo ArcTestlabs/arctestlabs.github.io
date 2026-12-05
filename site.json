@@ -293,10 +293,10 @@
     "items": [
       {
         "id": "shop-item-1",
-        "title": "ENTER THE SHOP",
-        "tag": "01",
+        "title": "Prismarine",
+        "tag": "ARC story",
         "description": "",
-        "image": "",
+        "image": "images/card-mx9tsbdx.jpg",
         "url": "",
         "ctaLabel": "",
         "openTarget": "panel",
