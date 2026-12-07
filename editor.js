@@ -638,16 +638,36 @@
     root.setAttribute('data-slide', L.slideMode || 'slide');
 
     /* One back button everywhere: the shop's labelled pill or the plain arrow.
-       CSS reads data-back; the label lives in the button itself. */
-    var backStyle = L.backStyle === 'arrow' ? 'arrow' : 'pill';
-    root.setAttribute('data-back', backStyle);
-    var backBtn = document.getElementById('to-choose');
-    if (backBtn) {
-      var backLbl = backBtn.querySelector('.back-label');
-      var backText = (L.backLabel || '').trim() || 'Back';
-      if (backLbl && backLbl.textContent !== backText) backLbl.textContent = backText;
-      var backAria = backStyle === 'pill' ? backText + ' — back to the home screen' : 'Back to the choose screen';
-      if (backBtn.getAttribute('aria-label') !== backAria) backBtn.setAttribute('aria-label', backAria);
+       The button lives inside each screen, so it slides in with that screen
+       (see syncViewBack just below); CSS reads data-back for its style. */
+    root.setAttribute('data-back', L.backStyle === 'arrow' ? 'arrow' : 'pill');
+    syncViewBack('view-work');
+    syncViewBack('view-network');
+  }
+
+  /* Build (once) the back button of a screen and keep its label in step.
+     It is inserted INSIDE the screen section, exactly like the shop's own
+     button, so the router's slide transform carries it along. When the screen
+     settles the router clears that transform and the fixed button is pinned to
+     the window again — the same life the shop button has. */
+  function syncViewBack(viewId) {
+    var view = document.getElementById(viewId);
+    if (!view) return;
+    var btn = view.querySelector(':scope > .shop-back');
+    if (!btn) {
+      btn = h('button', { class: 'shop-back', type: 'button' });
+      btn.addEventListener('click', function () {
+        if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
+      });
+      view.insertBefore(btn, view.firstChild);
+    }
+    var txt = ((S.layout && S.layout.backLabel) || '').trim() || 'Back';
+    if (btn.getAttribute('data-label') !== txt) {
+      btn.textContent = '';
+      btn.appendChild(icon('left', 18));
+      btn.appendChild(h('span', { class: 'back-label', text: txt }));
+      btn.setAttribute('data-label', txt);
+      btn.setAttribute('aria-label', txt + ' — back to the home screen');
     }
   }
   function paintBtn(el, bg, fg, border) {
@@ -2362,6 +2382,120 @@
     inp.click();
   }
 
+  /* ---------- reusing media that is already on the site ----------
+     Every picture and video the site already points at. Picking one reuses
+     that exact file, so the same photo can sit on a work project, a shop card
+     and anywhere else without uploading a second copy of it. */
+  function siteMediaList() {
+    var out = [], seen = {};
+    function add(src) {
+      if (!src || typeof src !== 'string') return;
+      var s = src.trim();
+      if (!s || /^(data:|blob:)/i.test(s)) return;
+      if (seen[s]) return;
+      seen[s] = 1;
+      var video = embedSrc(s) ? true : /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(s);
+      out.push({ src: s, video: video, name: (s.split('/').pop() || s).split('?')[0] });
+    }
+    function addItem(it) {
+      if (!it || typeof it !== 'object') return;
+      add(it.image);
+      add(it.video);
+      (Array.isArray(it.media) ? it.media : []).forEach(function (m) {
+        if (!m) return;
+        add(m.src);
+        if (m.embed) add(m.embed);
+      });
+    }
+    add(S.banner);
+    add(S.logo);
+    (S.buttons || []).forEach(addItem);
+    (S.work.items || []).forEach(addItem);
+    (S.workPage && S.workPage.buttons || []).forEach(addItem);
+    (S.landing && S.landing.cards || []).forEach(addItem);
+    (S.landing && S.landing.buttons || []).forEach(addItem);
+    (S.choose ? [S.choose.work, S.choose.network] : []).forEach(addItem);
+    (S.projects && S.projects.items || []).forEach(addItem);
+    [S.shop].concat(Array.isArray(S.customPages) ? S.customPages : []).forEach(function (pg) {
+      if (!pg) return;
+      (pg.buttons || []).forEach(addItem);
+      (pg.items || []).forEach(addItem);
+    });
+    return out;
+  }
+
+  var mediaPickEl = null;
+  var mediaPickKey = null;
+  function closeMediaPicker() {
+    if (mediaPickKey) { document.removeEventListener('keydown', mediaPickKey, true); mediaPickKey = null; }
+    if (mediaPickEl && mediaPickEl.parentNode) mediaPickEl.remove();
+    mediaPickEl = null;
+  }
+
+  function openMediaPicker(kind, done) {
+    closeMediaPicker();
+    var wantVideo = kind === 'video';
+    var all = siteMediaList().filter(function (m) { return wantVideo ? m.video : !m.video; });
+    var emptyText = wantVideo ? 'No videos on the site yet.' : 'No pictures on the site yet — add one first.';
+    var title = wantVideo ? 'Reuse a video' : 'Reuse a picture';
+
+    var back = h('div', { class: 'sheet-back' });
+    var sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+    sheet.appendChild(h('div', { class: 'sheet-head' },
+      h('strong', { text: title }),
+      h('button', { class: 'x', type: 'button', text: 'Close', onclick: closeMediaPicker })));
+
+    var body = h('div', { class: 'sheet-body' });
+    body.appendChild(h('p', { class: 'note', text: wantVideo
+      ? 'Videos already on the site. Picking one reuses the same file, so nothing is uploaded twice.'
+      : 'Pictures already on the site. Picking one reuses the same file, so nothing is uploaded twice.' }));
+
+    var search = h('input', { type: 'text', class: 'mpick-search', placeholder: 'Search by file name', autocomplete: 'off', spellcheck: 'false' });
+    var grid = h('div', { class: 'mpick-grid' });
+    var empty = h('p', { class: 'note', text: emptyText });
+    body.appendChild(search);
+    body.appendChild(grid);
+    body.appendChild(empty);
+    body.appendChild(h('p', { class: 'note', text: 'One picture, many places: the same file is used wherever you pick it.' }));
+
+    function pick(src) {
+      closeMediaPicker();
+      done(src);
+    }
+    function paint() {
+      var q = (search.value || '').trim().toLowerCase();
+      grid.textContent = '';
+      var shown = 0;
+      all.forEach(function (m) {
+        if (q && m.name.toLowerCase().indexOf(q) < 0) return;
+        shown++;
+        var cell = h('button', { class: 'mpick', type: 'button', title: m.name, onclick: function () { pick(m.src); } });
+        var thumb = h('span', { class: 'mpick-thumb' });
+        if (m.video) thumb.appendChild(h('span', { text: 'VID' }));
+        else thumb.appendChild(h('img', { src: imgSrc(m.src), alt: '', loading: 'lazy' }));
+        cell.appendChild(thumb);
+        cell.appendChild(h('span', { class: 'mpick-name', text: m.name }));
+        grid.appendChild(cell);
+      });
+      empty.hidden = shown > 0;
+      empty.textContent = shown ? '' : emptyText;
+    }
+    search.addEventListener('input', paint);
+
+    sheet.appendChild(body);
+    back.appendChild(sheet);
+    back.addEventListener('click', function (e) { if (e.target === back) closeMediaPicker(); });
+    mediaPickKey = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeMediaPicker(); }
+    };
+    document.addEventListener('keydown', mediaPickKey, true);
+    document.body.appendChild(back);
+    mediaPickEl = back;
+    paint();
+    if (!all.length) empty.focus && empty.setAttribute('tabindex', '-1');
+    else search.focus();
+  }
+
   /* One gallery editor, used by a work project AND by a shop card: the same
      images, GIFs, videos, links and embed links, in one ordered list. */
   function galleryEditor(body, owner, note) {
@@ -2373,6 +2507,14 @@
     body.appendChild(h('div', { class: 'row' },
       sb('Add image or GIF', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
       sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
+    ));
+    body.appendChild(h('div', { class: 'row' },
+      sb('Reuse a picture from the site', function () {
+        openMediaPicker('image', function (p) { list.push({ src: p }); chg(); renderInspector(); });
+      }),
+      sb('Reuse a video from the site', function () {
+        openMediaPicker('video', function (p) { list.push({ src: p, type: 'video' }); chg(); renderInspector(); });
+      })
     ));
     addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
 
@@ -2881,8 +3023,11 @@
     }
     choose = sb('Choose picture', function () { pickImage(kind, function (p) { set(p); paint(); chg(); }); }, 'primary');
     rm = sb('Remove', function () { set(''); paint(); chg(); });
+    var reuse = sb('Reuse a picture', function () {
+      openMediaPicker('image', function (p) { set(p); paint(); chg(); });
+    });
     box.appendChild(thumb);
-    box.appendChild(h('div', { class: 'row' }, choose, rm));
+    box.appendChild(h('div', { class: 'row' }, choose, reuse, rm));
     if (hint) box.appendChild(h('p', { class: 'note', text: hint }));
     paint();
     box._refresh = paint;
@@ -3416,6 +3561,9 @@
           body.appendChild(sb('Choose video file', function () {
             pickVideo(function (p) { pr.video = p; chg(); renderInspector(); });
           }, 'primary'));
+          body.appendChild(sb('Reuse a video from the site', function () {
+            openMediaPicker('video', function (p) { pr.video = p; chg(); renderInspector(); });
+          }));
           body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to ' + VIDEO_MAX_MB + ' MB.' }));
           if (badVideoLink(pr.video)) {
             body.appendChild(h('p', { class: 'note', style: 'color:#ff6b6b', text: 'This video link is not supported. Paste a Vimeo/YouTube page link, an embed code, or a direct .mp4 file.' }));
