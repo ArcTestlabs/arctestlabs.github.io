@@ -220,6 +220,7 @@
     var el = getViewEl(name);
     if (el) {
       el.style.transform = 'none';
+      el.classList.add('is-settled');
     }
   }
 
@@ -264,18 +265,22 @@
       var p = positions[k];
       if (mode === 'slide') {
         if (p.stageFrom && !instant) {
+          el.classList.remove('is-settled');
           el.style.transition = 'none';
           el.style.transform = formatTranslate(p.stageFrom);
           el.style.visibility = 'visible';
           void el.offsetWidth;
           el.style.transition = '';
         } else if (!instant && (p.x !== 0 || p.y !== 0) && (!el.style.transform || el.style.transform === 'none')) {
+          el.classList.remove('is-settled');
           el.style.transition = 'none';
           el.style.transform = 'translate3d(0%, 0%, 0)';
           void el.offsetWidth;
           el.style.transition = '';
         }
-        el.style.transform = (instant && p.active && p.x === 0 && p.y === 0) ? 'none' : formatTranslate(p);
+        var useNone = (instant && p.active && p.x === 0 && p.y === 0);
+        el.style.transform = useNone ? 'none' : formatTranslate(p);
+        el.classList.toggle('is-settled', useNone);
         el.style.opacity = '';
         if (p.hidden) {
           el.style.visibility = 'hidden';
@@ -290,6 +295,7 @@
       } else {
         el.style.visibility = p.active ? 'visible' : 'hidden';
         el.style.transform = mode === 'zoom' ? (p.active ? 'none' : 'scale(.96)') : 'none';
+        el.classList.toggle('is-settled', mode !== 'zoom' || !!p.active);
         el.style.opacity = p.active ? '1' : '0';
       }
 
@@ -381,6 +387,10 @@
       go('choose', { reverse: true });
     });
   }
+  stage.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-back-to-choose]') : null;
+    if (btn) go('choose', { reverse: true });
+  });
 
   function navUiState() {
     var tag = (document.activeElement && document.activeElement.tagName) || '';

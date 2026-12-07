@@ -895,41 +895,31 @@ ol.note li { margin-bottom: 4px; }
 .to-choose:active { transform: translate(var(--sh), var(--sh)); box-shadow: 0 0 0 var(--shade); }
 .to-choose:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 
-/* You arrive on a screen from the side you are on, so the way back sits on that
-   side too: the work screen is on the left, its way back on the right. */
-html[data-view="work"] .to-choose {
+/* You arrive on a screen from the side you are on, so the way back sits inside
+   that screen and rides its transition: the work screen is on the left, its way
+   back on the right; the network screen is on the right, its way back on the left. */
+#view-work > .to-choose {
   left: auto;
   right: 16px;
 }
-/* On the work screen the way back is to the right, so the arrow points right. */
-html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
+#view-work > .to-choose svg { transform: scaleX(-1); }
 
 /* While editing, the stage gives up the space the inspector takes, so panels
-   reflow instead of hiding behind it. The back button stays usable. */
+   reflow instead of hiding behind it. Keep settled corner buttons clear of it. */
 @media (min-width: 900px) {
   html.editing #stage { right: 340px; }
+  html.editing #view-work.is-settled > .to-choose { right: calc(16px + 340px); }
 }
 @media (max-width: 899px) {
   html.editing #stage { bottom: var(--insp-h, 320px); }
+  html.editing .view.is-settled > .to-choose { bottom: calc(16px + var(--insp-h, 320px)); }
 }
 
-html[data-view="shop"] .to-choose { display: none !important; }
-
-/* ---------- one back button for every page ----------
-   The button is a CHILD of the screen it belongs to, exactly like the shop's,
-   so it rides that screen's slide transition instead of popping in on top of
-   it. When a screen settles the router clears its inline transform, which
-   turns the fixed button back into a window-pinned one.
-   <html> carries data-back="pill" | "arrow" from site.json → layout.backStyle. */
-.back-label { display: none; }
-html[data-back="pill"] .back-label { display: inline; }
-
-/* Every screen starts with its own content right at the top, so the button
-   gets a little headroom instead of sitting on the banner. */
-html:not(.editing)[data-view="network"] .col { padding-top: 88px; }
-
-/* With the arrow picked, every back button shrinks to the icon-only square
-   (the label is already hidden because only "pill" shows it). */
+/* Optional top-left back button style for Work & Network (layout.backStyle = "pill" | "arrow").
+   Padding is tied to #view-network / #view-work directly, never [data-view], so nothing jumps
+   during slide transitions. */
+.back-label { display: inline; }
+html[data-back="arrow"] .back-label { display: none; }
 html[data-back="arrow"] .shop-back {
   width: 46px;
   height: 46px;
@@ -937,6 +927,7 @@ html[data-back="arrow"] .shop-back {
   gap: 0;
   justify-content: center;
 }
+html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .col { padding-top: 88px; }
 
 /* ---------- Page 2 (The Shop) & Custom Pages — exact Work tab style ---------- */
 #view-shop,
@@ -1184,7 +1175,6 @@ html.editing .shop-back { top: 72px; }
 }
 .shop-modal-media { border: 1px solid #d9d9d9; background: #0e0e0e; }
 .shop-modal-media img { display: block; width: 100%; height: auto; }
-/* A product can carry a gallery, so the slider sits in the same framed box. */
 .shop-modal-gallery { padding: 0; }
 .shop-modal-gallery .pslider { margin-top: 0; }
 .shop-modal-gallery .pslide img,
@@ -1310,8 +1300,14 @@ html.editing .shop-back { top: 72px; }
 }
 .mrow .ib { width: 34px; height: 34px; }
 .mlink { display: flex; gap: 8px; }
+.mlink input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px;
+  background: var(--ui-field); color: var(--ui-fg);
+  border: 1px solid var(--ui-line); border-radius: 0; font: 16px var(--ui-font);
+}
+.mlink .sbtn { flex: none; }
 
-/* ---------- editor: pick a file that is already on the site ---------- */
+/* ---------- editor: reuse media picker ---------- */
 .mpick-search {
   width: 100%; min-height: 46px; padding: 10px 12px;
   background: var(--ui-field); color: var(--ui-fg);
@@ -1336,12 +1332,6 @@ html.editing .shop-back { top: 72px; }
   padding: 6px 8px; font: 500 .7rem var(--ui-font); color: var(--ui-fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.mlink input {
-  flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px;
-  background: var(--ui-field); color: var(--ui-fg);
-  border: 1px solid var(--ui-line); border-radius: 0; font: 16px var(--ui-font);
-}
-.mlink .sbtn { flex: none; }
 
 
 /* ==========================================================================
@@ -2164,8 +2154,9 @@ html.has-tick:not(.editing) #stage { bottom: 34px; }
 html.editing .gtick { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .gtick .ld-run { animation: none; } }
 
-/* keep the back button clear of the site-wide ticker when active */
-html.has-tick:not(.editing) .to-choose { bottom: calc(16px + 34px); }
+/* keep the settled corner back button clear of the site-wide ticker when active
+   (while sliding, #stage itself ends above the ticker so bottom: 16px already matches) */
+html.has-tick:not(.editing) .view.is-settled > .to-choose { bottom: calc(16px + 34px); }
 
 /* the sheet fades away as the card travels back into the grid */
 .pdetail-sheet { transition: background-color .45s ease, -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease; }
@@ -2341,9 +2332,10 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .ld-btns > .blk > .ld-btn { width: 100%; }
   .shop-page { zoom: 1; padding: 76px 14px 44px; }
   .shop-back { left: 14px; top: 16px; min-height: 40px; padding: 0 12px; font-size: 0.78rem; }
+  html[data-back="arrow"] .shop-back { width: 46px; height: 46px; padding: 0; }
   html.editing .shop-back { top: 68px; }
-  /* the back button keeps the same room on a phone */
-  html:not(.editing)[data-view="network"] .col { padding-top: 76px; }
+  html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .col { padding-top: 76px; }
+  html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-work .work-page { padding-top: 72px; }
   .shop-items { margin-top: 22px; gap: 14px; grid-template-columns: 1fr; }
 
   /* ---- 2. no hover effects on touch (a tap must not lift a card) ---- */

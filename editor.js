@@ -51,7 +51,7 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true, backStyle: 'pill', backLabel: 'Back' },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true, backStyle: 'corner', backLabel: 'Back' },
     colors: { bg: '#0e0e0e', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
@@ -636,38 +636,56 @@
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
     var ldDur = (S.landing && S.landing.effects && Number(S.landing.effects.slideMs)) || L.slideDur;
     root.setAttribute('data-slide', L.slideMode || 'slide');
-
-    /* One back button everywhere: the shop's labelled pill or the plain arrow.
-       The button lives inside each screen, so it slides in with that screen
-       (see syncViewBack just below); CSS reads data-back for its style. */
-    root.setAttribute('data-back', L.backStyle === 'arrow' ? 'arrow' : 'pill');
+    var backStyle = (L.backStyle === 'pill' || L.backStyle === 'arrow') ? L.backStyle : 'corner';
+    root.setAttribute('data-back', backStyle);
     syncViewBack('view-work');
     syncViewBack('view-network');
   }
-
-  /* Build (once) the back button of a screen and keep its label in step.
-     It is inserted INSIDE the screen section, exactly like the shop's own
-     button, so the router's slide transform carries it along. When the screen
-     settles the router clears that transform and the fixed button is pinned to
-     the window again — the same life the shop button has. */
+  function backArrowSvg() {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('width', '20');
+    s.setAttribute('height', '20');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'square');
+    s.setAttribute('stroke-linejoin', 'miter');
+    s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', 'M15 5l-7 7 7 7');
+    s.appendChild(p);
+    return s;
+  }
   function syncViewBack(viewId) {
     var view = document.getElementById(viewId);
     if (!view) return;
-    var btn = view.querySelector(':scope > .shop-back');
+    var style = (S.layout && (S.layout.backStyle === 'pill' || S.layout.backStyle === 'arrow')) ? S.layout.backStyle : 'corner';
+    var btn = view.querySelector(':scope > [data-back-to-choose], :scope > .shop-back, :scope > .to-choose');
     if (!btn) {
-      btn = h('button', { class: 'shop-back', type: 'button' });
-      btn.addEventListener('click', function () {
-        if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
-      });
+      btn = h('button', { type: 'button' });
+      btn.setAttribute('data-back-to-choose', '');
       view.insertBefore(btn, view.firstChild);
     }
     var txt = ((S.layout && S.layout.backLabel) || '').trim() || 'Back';
-    if (btn.getAttribute('data-label') !== txt) {
+    if (style === 'pill' || style === 'arrow') {
+      var wantKey = style + ':' + txt;
+      if (btn.className !== 'shop-back' || btn.getAttribute('data-back-key') !== wantKey) {
+        btn.className = 'shop-back';
+        btn.setAttribute('data-back-to-choose', '');
+        btn.setAttribute('data-back-key', wantKey);
+        btn.setAttribute('aria-label', txt + ' — back to the choose screen');
+        btn.textContent = '';
+        btn.appendChild(icon('left', 18));
+        btn.appendChild(h('span', { class: 'back-label', text: txt }));
+      }
+    } else if (btn.className !== 'to-choose' || btn.getAttribute('data-back-key') !== 'corner') {
+      btn.className = 'to-choose';
+      btn.setAttribute('data-back-to-choose', '');
+      btn.setAttribute('data-back-key', 'corner');
+      btn.setAttribute('aria-label', 'Back to the choose screen');
       btn.textContent = '';
-      btn.appendChild(icon('left', 18));
-      btn.appendChild(h('span', { class: 'back-label', text: txt }));
-      btn.setAttribute('data-label', txt);
-      btn.setAttribute('aria-label', txt + ' — back to the home screen');
+      btn.appendChild(backArrowSvg());
     }
   }
   function paintBtn(el, bg, fg, border) {
@@ -1222,6 +1240,22 @@
     shopModalEl = null;
   }
 
+  function shopMediaList(item) {
+    var out = [], seen = {};
+    function add(m) {
+      if (!m || !m.src) return;
+      var raw = String(m.src).trim();
+      if (!raw) return;
+      var key = embedSrc(raw) || raw;
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.push(m);
+    }
+    if (item && item.image) add({ src: item.image });
+    (Array.isArray(item && item.media) ? item.media : []).forEach(add);
+    return out;
+  }
+
   function openShopModal(item) {
     closeShopModal();
     item = item || {};
@@ -1236,14 +1270,12 @@
     dlg.appendChild(head);
 
     var body = h('div', { class: 'shop-modal-body' });
-    var gallery = (Array.isArray(item.media) ? item.media : []).filter(function (m) { return m && m.src; });
-    if (gallery.length) {
-      /* the same slider the work projects use: images, GIFs, videos, links */
-      var slider = mediaSlider(item);
+    var mediaItems = shopMediaList(item);
+    if (mediaItems.length === 1 && !embedSrc(mediaItems[0].src) && !/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(mediaItems[0].src)) {
+      body.appendChild(h('div', { class: 'shop-modal-media' }, imgEl(mediaItems[0].src)));
+    } else if (mediaItems.length) {
+      var slider = mediaSlider({ media: mediaItems });
       if (slider) body.appendChild(h('div', { class: 'shop-modal-media shop-modal-gallery' }, slider));
-    } else if (item.image) {
-      var pic = h('div', { class: 'shop-modal-media' }, imgEl(item.image));
-      body.appendChild(pic);
     }
     if (item.description) {
       body.appendChild(h('p', { class: 'shop-modal-desc', text: item.description }));
@@ -1255,7 +1287,7 @@
         h('iframe', { class: 'shop-modal-frame', src: extUrl, title: item.title || item.label || 'Shop link', referrerpolicy: 'no-referrer-when-downgrade' })));
       body.appendChild(h('div', { class: 'shop-modal-foot' },
         h('a', { class: 'shop-btn shop-modal-ext', href: extUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open in new tab' })));
-    } else if (!item.description && !item.image && !gallery.length) {
+    } else if (!item.description && !mediaItems.length) {
       body.appendChild(h('p', { class: 'shop-modal-desc', text: 'Configure a link URL, image, or product details in the visual editor.' }));
     }
     dlg.appendChild(body);
@@ -1895,8 +1927,6 @@
     if (!u) return false;
     var v = String(u).trim();
     if (!/^https?:\/\//i.test(v) && !/^\.\.?\//.test(v) && !/^[\w-]+\//.test(v)) return false;
-    /* A picture is not a broken video: uploaded gallery photos and pasted
-       image links live in the same list as the videos. */
     if (/^data:image\//i.test(v)) return false;
     if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(v)) return false;
     if (embedUrlSync(v)) return false;
@@ -2199,7 +2229,7 @@
       fig.appendChild(vidBox(m.src));
     } else if (badVideoLink(m.src)) {
       fig.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
-    } else if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(m.src)) {
+    } else if (m.type === 'video' || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) {
       fig.appendChild(videoEl(m.src, null));
     } else {
       fig.appendChild(imgEl(m.src));
@@ -2276,7 +2306,13 @@
 
     function show(k) {
       idx = k;
-      slides.forEach(function (el, j) { el.hidden = j !== k; });
+      slides.forEach(function (el, j) {
+        el.hidden = j !== k;
+        if (j !== k) {
+          var v = el.querySelector('video');
+          if (v && !v.paused) { try { v.pause(); } catch (e) {} }
+        }
+      });
       dots.forEach(function (db, j) { db.classList.toggle('on', j === k); });
       count.textContent = (k + 1) + ' / ' + n;
     }
@@ -2382,11 +2418,8 @@
     inp.click();
   }
 
-  /* ---------- reusing media that is already on the site ----------
-     Every picture and video the site already points at. Picking one reuses
-     that exact file, so the same photo can sit on a work project, a shop card
-     and anywhere else without uploading a second copy of it. */
-  function siteMediaList() {
+  /* ---------- reusing media that is already on the site or in GitHub ---------- */
+  function siteMediaList(extraList) {
     var out = [], seen = {};
     function add(src) {
       if (!src || typeof src !== 'string') return;
@@ -2421,7 +2454,44 @@
       (pg.buttons || []).forEach(addItem);
       (pg.items || []).forEach(addItem);
     });
+    Object.keys(pending).forEach(function (p) {
+      if (/^(images|videos)\//i.test(p)) add(p);
+    });
+    (Array.isArray(extraList) ? extraList : []).forEach(add);
     return out;
+  }
+
+  var repoMediaCache = null;
+  var repoMediaPromise = null;
+  function loadRepoMedia() {
+    if (repoMediaCache) return Promise.resolve(repoMediaCache);
+    if (repoMediaPromise) return repoMediaPromise;
+    var cfg = Object.assign(guessCfg(), getCfg() || {});
+    if (!cfg.owner || !cfg.repo) return Promise.resolve([]);
+    var hdrs = { 'Accept': 'application/vnd.github+json' };
+    if (cfg.token) hdrs.Authorization = 'Bearer ' + cfg.token;
+    var ref = cfg.branch ? ('?ref=' + encodeURIComponent(cfg.branch)) : '';
+    function readDir(dir, rx) {
+      return fetch('https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/contents/' + dir + ref, { headers: hdrs })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (arr) {
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(function (f) { return f && f.type === 'file' && rx.test(f.name || ''); })
+            .map(function (f) { return f.path || (dir + '/' + f.name); });
+        })
+        .catch(function () { return []; });
+    }
+    repoMediaPromise = Promise.all([
+      readDir('images', /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i),
+      readDir('videos', /\.(mp4|webm|ogv|mov|m4v)$/i)
+    ]).then(function (res) {
+      repoMediaCache = res[0].concat(res[1]);
+      return repoMediaCache;
+    }).catch(function () {
+      repoMediaPromise = null;
+      return [];
+    });
+    return repoMediaPromise;
   }
 
   var mediaPickEl = null;
@@ -2435,20 +2505,20 @@
   function openMediaPicker(kind, done) {
     closeMediaPicker();
     var wantVideo = kind === 'video';
-    var all = siteMediaList().filter(function (m) { return wantVideo ? m.video : !m.video; });
+    var all = siteMediaList(repoMediaCache).filter(function (m) { return wantVideo ? m.video : !m.video; });
     var emptyText = wantVideo ? 'No videos on the site yet.' : 'No pictures on the site yet — add one first.';
     var title = wantVideo ? 'Reuse a video' : 'Reuse a picture';
 
-    var back = h('div', { class: 'sheet-back' });
-    var sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
-    sheet.appendChild(h('div', { class: 'sheet-head' },
+    var back = h('div', { class: 'sheet-back chrome' });
+    var sheetEl = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+    sheetEl.appendChild(h('div', { class: 'sheet-head' },
       h('strong', { text: title }),
       h('button', { class: 'x', type: 'button', text: 'Close', onclick: closeMediaPicker })));
 
     var body = h('div', { class: 'sheet-body' });
     body.appendChild(h('p', { class: 'note', text: wantVideo
-      ? 'Videos already on the site. Picking one reuses the same file, so nothing is uploaded twice.'
-      : 'Pictures already on the site. Picking one reuses the same file, so nothing is uploaded twice.' }));
+      ? 'Videos already on the site or in your GitHub repo. Picking one reuses the same file, so nothing is uploaded twice.'
+      : 'Pictures already on the site or in your GitHub repo. Picking one reuses the same file, so nothing is uploaded twice.' }));
 
     var search = h('input', { type: 'text', class: 'mpick-search', placeholder: 'Search by file name', autocomplete: 'off', spellcheck: 'false' });
     var grid = h('div', { class: 'mpick-grid' });
@@ -2456,7 +2526,7 @@
     body.appendChild(search);
     body.appendChild(grid);
     body.appendChild(empty);
-    body.appendChild(h('p', { class: 'note', text: 'One picture, many places: the same file is used wherever you pick it.' }));
+    body.appendChild(h('p', { class: 'note', text: 'One file, many places: the exact same file is reused wherever you pick it.' }));
 
     function pick(src) {
       closeMediaPicker();
@@ -2469,7 +2539,7 @@
       all.forEach(function (m) {
         if (q && m.name.toLowerCase().indexOf(q) < 0) return;
         shown++;
-        var cell = h('button', { class: 'mpick', type: 'button', title: m.name, onclick: function () { pick(m.src); } });
+        var cell = h('button', { class: 'mpick', type: 'button', title: m.src, onclick: function () { pick(m.src); } });
         var thumb = h('span', { class: 'mpick-thumb' });
         if (m.video) thumb.appendChild(h('span', { text: 'VID' }));
         else thumb.appendChild(h('img', { src: imgSrc(m.src), alt: '', loading: 'lazy' }));
@@ -2482,25 +2552,32 @@
     }
     search.addEventListener('input', paint);
 
-    sheet.appendChild(body);
-    back.appendChild(sheet);
+    sheetEl.appendChild(body);
+    back.appendChild(sheetEl);
     back.addEventListener('click', function (e) { if (e.target === back) closeMediaPicker(); });
     mediaPickKey = function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); closeMediaPicker(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMediaPicker(); }
     };
     document.addEventListener('keydown', mediaPickKey, true);
     document.body.appendChild(back);
     mediaPickEl = back;
     paint();
-    if (!all.length) empty.focus && empty.setAttribute('tabindex', '-1');
+    if (!all.length) empty.setAttribute('tabindex', '-1');
     else search.focus();
+
+    if (!repoMediaCache) {
+      loadRepoMedia().then(function (extra) {
+        if (mediaPickEl !== back || !extra || !extra.length) return;
+        all = siteMediaList(extra).filter(function (m) { return wantVideo ? m.video : !m.video; });
+        paint();
+      });
+    }
   }
 
-  /* One gallery editor, used by a work project AND by a shop card: the same
-     images, GIFs, videos, links and embed links, in one ordered list. */
+  /* One gallery editor shared by work projects and shop / custom-page cards. */
   function galleryEditor(body, owner, note) {
     section(body, 'Gallery');
-    body.appendChild(h('p', { class: 'note', text: note || 'Images, GIFs, videos and links, shown in this order when the card is open. GIFs are uploaded untouched so they keep moving.' }));
+    body.appendChild(h('p', { class: 'note', text: note || 'Images, GIFs, videos and links, shown after the card preview image. GIFs are uploaded untouched so they keep moving.' }));
     var list = ensureMedia(owner);
     if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
     list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
@@ -3022,10 +3099,10 @@
       choose.lastChild.textContent = p ? 'Replace picture' : 'Choose picture';
     }
     choose = sb('Choose picture', function () { pickImage(kind, function (p) { set(p); paint(); chg(); }); }, 'primary');
-    rm = sb('Remove', function () { set(''); paint(); chg(); });
     var reuse = sb('Reuse a picture', function () {
       openMediaPicker('image', function (p) { set(p); paint(); chg(); });
     });
+    rm = sb('Remove', function () { set(''); paint(); chg(); });
     box.appendChild(thumb);
     box.appendChild(h('div', { class: 'row' }, choose, reuse, rm));
     if (hint) box.appendChild(h('p', { class: 'note', text: hint }));
@@ -3218,8 +3295,8 @@
         arrange(body, arr, i, noun);
       } },
       { n: 'Media', f: function (body) {
-        body.appendChild(h('p', { class: 'note', text: 'Multiple pictures, GIFs and videos for this card — the same gallery a work project has. Without a Picture set above, the first picture here is used as the card cover.' }));
-        galleryEditor(body, sit, 'Shown in this order when the card is open. GIFs are uploaded untouched so they keep moving.');
+        body.appendChild(h('p', { class: 'note', text: 'Extra pictures, GIFs and videos for this card. The card Picture opens first, followed by everything you add here.' }));
+        galleryEditor(body, sit, 'Shown after the card preview image when the card is open. GIFs are uploaded untouched so they keep moving.');
       } },
       { n: 'Colors', f: function (body) {
         section(body, 'Card appearance');
@@ -4109,11 +4186,19 @@
     ((S.landing && S.landing.buttons) || []).forEach(function (b) { list.push(b && b.image); });
     ((S.workPage && S.workPage.buttons) || []).forEach(function (b) { list.push(b && b.image); });
     ((S.shop && S.shop.buttons) || []).forEach(function (b) { list.push(b && b.image); });
-    ((S.shop && S.shop.items) || []).forEach(function (it) { list.push(it && it.image); });
+    ((S.shop && S.shop.items) || []).forEach(function (it) {
+      if (!it) return;
+      list.push(it.image);
+      (Array.isArray(it.media) ? it.media : []).forEach(function (m) { if (m) list.push(m.src); });
+    });
     (S.customPages || []).forEach(function (pg) {
       if (!pg) return;
       (pg.buttons || []).forEach(function (b) { list.push(b && b.image); });
-      (pg.items || []).forEach(function (it) { list.push(it && it.image); });
+      (pg.items || []).forEach(function (it) {
+        if (!it) return;
+        list.push(it.image);
+        (Array.isArray(it.media) ? it.media : []).forEach(function (m) { if (m) list.push(m.src); });
+      });
     });
     ensureProjects().items.forEach(function (p) {
       list.push(p.image, p.video);
@@ -4518,6 +4603,7 @@
     if ((e.metaKey || e.ctrlKey) && k === 's') { e.preventDefault(); save(); }
     else if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     else if (k === 'escape') {
+      if (mediaPickEl) { closeMediaPicker(); return; }
       if (shopModalEl) { closeShopModal(); return; }
       var back = document.querySelector('.sheet-back');
       if (back) { back.remove(); return; }
@@ -4707,12 +4793,11 @@
     body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
     body.appendChild(h('p', { class: 'note', text: 'One distance and one colour for the main, work and network screens.' }));
     section(body, 'Back button');
-    body.appendChild(fSwitch('Use the shop button on every page', L.backStyle !== 'arrow', function (v) {
-      L.backStyle = v ? 'pill' : 'arrow';
-      chg(); renderInspector();
+    body.appendChild(fSeg('Style (Work & Network)', [['corner', 'Corner arrow'], ['pill', 'Shop pill'], ['arrow', 'Top-left arrow']], (L.backStyle === 'pill' || L.backStyle === 'arrow') ? L.backStyle : 'corner', function (v) {
+      L.backStyle = v; chg(); renderInspector();
     }));
     body.appendChild(fText('Back button label', L.backLabel, function (v) { L.backLabel = v; chg(); }, { ph: 'Back' }));
-    body.appendChild(h('p', { class: 'note', text: 'On: the labelled button the shop page uses, top left on every screen. Off: the plain arrow in the corner. Each shop or custom page can set its own label in that page’s tab.' }));
+    body.appendChild(h('p', { class: 'note', text: 'Corner arrow keeps the bottom-corner buttons on Work and Network (riding their page transition). Shop pill / Top-left arrow moves them to the top-left like the Shop page.' }));
     tabPageColors(body);
   }
 
