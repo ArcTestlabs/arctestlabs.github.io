@@ -598,11 +598,22 @@ ol.note li { margin-bottom: 4px; }
 .view {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  transition: transform var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1)), opacity var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1));
+}
+#view-choose {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  background: var(--bg);
-  transition: transform var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1)), opacity var(--slide-dur, .45s) var(--slide-ease, cubic-bezier(.22, .61, .36, 1));
+}
+.view-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  z-index: 1;
 }
 #stage.is-anim .view { will-change: transform; }
 #stage.no-anim .view { transition: none; }
@@ -870,7 +881,7 @@ ol.note li { margin-bottom: 4px; }
 /* ---------- back to the chooser ---------- */
 
 .to-choose {
-  position: fixed;
+  position: absolute;
   left: 16px;
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
   z-index: 40;
@@ -905,14 +916,12 @@ ol.note li { margin-bottom: 4px; }
 #view-work > .to-choose svg { transform: scaleX(-1); }
 
 /* While editing, the stage gives up the space the inspector takes, so panels
-   reflow instead of hiding behind it. Keep settled corner buttons clear of it. */
+   reflow instead of hiding behind it. */
 @media (min-width: 900px) {
   html.editing #stage { right: 340px; }
-  html.editing #view-work.is-settled > .to-choose { right: calc(16px + 340px); }
 }
 @media (max-width: 899px) {
   html.editing #stage { bottom: var(--insp-h, 320px); }
-  html.editing .view.is-settled > .to-choose { bottom: calc(16px + var(--insp-h, 320px)); }
 }
 
 /* Optional top-left back button style for Work & Network (layout.backStyle = "pill" | "arrow").
@@ -947,7 +956,7 @@ html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .co
   position: relative;
 }
 .shop-back {
-  position: fixed;
+  position: absolute;
   left: 20px;
   top: 20px;
   z-index: 40;
@@ -1118,44 +1127,47 @@ html.editing .shop-back { top: 72px; }
   -webkit-user-select: none;
 }
 
-/* Shop in-panel modal */
+/* Shop in-panel product modal — Gumroad-inspired landscape showcase on desktop, stacked on mobile */
 .shop-modal-back {
   position: fixed;
   inset: 0;
   z-index: 85;
-  background: rgba(14, 14, 14, 0.85);
+  background: rgba(14, 14, 14, 0.86);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 24px;
 }
 .shop-modal {
-  width: min(760px, 100%);
-  max-height: 88vh;
+  --sm-w: min(1140px, 92vw);
+  --sm-media: min(calc(var(--sm-w) - 324px), calc(84vh - 4px), 646px);
+  position: relative;
+  width: var(--sm-w);
+  height: calc(var(--sm-media) + 4px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: #0e0e0e;
   color: #d9d9d9;
-  border: 1px solid #d9d9d9;
+  border: 2px solid #d9d9d9;
   border-radius: 0;
-  box-shadow: 10px 10px 0 #000000;
+  box-shadow: 12px 12px 0 #000000;
   font-family: var(--sub-font, var(--font));
 }
-.shop-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 16px 18px;
-  border-bottom: 1px solid #d9d9d9;
-  background: #181818;
+.shop-modal.no-media {
+  width: min(560px, 92vw);
+  height: auto;
+  max-height: 84vh;
 }
-.shop-modal-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.shop-modal-title { margin: 0; font-family: var(--sub-font-head, var(--font-head)); font-size: 1.25rem; text-transform: uppercase; overflow-wrap: anywhere; }
 .shop-modal-close {
-  width: 42px;
-  height: 42px;
-  flex: none;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1163,28 +1175,237 @@ html.editing .shop-back { top: 72px; }
   color: #d9d9d9;
   border: 1px solid #d9d9d9;
   border-radius: 0;
+  box-shadow: 4px 4px 0 #000000;
   cursor: pointer;
+  transition: border-color var(--ease), color var(--ease), transform var(--ease), box-shadow var(--ease);
 }
-.shop-modal-close:hover { border-color: #df3649; color: #df3649; }
-.shop-modal-body {
-  padding: 18px;
+@media (hover: hover) {
+  .shop-modal-close:hover {
+    border-color: #df3649;
+    color: #df3649;
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 #000000;
+  }
+}
+.shop-modal-close:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000000;
+}
+.shop-modal-close:focus-visible { outline: 2px solid #df3649; outline-offset: 2px; }
+
+.shop-modal-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sm-media) minmax(0, 1fr);
+}
+.shop-modal.no-media .shop-modal-grid {
+  grid-template-columns: 1fr;
+}
+
+.shop-modal-left {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #080808;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shop-modal-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.shop-modal-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform .36s cubic-bezier(.22, .61, .36, 1);
+  will-change: transform;
+}
+.shop-modal-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+}
+.shop-modal-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.shop-modal-slide video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+.shop-modal-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--shop-vid-ar, 16 / 9);
+  max-width: 100%;
+  max-height: 100%;
+  background: #000000;
+  overflow: hidden;
+}
+.shop-modal-embed iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.shop-modal-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 14, 14, 0.88);
+  color: #d9d9d9;
+  border: 1px solid #d9d9d9;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #000000;
+  cursor: pointer;
+  transition: border-color var(--ease), color var(--ease), background-color var(--ease), transform var(--ease), box-shadow var(--ease);
+}
+.shop-modal-arrow.prev { left: 14px; }
+.shop-modal-arrow.next { right: 14px; }
+@media (hover: hover) {
+  .shop-modal-arrow:hover {
+    background: #181818;
+    border-color: #df3649;
+    color: #df3649;
+  }
+}
+.shop-modal-arrow:active {
+  transform: translateY(-50%) translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000000;
+}
+.shop-modal-arrow:focus-visible { outline: 2px solid #df3649; outline-offset: 2px; }
+.shop-modal-arrow[hidden] { display: none; }
+
+.shop-modal-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(14, 14, 14, 0.84);
+  border: 1px solid rgba(217, 217, 217, 0.45);
+}
+.shop-modal-dots[hidden] { display: none; }
+.shop-modal-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.shop-modal-dot.on {
+  background: #df3649;
+  border-color: #df3649;
+}
+.shop-modal-count {
+  font-family: var(--font-caption, "Silkscreen", monospace);
+  font-size: 0.72rem;
+  letter-spacing: .12em;
+  color: #d9d9d9;
+}
+
+.shop-modal-right {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #121212;
+  border-left: 2px solid #d9d9d9;
+}
+.shop-modal.no-media .shop-modal-right {
+  border-left: 0;
+}
+.shop-modal-info {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding: 24px 26px 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.shop-modal-media { border: 1px solid #d9d9d9; background: #0e0e0e; }
-.shop-modal-media img { display: block; width: 100%; height: auto; }
-.shop-modal-gallery { padding: 0; }
-.shop-modal-gallery .pslider { margin-top: 0; }
-.shop-modal-gallery .pslide img,
-.shop-modal-gallery .pslide video,
-.shop-modal-gallery .pslide iframe { border: 0; }
-.shop-modal-gallery .pslider-bar { padding: 12px 10px 4px; }
-.shop-modal-desc { margin: 0; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; }
-.shop-modal-frame-wrap { border: 1px solid #d9d9d9; background: #0e0e0e; }
-.shop-modal-frame { display: block; width: 100%; height: min(55vh, 460px); border: 0; background: #0e0e0e; }
-.shop-modal-foot { display: flex; justify-content: flex-end; }
+.shop-modal-head-in {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 52px;
+}
+.shop-modal-title {
+  margin: 0;
+  font-family: var(--sub-font-head, var(--font-head));
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  line-height: 1.08;
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: #ffffff;
+}
+.shop-modal-rule {
+  height: 1px;
+  background: rgba(217, 217, 217, 0.22);
+  flex: none;
+}
+.shop-modal-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: #cccccc;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.shop-modal-buy {
+  flex: none;
+  padding: 18px 26px 22px;
+  border-top: 1px solid rgba(217, 217, 217, 0.24);
+  background: #161616;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shop-modal-cta {
+  width: 100%;
+  min-height: 50px;
+  background: #df3649;
+  color: #0e0e0e;
+  border-color: #d9d9d9;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+@media (hover: hover) {
+  .shop-modal-cta:hover {
+    background: #eb4a5c;
+  }
+}
 
 /* In the editor each half of the choose screen is clickable, like any block
    on the network page. */
@@ -2154,10 +2375,6 @@ html.has-tick:not(.editing) #stage { bottom: 34px; }
 html.editing .gtick { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .gtick .ld-run { animation: none; } }
 
-/* keep the settled corner back button clear of the site-wide ticker when active
-   (while sliding, #stage itself ends above the ticker so bottom: 16px already matches) */
-html.has-tick:not(.editing) .view.is-settled > .to-choose { bottom: calc(16px + 34px); }
-
 /* the sheet fades away as the card travels back into the grid */
 .pdetail-sheet { transition: background-color .45s ease, -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease; }
 .pdetail-sheet.closing { background-color: rgba(0, 0, 0, 0); }
@@ -2337,7 +2554,48 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .col { padding-top: 76px; }
   html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-work .work-page { padding-top: 72px; }
   .shop-items { margin-top: 22px; gap: 14px; grid-template-columns: 1fr; }
+}
 
+@media (max-width: 760px) {
+  .shop-modal-back { padding: 12px; }
+  .shop-modal {
+    width: 100%;
+    height: auto;
+    max-height: 90vh;
+    box-shadow: 8px 8px 0 #000000;
+  }
+  .shop-modal-close { top: 10px; right: 10px; width: 38px; height: 38px; }
+  .shop-modal-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .shop-modal-left {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: 54vh;
+  }
+  .shop-modal-arrow { width: 38px; height: 38px; }
+  .shop-modal-arrow.prev { left: 10px; }
+  .shop-modal-arrow.next { right: 10px; }
+  .shop-modal-dots { bottom: 10px; padding: 5px 8px; gap: 6px; }
+  .shop-modal-right {
+    border-left: 0;
+    border-top: 2px solid #d9d9d9;
+  }
+  .shop-modal.no-media .shop-modal-right { border-top: 0; }
+  .shop-modal-info {
+    overflow: visible;
+    padding: 18px 16px 16px;
+    gap: 12px;
+  }
+  .shop-modal-head-in { padding-right: 0; }
+  .shop-modal.no-media .shop-modal-head-in { padding-right: 44px; }
+  .shop-modal-buy { padding: 14px 16px 18px; }
+}
+
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   /* ---- 2. no hover effects on touch (a tap must not lift a card) ---- */
   .ld-card:hover,
   .ld-card:focus-visible {

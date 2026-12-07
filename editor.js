@@ -815,7 +815,8 @@
   /* The page scrolls inside its own panel, so use the active view container. */
   function scrollBox() {
     var cv = window.__testlabsCurrentView ? window.__testlabsCurrentView() : 'network';
-    return document.getElementById('view-' + cv) || document.getElementById('view-network') || document.documentElement;
+    var v = document.getElementById('view-' + cv) || document.getElementById('view-network');
+    return (v && v.querySelector(':scope > .view-scroll')) || v || document.documentElement;
   }
   function reveal() {
     var el = app.querySelector('.blk.sel');
@@ -1235,9 +1236,92 @@
 
   /* ---------- Page 2 (THE SHOP) modal & actions ---------- */
   var shopModalEl = null;
+  var shopModalCleanups = [];
+  var embedAspectCache = {};
+
   function closeShopModal() {
+    while (shopModalCleanups.length) {
+      try { (shopModalCleanups.pop())(); } catch (e) {}
+    }
     if (shopModalEl && shopModalEl.parentNode) shopModalEl.remove();
     shopModalEl = null;
+  }
+
+  function parseAspectValue(val) {
+    if (typeof val === 'number') return (val > 0 && isFinite(val)) ? val : 0;
+    if (!val) return 0;
+    var s = String(val).trim();
+    if (!s) return 0;
+    var pair = s.match(/^(\d+(?:\.\d+)?)\s*[:\/x\u00d7]\s*(\d+(?:\.\d+)?)$/i);
+    if (pair) {
+      var a = Number(pair[1]), b = Number(pair[2]);
+      return (a > 0 && b > 0) ? (a / b) : 0;
+    }
+    var n = Number(s);
+    return (n > 0 && isFinite(n)) ? n : 0;
+  }
+
+  function parseEmbedDims(str) {
+    if (!str || typeof str !== 'string') return 0;
+    var wM = str.match(/\bwidth\s*=\s*["']?(\d+(?:\.\d+)?)(?:px)?["']?/i);
+    var hM = str.match(/\bheight\s*=\s*["']?(\d+(?:\.\d+)?)(?:px)?["']?/i);
+    if (wM && hM) {
+      var w = Number(wM[1]), h = Number(hM[1]);
+      if (w > 0 && h > 0) return w / h;
+    }
+    return 0;
+  }
+
+  function extractMediaAspect(m) {
+    if (!m || typeof m !== 'object') return 0;
+    var direct = parseAspectValue(m.aspect || m.aspectRatio);
+    if (direct > 0) return direct;
+    var fromHtml = parseEmbedDims(m.url) || parseEmbedDims(m.html) || parseEmbedDims(m.src);
+    if (fromHtml > 0) return fromHtml;
+    var anyUrl = String(m.url || m.src || m.embed || '');
+    if (/youtube\.com\/shorts\//i.test(anyUrl)) return 9 / 16;
+    var emb = embedSrc(m.embed || m.src || m.url || '');
+    if (emb && embedAspectCache[emb] > 0) return embedAspectCache[emb];
+    return 0;
+  }
+
+  function formatEmbedIframeSrc(emb) {
+    if (!emb) return '';
+    if (/^https?:\/\/player\.vimeo\.com\/video\/\d+/i.test(emb) && !/[?&]transparent=/i.test(emb)) {
+      return emb + (emb.indexOf('?') >= 0 ? '&' : '?') + 'transparent=0';
+    }
+    return emb;
+  }
+
+  function resolveEmbedAspectAsync(emb, rawUrl) {
+    if (!emb) return Promise.resolve(0);
+    if (embedAspectCache[emb] > 0) return Promise.resolve(embedAspectCache[emb]);
+    var vm = emb.match(/player\.vimeo\.com\/video\/(\d+)/i);
+    if (vm) {
+      var target = (rawUrl && /vimeo\.com\//i.test(rawUrl) && !/<iframe/i.test(rawUrl))
+        ? rawUrl
+        : ('https://vimeo.com/' + vm[1]);
+      return fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(target) + '&dnt=1')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          var ar = (j && j.width > 0 && j.height > 0) ? (j.width / j.height) : 0;
+          if (ar > 0) embedAspectCache[emb] = ar;
+          return ar;
+        })
+        .catch(function () { return 0; });
+    }
+    var yt = emb.match(/youtube\.com\/embed\/([\w-]{6,})/i);
+    if (yt) {
+      return fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + yt[1]) + '&format=json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          var ar = (j && j.width > 0 && j.height > 0) ? (j.width / j.height) : 0;
+          if (ar > 0) embedAspectCache[emb] = ar;
+          return ar;
+        })
+        .catch(function () { return 0; });
+    }
+    return Promise.resolve(0);
   }
 
   function shopMediaList(item) {
@@ -1259,38 +1343,272 @@
   function openShopModal(item) {
     closeShopModal();
     item = item || {};
-    var back = h('div', { class: 'shop-modal-back open', role: 'presentation' });
-    var dlg = h('div', { class: 'shop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': item.title || item.label || 'Shop' });
-    var closeBtn = h('button', { class: 'shop-modal-close', type: 'button', 'aria-label': 'Close', onclick: closeShopModal }, icon('close', 20));
-    var head = h('div', { class: 'shop-modal-head' },
-      h('div', { class: 'shop-modal-meta' },
-        item.tag ? h('span', { class: 'shop-tag', text: item.tag }) : null,
-        h('h2', { class: 'shop-modal-title', text: item.title || item.label || 'THE SHOP' })),
-      closeBtn);
-    dlg.appendChild(head);
-
-    var body = h('div', { class: 'shop-modal-body' });
+    var titleText = item.title || item.label || 'THE SHOP';
     var mediaItems = shopMediaList(item);
-    if (mediaItems.length === 1 && !embedSrc(mediaItems[0].src) && !/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(mediaItems[0].src)) {
-      body.appendChild(h('div', { class: 'shop-modal-media' }, imgEl(mediaItems[0].src)));
-    } else if (mediaItems.length) {
-      var slider = mediaSlider({ media: mediaItems });
-      if (slider) body.appendChild(h('div', { class: 'shop-modal-media shop-modal-gallery' }, slider));
-    }
-    if (item.description) {
-      body.appendChild(h('p', { class: 'shop-modal-desc', text: item.description }));
-    }
+    var hasMedia = mediaItems.length > 0;
     var rawUrl = (item.url || '').trim();
-    if (rawUrl && /^https?:/i.test(safeUrl(rawUrl))) {
-      var extUrl = safeUrl(rawUrl);
-      body.appendChild(h('div', { class: 'shop-modal-frame-wrap' },
-        h('iframe', { class: 'shop-modal-frame', src: extUrl, title: item.title || item.label || 'Shop link', referrerpolicy: 'no-referrer-when-downgrade' })));
-      body.appendChild(h('div', { class: 'shop-modal-foot' },
-        h('a', { class: 'shop-btn shop-modal-ext', href: extUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open in new tab' })));
-    } else if (!item.description && !mediaItems.length) {
-      body.appendChild(h('p', { class: 'shop-modal-desc', text: 'Configure a link URL, image, or product details in the visual editor.' }));
+    var extUrl = rawUrl ? safeUrl(rawUrl) : '';
+    var hasExtUrl = !!(rawUrl && /^https?:/i.test(extUrl));
+
+    var back = h('div', { class: 'shop-modal-back open', role: 'presentation' });
+    var dlg = h('div', {
+      class: 'shop-modal' + (hasMedia ? '' : ' no-media'),
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': titleText
+    });
+    var closeBtn = h('button', { class: 'shop-modal-close', type: 'button', 'aria-label': 'Close', onclick: closeShopModal }, icon('close', 20));
+    dlg.appendChild(closeBtn);
+
+    var grid = h('div', { class: 'shop-modal-grid' });
+
+    if (hasMedia) {
+      var left = h('div', { class: 'shop-modal-left' });
+      var stage = h('div', { class: 'shop-modal-stage' });
+      var track = h('div', { class: 'shop-modal-track' });
+      var slides = [];
+      var fitTasks = [];
+
+      function fitMediaElement(sl, media, natW, natH) {
+        if (!sl || !media || !natW || !natH) return;
+        var sw = sl.clientWidth, sh = sl.clientHeight;
+        var stageAR = (sw > 0 && sh > 0) ? (sw / sh) : 1;
+        var natAR = natW / natH;
+        media.style.objectFit = Math.abs(natAR - stageAR) <= 0.04 ? 'cover' : 'contain';
+      }
+
+      function fitEmbedBox(sl, box, ar) {
+        if (!sl || !box) return;
+        var ratio = (ar > 0 && isFinite(ar)) ? ar : 1;
+        box.style.setProperty('--shop-vid-ar', String(ratio));
+        var sw = sl.clientWidth, sh = sl.clientHeight;
+        var stageAR = (sw > 0 && sh > 0) ? (sw / sh) : 1;
+        if (Math.abs(ratio - stageAR) <= 0.025) {
+          box.style.width = '100%';
+          box.style.height = '100%';
+        } else if (ratio > stageAR) {
+          box.style.width = '100%';
+          box.style.height = 'auto';
+        } else {
+          box.style.width = 'auto';
+          box.style.height = '100%';
+        }
+      }
+
+      function fitAllMedia() {
+        fitTasks.forEach(function (fn) { fn(); });
+      }
+
+      mediaItems.forEach(function (m) {
+        var sl = h('div', { class: 'shop-modal-slide' });
+        var emb = embedSrc(m.src || m.embed || m.url || '');
+        if (emb) {
+          var knownAR = extractMediaAspect(m);
+          var iframeEl = h('iframe', {
+            src: formatEmbedIframeSrc(emb),
+            title: titleText + ' video',
+            allow: 'autoplay; fullscreen; picture-in-picture',
+            allowfullscreen: 'allowfullscreen',
+            referrerpolicy: 'strict-origin-when-cross-origin'
+          });
+          var embBox = h('div', { class: 'shop-modal-embed' }, iframeEl);
+          var curAR = knownAR || 1;
+          var fitFn = function () { fitEmbedBox(sl, embBox, curAR); };
+          fitTasks.push(fitFn);
+          fitFn();
+
+          if (!knownAR) {
+            resolveEmbedAspectAsync(emb, m.url || m.src).then(function (resolvedAR) {
+              if (resolvedAR > 0 && back.isConnected) {
+                curAR = resolvedAR;
+                fitFn();
+              }
+            });
+            if (/player\.vimeo\.com\/video\//i.test(emb)) {
+              var vw = 0, vh = 0;
+              var reqDims = function () {
+                try {
+                  if (iframeEl.contentWindow) {
+                    iframeEl.contentWindow.postMessage(JSON.stringify({ method: 'getVideoWidth' }), '*');
+                    iframeEl.contentWindow.postMessage(JSON.stringify({ method: 'getVideoHeight' }), '*');
+                  }
+                } catch (e) {}
+              };
+              var onMsg = function (ev) {
+                if (!back.isConnected || !ev || ev.source !== iframeEl.contentWindow) return;
+                var msg = ev.data;
+                if (typeof msg === 'string') {
+                  try { msg = JSON.parse(msg); } catch (e) { return; }
+                }
+                if (!msg || typeof msg !== 'object') return;
+                if (msg.event === 'ready') reqDims();
+                if (msg.method === 'getVideoWidth' && Number(msg.value) > 0) vw = Number(msg.value);
+                if (msg.method === 'getVideoHeight' && Number(msg.value) > 0) vh = Number(msg.value);
+                if (vw > 0 && vh > 0) {
+                  curAR = vw / vh;
+                  embedAspectCache[emb] = curAR;
+                  fitFn();
+                }
+              };
+              window.addEventListener('message', onMsg);
+              iframeEl.addEventListener('load', reqDims);
+              shopModalCleanups.push(function () { window.removeEventListener('message', onMsg); });
+            }
+          }
+          sl.appendChild(embBox);
+        } else if (m.type === 'video' || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) {
+          var vidEl = videoEl(m.src, null);
+          var fitVid = function () {
+            if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+              fitMediaElement(sl, vidEl, vidEl.videoWidth, vidEl.videoHeight);
+            }
+          };
+          vidEl.addEventListener('loadedmetadata', fitVid);
+          fitTasks.push(fitVid);
+          sl.appendChild(vidEl);
+        } else {
+          var imEl = imgEl(m.src);
+          var fitImg = function () {
+            if (imEl.naturalWidth > 0 && imEl.naturalHeight > 0) {
+              fitMediaElement(sl, imEl, imEl.naturalWidth, imEl.naturalHeight);
+            }
+          };
+          imEl.addEventListener('load', fitImg);
+          if (imEl.complete && imEl.naturalWidth > 0) fitImg();
+          fitTasks.push(fitImg);
+          sl.appendChild(imEl);
+        }
+        track.appendChild(sl);
+        slides.push(sl);
+      });
+
+      stage.appendChild(track);
+
+      var n = slides.length;
+      var idx = 0;
+      var dots = [];
+      var countEl = h('span', { class: 'shop-modal-count' });
+
+      function showSlide(k) {
+        idx = ((k % n) + n) % n;
+        track.style.transform = 'translateX(' + (-100 * idx) + '%)';
+        slides.forEach(function (sl, j) {
+          if (j !== idx) {
+            var v = sl.querySelector('video');
+            if (v && !v.paused) { try { v.pause(); } catch (e) {} }
+          }
+        });
+        dots.forEach(function (db, j) {
+          var on = j === idx;
+          db.classList.toggle('on', on);
+          if (on) db.setAttribute('aria-current', 'true');
+          else db.removeAttribute('aria-current');
+        });
+        countEl.textContent = (idx + 1) + ' / ' + n;
+      }
+
+      if (n > 1) {
+        var prevBtn = h('button', {
+          class: 'shop-modal-arrow prev',
+          type: 'button',
+          'aria-label': 'Previous image',
+          onclick: function () { showSlide(idx - 1); }
+        }, icon('left', 22));
+        var nextBtn = h('button', {
+          class: 'shop-modal-arrow next',
+          type: 'button',
+          'aria-label': 'Next image',
+          onclick: function () { showSlide(idx + 1); }
+        }, icon('right', 22));
+        stage.appendChild(prevBtn);
+        stage.appendChild(nextBtn);
+
+        var dotsWrap = h('div', { class: 'shop-modal-dots', role: 'group', 'aria-label': 'Product gallery' });
+        if (n <= 8) {
+          for (var j = 0; j < n; j++) {
+            (function (targetIdx) {
+              var dot = h('button', {
+                class: 'shop-modal-dot',
+                type: 'button',
+                'aria-label': 'Image ' + (targetIdx + 1) + ' of ' + n,
+                onclick: function () { showSlide(targetIdx); }
+              });
+              dots.push(dot);
+              dotsWrap.appendChild(dot);
+            })(j);
+          }
+        } else {
+          dotsWrap.appendChild(countEl);
+        }
+        stage.appendChild(dotsWrap);
+
+        var swX = 0, swY = 0, swOn = false;
+        stage.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'mouse') return;
+          swX = e.clientX; swY = e.clientY; swOn = true;
+        });
+        stage.addEventListener('pointerup', function (e) {
+          if (!swOn) return;
+          swOn = false;
+          var dx = e.clientX - swX, dy = e.clientY - swY;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            showSlide(idx + (dx < 0 ? 1 : -1));
+          }
+        });
+
+        var onKey = function (e) {
+          var tag = (document.activeElement && document.activeElement.tagName) || '';
+          if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showSlide(idx - 1); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showSlide(idx + 1); }
+        };
+        window.addEventListener('keydown', onKey, true);
+        shopModalCleanups.push(function () { window.removeEventListener('keydown', onKey, true); });
+      }
+
+      window.addEventListener('resize', fitAllMedia);
+      shopModalCleanups.push(function () { window.removeEventListener('resize', fitAllMedia); });
+      if (typeof ResizeObserver === 'function') {
+        var ro = new ResizeObserver(fitAllMedia);
+        ro.observe(stage);
+        shopModalCleanups.push(function () { ro.disconnect(); });
+      }
+      requestAnimationFrame(fitAllMedia);
+
+      showSlide(0);
+      left.appendChild(stage);
+      grid.appendChild(left);
     }
-    dlg.appendChild(body);
+
+    var right = h('div', { class: 'shop-modal-right' });
+    var info = h('div', { class: 'shop-modal-info' },
+      h('div', { class: 'shop-modal-head-in' },
+        item.tag ? h('span', { class: 'shop-tag', text: item.tag }) : null,
+        h('h2', { class: 'shop-modal-title', text: titleText })));
+
+    if (item.description) {
+      info.appendChild(h('div', { class: 'shop-modal-rule' }));
+      info.appendChild(h('p', { class: 'shop-modal-desc', text: item.description }));
+    } else if (!hasMedia && !hasExtUrl) {
+      info.appendChild(h('div', { class: 'shop-modal-rule' }));
+      info.appendChild(h('p', { class: 'shop-modal-desc', text: 'Configure a link URL, image, or product details in the visual editor.' }));
+    }
+    right.appendChild(info);
+
+    if (hasExtUrl) {
+      var ctaLabel = (item.ctaLabel || '').trim() || 'Get / Open';
+      right.appendChild(h('div', { class: 'shop-modal-buy' },
+        h('a', {
+          class: 'shop-btn shop-modal-cta',
+          href: extUrl,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          text: ctaLabel
+        })));
+    }
+
+    grid.appendChild(right);
+    dlg.appendChild(grid);
     back.appendChild(dlg);
     back.addEventListener('click', function (e) { if (e.target === back) closeShopModal(); });
     document.body.appendChild(back);
@@ -1646,15 +1964,20 @@
       if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
     };
 
-    var mainEl = viewEl.querySelector('.shop-page');
+    var scrollHost = viewEl.querySelector(':scope > .view-scroll');
+    if (!scrollHost) {
+      scrollHost = h('div', { class: 'view-scroll' });
+      viewEl.appendChild(scrollHost);
+    }
+    var mainEl = scrollHost.querySelector('.shop-page') || viewEl.querySelector('.shop-page');
     if (!mainEl) {
       mainEl = h('main', { class: 'work-page shop-page' },
         h('header', { class: 'work-head shop-head' }),
         h('div', { class: 'projects shop-items' }),
         h('div', { class: 'shop-actions' }),
         h('footer', { class: 'work-foot shop-foot' }));
-      viewEl.appendChild(mainEl);
     }
+    if (mainEl.parentNode !== scrollHost) scrollHost.appendChild(mainEl);
     var head = mainEl.querySelector('.shop-head');
     var itemsHost = mainEl.querySelector('.shop-items');
     var actions = mainEl.querySelector('.shop-actions');
@@ -1940,7 +2263,7 @@
     var wrap = h('div', { class: 'vid' });
     if (aspect) wrap.style.setProperty('--vid-ar', String(aspect));
     wrap.appendChild(h('iframe', {
-      src: embedSrc(link),
+      src: formatEmbedIframeSrc(embedSrc(link)),
       allow: 'autoplay; fullscreen; picture-in-picture',
       allowfullscreen: 'allowfullscreen',
       loading: 'lazy',
@@ -2064,21 +2387,18 @@
         title: p.title || 'Project',
         meta: p.meta || '',
         img: p.image ? imgSrc(p.image) : '',
-        video: p.video ? (embedSrc(p.video) || imgSrc(p.video)) : '',
+        video: p.video ? (embedSrc(p.video) ? formatEmbedIframeSrc(embedSrc(p.video)) : imgSrc(p.video)) : '',
         videoEmbed: p.video ? !!embedSrc(p.video) : false,
+        videoAspect: p.video ? extractMediaAspect({ src: p.video }) : 0,
         description: p.description || '',
         colors: p.colors ? clone(p.colors) : {},
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
         }).map(function (m) {
           var isEmbed = m.type === 'video' ? !!m.embed : !!embedUrlSync(m.src);
-          var ar = m.aspect || m.aspectRatio || 0;
-          if (typeof ar === 'string' && ar.indexOf(':') > 0) {
-            var q = ar.split(':');
-            ar = (Number(q[0]) || 0) / (Number(q[1]) || 1);
-          }
+          var ar = extractMediaAspect(m);
           return {
-            src: isEmbed ? (m.embed || embedSrc(m.src)) : imgSrc(m.src),
+            src: isEmbed ? formatEmbedIframeSrc(m.embed || embedSrc(m.src)) : imgSrc(m.src),
             caption: m.caption || '',
             embed: isEmbed,
             aspect: Number(ar) > 0 ? Number(ar) : 0,
@@ -2226,7 +2546,7 @@
     if (!m || !m.src) return null;
     var fig = h('figure', { class: 'pmedia' });
     if (embedSrc(m.src)) {
-      fig.appendChild(vidBox(m.src));
+      fig.appendChild(vidBox(m.src, extractMediaAspect(m)));
     } else if (badVideoLink(m.src)) {
       fig.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
     } else if (m.type === 'video' || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) {
@@ -2593,7 +2913,16 @@
         openMediaPicker('video', function (p) { list.push({ src: p, type: 'video' }); chg(); renderInspector(); });
       })
     ));
-    addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
+    addLinkRow(body, function (url) {
+      var entry = { src: url };
+      var emb = embedSrc(url);
+      if (emb) {
+        var ar = extractMediaAspect({ url: url, src: url, embed: emb });
+        if (ar > 0) entry.aspect = ar;
+        else resolveEmbedAspectAsync(emb, url).then(function (r) { if (r > 0) { entry.aspect = r; chg(); } });
+      }
+      list.push(entry); chg(); renderInspector();
+    });
 
     /* ---- video by embed link ---- */
     section(body, 'Video by embed link');
@@ -2629,8 +2958,19 @@
         if (!raw) { vin.focus(); return; }
         embedUrl(raw).then(function (res) {
           if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
-          list.push({ type: 'video', url: raw, embed: res, src: res });
-          chg(); renderInspector();
+          var entry = { type: 'video', url: raw, embed: res, src: res };
+          var ar = parseEmbedDims(raw) || extractMediaAspect(entry);
+          if (ar > 0) {
+            entry.aspect = ar;
+            list.push(entry);
+            chg(); renderInspector();
+          } else {
+            resolveEmbedAspectAsync(res, raw).then(function (resolvedAR) {
+              if (resolvedAR > 0) entry.aspect = resolvedAR;
+              list.push(entry);
+              chg(); renderInspector();
+            });
+          }
         });
       }, 'primary')
     ));
@@ -2739,7 +3079,7 @@
      that is actually on screen, and Lenis is re-measured before every move. */
   function revealPanel(panelEl) {
     var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var view = panelEl.closest('.view') || document.getElementById('view-network');
+    var view = panelEl.closest('.view-scroll') || panelEl.closest('.view') || document.getElementById('view-network');
     var glide = view && view.__lenis;
 
     function measure() {

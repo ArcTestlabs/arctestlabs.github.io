@@ -54,10 +54,20 @@
     return bump;
   }
 
-  /* Every screen is its own scroll box: Work, the landing, Network. */
+  function viewScrollTarget(view) {
+    if (!view) return null;
+    return view.querySelector(':scope > .view-scroll') || view;
+  }
+
+  /* Every screen is its own scroll box: Work, the landing, Network, Shop. */
   function bindViews() {
-    ['view-work', 'view-choose', 'view-network'].forEach(function (id) {
-      make(document.getElementById(id));
+    ['view-work', 'view-choose', 'view-network', 'view-shop'].forEach(function (id) {
+      var el = viewScrollTarget(document.getElementById(id));
+      if (el) make(el, el);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('section.view[id^="view-page-"]'), function (sec) {
+      var el = viewScrollTarget(sec);
+      if (el) make(el, el);
     });
   }
 
