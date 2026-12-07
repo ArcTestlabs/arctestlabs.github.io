@@ -104,6 +104,8 @@
     "slideDur": 800,
     "slideMode": "slide",
     "matchBg": true,
+    "backStyle": "pill",
+    "backLabel": "Back",
     "shadow": "subtle",
     "bannerShape": "wide",
     "cardShape": "wide",

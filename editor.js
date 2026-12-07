@@ -51,7 +51,7 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true, backStyle: 'pill', backLabel: 'Back' },
     colors: { bg: '#0e0e0e', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
@@ -636,6 +636,19 @@
     root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
     var ldDur = (S.landing && S.landing.effects && Number(S.landing.effects.slideMs)) || L.slideDur;
     root.setAttribute('data-slide', L.slideMode || 'slide');
+
+    /* One back button everywhere: the shop's labelled pill or the plain arrow.
+       CSS reads data-back; the label lives in the button itself. */
+    var backStyle = L.backStyle === 'arrow' ? 'arrow' : 'pill';
+    root.setAttribute('data-back', backStyle);
+    var backBtn = document.getElementById('to-choose');
+    if (backBtn) {
+      var backLbl = backBtn.querySelector('.back-label');
+      var backText = (L.backLabel || '').trim() || 'Back';
+      if (backLbl && backLbl.textContent !== backText) backLbl.textContent = backText;
+      var backAria = backStyle === 'pill' ? backText + ' — back to the home screen' : 'Back to the choose screen';
+      if (backBtn.getAttribute('aria-label') !== backAria) backBtn.setAttribute('aria-label', backAria);
+    }
   }
   function paintBtn(el, bg, fg, border) {
     var obj = null;
@@ -1203,7 +1216,12 @@
     dlg.appendChild(head);
 
     var body = h('div', { class: 'shop-modal-body' });
-    if (item.image) {
+    var gallery = (Array.isArray(item.media) ? item.media : []).filter(function (m) { return m && m.src; });
+    if (gallery.length) {
+      /* the same slider the work projects use: images, GIFs, videos, links */
+      var slider = mediaSlider(item);
+      if (slider) body.appendChild(h('div', { class: 'shop-modal-media shop-modal-gallery' }, slider));
+    } else if (item.image) {
       var pic = h('div', { class: 'shop-modal-media' }, imgEl(item.image));
       body.appendChild(pic);
     }
@@ -1217,7 +1235,7 @@
         h('iframe', { class: 'shop-modal-frame', src: extUrl, title: item.title || item.label || 'Shop link', referrerpolicy: 'no-referrer-when-downgrade' })));
       body.appendChild(h('div', { class: 'shop-modal-foot' },
         h('a', { class: 'shop-btn shop-modal-ext', href: extUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open in new tab' })));
-    } else if (!item.description && !item.image) {
+    } else if (!item.description && !item.image && !gallery.length) {
       body.appendChild(h('p', { class: 'shop-modal-desc', text: 'Configure a link URL, image, or product details in the visual editor.' }));
     }
     dlg.appendChild(body);
@@ -1570,7 +1588,7 @@
     }
     backEl.textContent = '';
     backEl.appendChild(icon('left', 18));
-    backEl.appendChild(h('span', { text: pageCfg.backLabel || 'Back' }));
+    backEl.appendChild(h('span', { class: 'back-label', text: pageCfg.backLabel || (S.layout && S.layout.backLabel) || 'Back' }));
     backEl.onclick = function () {
       if (editing) { select(screenType, 0, extraSel); return; }
       if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
@@ -1621,10 +1639,11 @@
       if (hv(it.fg)) card.style.color = it.fg;
       if (hv(it.border)) card.style.borderColor = it.border;
 
-      if (it.image) {
+      var cover = it.image || firstPicture(it);
+      if (cover) {
         var media = h('div', { class: 'shop-card-media' });
         if (hv(it.border)) media.style.borderBottomColor = it.border;
-        media.appendChild(imgEl(it.image));
+        media.appendChild(imgEl(cover));
         card.appendChild(media);
       }
 
@@ -1856,6 +1875,10 @@
     if (!u) return false;
     var v = String(u).trim();
     if (!/^https?:\/\//i.test(v) && !/^\.\.?\//.test(v) && !/^[\w-]+\//.test(v)) return false;
+    /* A picture is not a broken video: uploaded gallery photos and pasted
+       image links live in the same list as the videos. */
+    if (/^data:image\//i.test(v)) return false;
+    if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(v)) return false;
     if (embedUrlSync(v)) return false;
     if (/vimeo\.com\//i.test(v)) return false;
     if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(v)) return false;
@@ -1952,6 +1975,20 @@
   function ensureMedia(pr) {
     if (!Array.isArray(pr.media)) pr.media = [];
     return pr.media;
+  }
+
+  /* The first still picture in a gallery, used as a card cover when the card
+     has no picture of its own. Videos and embeds are skipped. */
+  function firstPicture(owner) {
+    var list = (owner && Array.isArray(owner.media)) ? owner.media : [];
+    for (var k = 0; k < list.length; k++) {
+      var m = list[k];
+      if (!m || !m.src) continue;
+      if (embedSrc(m.src)) continue;
+      if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) continue;
+      return m.src;
+    }
+    return '';
   }
 
   function closeDetail() {
@@ -2323,6 +2360,64 @@
     pickInput = inp;
     document.body.appendChild(inp);
     inp.click();
+  }
+
+  /* One gallery editor, used by a work project AND by a shop card: the same
+     images, GIFs, videos, links and embed links, in one ordered list. */
+  function galleryEditor(body, owner, note) {
+    section(body, 'Gallery');
+    body.appendChild(h('p', { class: 'note', text: note || 'Images, GIFs, videos and links, shown in this order when the card is open. GIFs are uploaded untouched so they keep moving.' }));
+    var list = ensureMedia(owner);
+    if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
+    list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
+    body.appendChild(h('div', { class: 'row' },
+      sb('Add image or GIF', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
+      sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
+    ));
+    addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
+
+    /* ---- video by embed link ---- */
+    section(body, 'Video by embed link');
+    var vin = h('input', {
+      type: 'text',
+      placeholder: 'Paste a Vimeo or YouTube link, or the whole embed code',
+      autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false'
+    });
+    vin.className = 'inp';
+    var vmsg = h('p', { class: 'note' });
+    var vprev = h('div', { class: 'vid-prev' });
+    var seq = 0;
+    function checkLink() {
+      var raw = vin.value.trim();
+      var my = ++seq;
+      vmsg.textContent = ''; vmsg.style.color = ''; vprev.textContent = '';
+      if (!raw) return;
+      embedUrl(raw).then(function (res) {
+        if (my !== seq) return;
+        if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
+        vmsg.textContent = 'Video ready — press Add video to put it in the gallery';
+        vprev.appendChild(h('iframe', {
+          src: res,
+          allow: 'autoplay; fullscreen; picture-in-picture',
+          allowfullscreen: 'allowfullscreen'
+        }));
+      });
+    }
+    vin.addEventListener('input', checkLink);
+    body.appendChild(h('div', { class: 'row' },
+      sb('Add video (embed link)', function () {
+        var raw = vin.value.trim();
+        if (!raw) { vin.focus(); return; }
+        embedUrl(raw).then(function (res) {
+          if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
+          list.push({ type: 'video', url: raw, embed: res, src: res });
+          chg(); renderInspector();
+        });
+      }, 'primary')
+    ));
+    body.appendChild(vin);
+    body.appendChild(vmsg);
+    body.appendChild(vprev);
   }
 
   function txtEl(tag, cls, value, ph, showPh) {
@@ -2977,6 +3072,10 @@
         }, { url: true, ph: 'https://…' }));
         arrange(body, arr, i, noun);
       } },
+      { n: 'Media', f: function (body) {
+        body.appendChild(h('p', { class: 'note', text: 'Multiple pictures, GIFs and videos for this card — the same gallery a work project has. Without a Picture set above, the first picture here is used as the card cover.' }));
+        galleryEditor(body, sit, 'Shown in this order when the card is open. GIFs are uploaded untouched so they keep moving.');
+      } },
       { n: 'Colors', f: function (body) {
         section(body, 'Card appearance');
         body.appendChild(fColor('Fill color', function () { return sit.bg; }, function (v) { sit.bg = v; }, BTN_SWATCHES));
@@ -3328,59 +3427,7 @@
           section(body, 'Description');
           body.appendChild(fArea('Description', pr.description, function (v) { pr.description = v; chg(); }, 5));
 
-          section(body, 'Gallery');
-          body.appendChild(h('p', { class: 'note', text: 'Images, GIFs, videos and links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.' }));
-          var list = ensureMedia(pr);
-          if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
-          list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
-          body.appendChild(h('div', { class: 'row' },
-            sb('Add image or GIF', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
-            sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
-          ));
-          addLinkRow(body, function (url) { list.push({ src: url }); chg(); renderInspector(); });
-
-          /* ---- video by embed link ---- */
-          section(body, 'Video by embed link');
-          var vin = h('input', {
-            type: 'text',
-            placeholder: 'Paste a Vimeo or YouTube link, or the whole embed code',
-            autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false'
-          });
-          vin.className = 'inp';
-          var vmsg = h('p', { class: 'note' });
-          var vprev = h('div', { class: 'vid-prev' });
-          var seq = 0;
-          function checkLink() {
-            var raw = vin.value.trim();
-            var my = ++seq;
-            vmsg.textContent = ''; vmsg.style.color = ''; vprev.textContent = '';
-            if (!raw) return;
-            embedUrl(raw).then(function (res) {
-              if (my !== seq) return;
-              if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
-              vmsg.textContent = 'Video ready — press Add video to put it in the gallery';
-              vprev.appendChild(h('iframe', {
-                src: res,
-                allow: 'autoplay; fullscreen; picture-in-picture',
-                allowfullscreen: 'allowfullscreen'
-              }));
-            });
-          }
-          vin.addEventListener('input', checkLink);
-          body.appendChild(h('div', { class: 'row' },
-            sb('Add video (embed link)', function () {
-              var raw = vin.value.trim();
-              if (!raw) { vin.focus(); return; }
-              embedUrl(raw).then(function (res) {
-                if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
-                list.push({ type: 'video', url: raw, embed: res, src: res });
-                chg(); renderInspector();
-              });
-            }, 'primary')
-          ));
-          body.appendChild(vin);
-          body.appendChild(vmsg);
-          body.appendChild(vprev);
+          galleryEditor(body, pr, 'Images, GIFs, videos and links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.');
         } },
         { n: 'Text', f: function (body) {
           section(body, 'Text');
@@ -4511,6 +4558,13 @@
     body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
     body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
     body.appendChild(h('p', { class: 'note', text: 'One distance and one colour for the main, work and network screens.' }));
+    section(body, 'Back button');
+    body.appendChild(fSwitch('Use the shop button on every page', L.backStyle !== 'arrow', function (v) {
+      L.backStyle = v ? 'pill' : 'arrow';
+      chg(); renderInspector();
+    }));
+    body.appendChild(fText('Back button label', L.backLabel, function (v) { L.backLabel = v; chg(); }, { ph: 'Back' }));
+    body.appendChild(h('p', { class: 'note', text: 'On: the labelled button the shop page uses, top left on every screen. Off: the plain arrow in the corner. Each shop or custom page can set its own label in that page’s tab.' }));
     tabPageColors(body);
   }
 

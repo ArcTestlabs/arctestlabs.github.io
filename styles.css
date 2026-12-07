@@ -915,6 +915,49 @@ html[data-view="work"] .to-choose svg { transform: scaleX(-1); }
 
 html[data-view="shop"] .to-choose { display: none !important; }
 
+/* ---------- one back button for every page ----------
+   <html> carries data-back="pill" | "arrow" from site.json → layout.backStyle.
+   "pill" is the shop's own labelled button, drawn top left on every screen;
+   "arrow" is the small square button the work and network screens always had,
+   and it is also what the shop and custom pages fall back to. */
+.back-label { display: none; }
+html[data-back="pill"] .back-label { display: inline; }
+html[data-back="pill"] .to-choose,
+html[data-back="pill"].has-tick:not(.editing) .to-choose {
+  left: 20px;
+  top: 20px;
+  right: auto;
+  bottom: auto;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 8px;
+  font-family: var(--font-head);
+  font-size: .85rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+html[data-back="pill"] .to-choose svg { width: 18px; height: 18px; }
+/* Arriving from the work screen the square button pointed right; a labelled
+   back button always points back, and always sits on the left. */
+html[data-back="pill"][data-view="work"] .to-choose { left: 20px; right: auto; }
+html[data-back="pill"][data-view="work"] .to-choose svg { transform: none; }
+html[data-back="pill"].editing .to-choose { top: 72px; }
+/* The network screen starts with the banner, so the labelled button needs a
+   little headroom instead of sitting on the picture. */
+html[data-back="pill"]:not(.editing)[data-view="network"] .col { padding-top: 88px; }
+
+/* The shop and custom pages keep their own button; with the arrow picked it
+   shrinks to the icon-only square used on the other screens. */
+html[data-back="arrow"] .shop-back {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+
 /* ---------- Page 2 (The Shop) & Custom Pages — exact Work tab style ---------- */
 #view-shop,
 .view-sub {
@@ -1161,6 +1204,13 @@ html.editing .shop-back { top: 72px; }
 }
 .shop-modal-media { border: 1px solid #d9d9d9; background: #0e0e0e; }
 .shop-modal-media img { display: block; width: 100%; height: auto; }
+/* A product can carry a gallery, so the slider sits in the same framed box. */
+.shop-modal-gallery { padding: 0; }
+.shop-modal-gallery .pslider { margin-top: 0; }
+.shop-modal-gallery .pslide img,
+.shop-modal-gallery .pslide video,
+.shop-modal-gallery .pslide iframe { border: 0; }
+.shop-modal-gallery .pslider-bar { padding: 12px 10px 4px; }
 .shop-modal-desc { margin: 0; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; }
 .shop-modal-frame-wrap { border: 1px solid #d9d9d9; background: #0e0e0e; }
 .shop-modal-frame { display: block; width: 100%; height: min(55vh, 460px); border: 0; background: #0e0e0e; }
@@ -2286,6 +2336,11 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .shop-page { zoom: 1; padding: 76px 14px 44px; }
   .shop-back { left: 14px; top: 16px; min-height: 40px; padding: 0 12px; font-size: 0.78rem; }
   html.editing .shop-back { top: 68px; }
+  /* the labelled back button keeps the same room on a phone */
+  html[data-back="pill"] .to-choose,
+  html[data-back="pill"].has-tick:not(.editing) .to-choose { left: 14px; top: 16px; min-height: 40px; padding: 0 12px; font-size: .78rem; }
+  html[data-back="pill"].editing .to-choose { top: 68px; }
+  html[data-back="pill"]:not(.editing)[data-view="network"] .col { padding-top: 76px; }
   .shop-items { margin-top: 22px; gap: 14px; grid-template-columns: 1fr; }
 
   /* ---- 2. no hover effects on touch (a tap must not lift a card) ---- */
