@@ -767,8 +767,8 @@
     s.appendChild(p);
     return s;
   }
-  function syncViewBack(viewId) {
-    var view = document.getElementById(viewId);
+  function syncViewBack(viewOrId, labelOverride) {
+    var view = typeof viewOrId === 'string' ? document.getElementById(viewOrId) : viewOrId;
     if (!view) return;
     var style = (S.layout && (S.layout.backStyle === 'pill' || S.layout.backStyle === 'arrow')) ? S.layout.backStyle : 'corner';
     var btn = view.querySelector(':scope > [data-back-to-choose], :scope > .shop-back, :scope > .to-choose');
@@ -777,10 +777,10 @@
       btn.setAttribute('data-back-to-choose', '');
       view.insertBefore(btn, view.firstChild);
     }
-    var txt = ((S.layout && S.layout.backLabel) || '').trim() || 'Back';
+    var txt = String(labelOverride || '').trim() || ((S.layout && S.layout.backLabel) || '').trim() || 'Back';
     if (style === 'pill' || style === 'arrow') {
       var wantKey = style + ':' + txt;
-      if (btn.className !== 'shop-back' || btn.getAttribute('data-back-key') !== wantKey) {
+      if (btn.className !== 'shop-back' || btn.getAttribute('data-back-key') !== wantKey || !btn.hasAttribute('data-back-to-choose')) {
         btn.className = 'shop-back';
         btn.setAttribute('data-back-to-choose', '');
         btn.setAttribute('data-back-key', wantKey);
@@ -789,7 +789,7 @@
         btn.appendChild(icon('left', 18));
         btn.appendChild(h('span', { class: 'back-label', text: txt }));
       }
-    } else if (btn.className !== 'to-choose' || btn.getAttribute('data-back-key') !== 'corner') {
+    } else if (btn.className !== 'to-choose' || btn.getAttribute('data-back-key') !== 'corner' || !btn.hasAttribute('data-back-to-choose')) {
       btn.className = 'to-choose';
       btn.setAttribute('data-back-to-choose', '');
       btn.setAttribute('data-back-key', 'corner');
@@ -1877,6 +1877,17 @@
       var idx = Math.max(0, Math.min(n - 1, Number(opts.slideIdx) || 0));
       var dots = [];
       var countEl = h('span', { class: 'shop-modal-count' });
+      var headCountEl = n > 1 ? h('span', { class: 'shop-modal-head-count' }) : null;
+      var stageHintTimer = null;
+      var stagePeekTimer = null;
+      var stageHintRaf = 0;
+      function clearStageHint() {
+        if (stageHintRaf) { cancelAnimationFrame(stageHintRaf); stageHintRaf = 0; }
+        if (stageHintTimer) { clearTimeout(stageHintTimer); stageHintTimer = null; }
+        if (stagePeekTimer) { clearTimeout(stagePeekTimer); stagePeekTimer = null; }
+        stage.classList.remove('shop-modal-hint', 'shop-modal-peeking');
+      }
+      shopModalCleanups.push(clearStageHint);
 
       function showSlide(k) {
         idx = ((k % n) + n) % n;
@@ -1895,6 +1906,7 @@
           else db.removeAttribute('aria-current');
         });
         countEl.textContent = (idx + 1) + ' / ' + n;
+        if (headCountEl) headCountEl.textContent = (idx + 1) + ' / ' + n;
       }
 
       if (n > 1) {
@@ -1902,13 +1914,13 @@
           class: 'shop-modal-arrow prev',
           type: 'button',
           'aria-label': 'Previous image',
-          onclick: function () { showSlide(idx - 1); }
+          onclick: function () { clearStageHint(); showSlide(idx - 1); }
         }, icon('left', 22));
         var nextBtn = h('button', {
           class: 'shop-modal-arrow next',
           type: 'button',
           'aria-label': 'Next image',
-          onclick: function () { showSlide(idx + 1); }
+          onclick: function () { clearStageHint(); showSlide(idx + 1); }
         }, icon('right', 22));
         stage.appendChild(prevBtn);
         stage.appendChild(nextBtn);
@@ -1921,7 +1933,7 @@
                 class: 'shop-modal-dot',
                 type: 'button',
                 'aria-label': 'Image ' + (targetIdx + 1) + ' of ' + n,
-                onclick: function () { showSlide(targetIdx); }
+                onclick: function () { clearStageHint(); showSlide(targetIdx); }
               });
               dots.push(dot);
               dotsWrap.appendChild(dot);
@@ -1942,6 +1954,7 @@
           swOn = false;
           var dx = e.clientX - swX, dy = e.clientY - swY;
           if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            clearStageHint();
             showSlide(idx + (dx < 0 ? 1 : -1));
           }
         });
@@ -1949,11 +1962,31 @@
         var onKey = function (e) {
           var tag = (document.activeElement && document.activeElement.tagName) || '';
           if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
-          if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showSlide(idx - 1); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showSlide(idx + 1); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); clearStageHint(); showSlide(idx - 1); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); clearStageHint(); showSlide(idx + 1); }
         };
         window.addEventListener('keydown', onKey, true);
         shopModalCleanups.push(function () { window.removeEventListener('keydown', onKey, true); });
+
+        var redMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!redMotion) {
+          stage.classList.add('shop-modal-peeking');
+          stageHintRaf = requestAnimationFrame(function () {
+            stageHintRaf = requestAnimationFrame(function () {
+              stageHintRaf = 0;
+              if (!back.isConnected) return;
+              stage.classList.add('shop-modal-hint');
+              stageHintTimer = setTimeout(function () {
+                stageHintTimer = null;
+                stage.classList.remove('shop-modal-hint');
+                stagePeekTimer = setTimeout(function () {
+                  stagePeekTimer = null;
+                  stage.classList.remove('shop-modal-peeking');
+                }, 560);
+              }, 1300);
+            });
+          });
+        }
       }
 
       window.addEventListener('resize', fitAllMedia);
@@ -1971,9 +2004,14 @@
     }
 
     var right = h('div', { class: 'shop-modal-right' });
+    var headTop = (item.tag || headCountEl)
+      ? h('div', { class: 'shop-modal-head-top' },
+          item.tag ? h('span', { class: 'shop-tag', text: item.tag }) : null,
+          headCountEl)
+      : null;
     var info = h('div', { class: 'shop-modal-info' },
       h('div', { class: 'shop-modal-head-in' },
-        item.tag ? h('span', { class: 'shop-tag', text: item.tag }) : null,
+        headTop,
         h('h2', { class: 'shop-modal-title', text: titleText })));
 
     if (item.description || itemLinks.length) {
@@ -2390,25 +2428,7 @@
     var subScale = Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
     viewEl.style.setProperty('--sub-z', String(Math.max(0.6, Math.min(1.8, subScale / 100))));
 
-    var backEl = viewEl.querySelector(':scope > .shop-back');
-    if (!backEl) {
-      backEl = h('button', { class: 'shop-back', type: 'button', 'aria-label': 'Back to home' });
-      viewEl.insertBefore(backEl, viewEl.firstChild);
-    }
-    backEl.textContent = '';
-    backEl.appendChild(icon('left', 18));
-    backEl.appendChild(h('span', { class: 'back-label', text: pageCfg.backLabel || (S.layout && S.layout.backLabel) || 'Back' }));
-    backEl.onclick = function (e) {
-      if (editing) {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        sel = null;
-        if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
-        render();
-        renderInspector();
-        return;
-      }
-      if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
-    };
+    syncViewBack(viewEl, pageCfg.backLabel);
 
     var scrollHost = viewEl.querySelector(':scope > .view-scroll');
     if (!scrollHost) {
@@ -6157,11 +6177,11 @@
     body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
     body.appendChild(h('p', { class: 'note', text: 'One distance and one colour for the main, work and network screens.' }));
     section(body, 'Back button');
-    body.appendChild(fSeg('Style (Work & Network)', [['corner', 'Corner arrow'], ['pill', 'Shop pill'], ['arrow', 'Top-left arrow']], (L.backStyle === 'pill' || L.backStyle === 'arrow') ? L.backStyle : 'corner', function (v) {
+    body.appendChild(fSeg('Style', [['corner', 'Corner arrow'], ['pill', 'Shop pill'], ['arrow', 'Top-left arrow']], (L.backStyle === 'pill' || L.backStyle === 'arrow') ? L.backStyle : 'corner', function (v) {
       L.backStyle = v; chg(); renderInspector();
     }));
     body.appendChild(fText('Back button label', L.backLabel, function (v) { L.backLabel = v; chg(); }, { ph: 'Back' }));
-    body.appendChild(h('p', { class: 'note', text: 'Corner arrow keeps the bottom-corner buttons on Work and Network (riding their page transition). Shop pill / Top-left arrow moves them to the top-left like the Shop page.' }));
+    body.appendChild(h('p', { class: 'note', text: 'Applies the same back button across Work, Network, Shop, and custom pages.' }));
     tabPageColors(body);
   }
 

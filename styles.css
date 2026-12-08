@@ -288,7 +288,8 @@ footer p { margin: 0; padding: 10px 0; display: inline-block; min-width: 120px; 
 .editing { --gap: 38px; }
 .editing .col { padding-top: calc(96px / var(--z)); padding-bottom: calc((var(--insp-h) + 56px) / var(--z)); }
 html.editing .work-page { padding-top: 96px; padding-bottom: calc(var(--insp-h, 320px) + 56px); }
-html.editing .work-page.shop-page { padding-top: 148px; padding-bottom: calc(var(--insp-h, 320px) + 56px); }
+html.editing .work-page.shop-page,
+html:is([data-back="pill"], [data-back="arrow"]).editing #view-work .work-page { padding-top: 148px; padding-bottom: calc(var(--insp-h, 320px) + 56px); }
 .editing .logo.over { margin-top: 0; }
 .editing .id { gap: 34px; }
 .editing .links { gap: 38px; }
@@ -988,6 +989,14 @@ html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .co
   transition: transform var(--ease), box-shadow var(--ease);
 }
 html.editing .shop-back { top: 72px; }
+#view-work > .shop-back {
+  background: var(--work-card-bg, var(--card, #181818));
+  color: var(--work-fg, var(--fg, #d9d9d9));
+  border-color: var(--work-line, var(--line, #d9d9d9));
+}
+.view-sub > .shop-back {
+  background: var(--sub-card-bg, var(--work-card-bg, var(--card, #181818)));
+}
 @media (hover: hover) {
   .shop-back:hover { transform: translate(calc(var(--lift) * -1), calc(var(--lift) * -1)); box-shadow: 8px 8px 0 var(--shade, #000000); }
 }
@@ -1287,7 +1296,7 @@ html.editing .shop-back { top: 72px; }
   border-radius: 0;
   box-shadow: 4px 4px 0 #000000;
   cursor: pointer;
-  transition: border-color var(--ease), color var(--ease), background-color var(--ease), transform var(--ease), box-shadow var(--ease);
+  transition: opacity 220ms ease, border-color var(--ease), color var(--ease), background-color var(--ease), transform var(--ease), box-shadow var(--ease);
 }
 .shop-modal-arrow.prev { left: 14px; }
 .shop-modal-arrow.next { right: 14px; }
@@ -1317,6 +1326,7 @@ html.editing .shop-back { top: 72px; }
   padding: 6px 10px;
   background: rgba(14, 14, 14, 0.84);
   border: 1px solid rgba(217, 217, 217, 0.45);
+  transition: opacity 220ms ease;
 }
 .shop-modal-dots[hidden] { display: none; }
 .shop-modal-dot {
@@ -1368,6 +1378,21 @@ html.editing .shop-back { top: 72px; }
   flex-direction: column;
   gap: 8px;
   padding-right: 52px;
+}
+.shop-modal-head-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.shop-modal-head-count {
+  font-family: var(--sub-font-caption, var(--font-caption, monospace));
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sm-muted, var(--sub-muted, var(--muted, #a6a6a6)));
+  opacity: 0.85;
+  white-space: nowrap;
 }
 .shop-modal-title {
   margin: 0;
@@ -2467,6 +2492,8 @@ html.editing .gtick { display: none !important; }
 .pv-body.show { opacity: 1; }
 .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .pv-eyebrow { font-family: var(--pt-cap); font-size: 12px; letter-spacing: .18em; color: var(--pt-meta-color, #bdbdbd); text-transform: uppercase; min-width: 0; }
+.pv-media-ind { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.pv-count { font-family: var(--pt-cap); font-size: 11px; letter-spacing: .16em; color: var(--pt-meta-color, #bdbdbd); text-transform: uppercase; line-height: 1; white-space: nowrap; }
 .pv-dots { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .pv-dot {
   width: 12px; height: 12px; padding: 0; margin: 0;
@@ -2880,7 +2907,8 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 
 /* Robust transition overrides, unified settle smoothing, and contained close */
-.pv-btn, .pv-arrow, .pv-body { transition: opacity 180ms ease; }
+.pv-btn, .pv-body { transition: opacity 180ms ease; }
+.pv-arrow { transition: opacity 220ms ease; }
 .pv { --pv-line: var(--pt-line, var(--pt-ink, #fff)); }
 .pv-img {
   border-bottom: 2px solid var(--pv-line);
@@ -3023,6 +3051,50 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .pv.closing.closing-text-transfer .pv-body {
   opacity: 1 !important;
   pointer-events: none !important;
+}
+
+/* Desktop hover fade for photo carousel controls (Shop modal + Work project preview) */
+@media (hover: hover) and (pointer: fine) {
+  .shop-modal-stage .shop-modal-arrow,
+  .shop-modal-stage .shop-modal-dots {
+    opacity: 0;
+  }
+  .shop-modal-stage.shop-modal-peeking .shop-modal-arrow {
+    transition: opacity 500ms ease, border-color var(--ease), color var(--ease), background-color var(--ease), transform var(--ease), box-shadow var(--ease);
+  }
+  .shop-modal-stage.shop-modal-peeking .shop-modal-dots {
+    transition: opacity 500ms ease;
+  }
+  .shop-modal-stage.shop-modal-hint .shop-modal-arrow,
+  .shop-modal-stage.shop-modal-hint .shop-modal-dots,
+  .shop-modal-stage:hover .shop-modal-arrow,
+  .shop-modal-stage:hover .shop-modal-dots {
+    opacity: 0.35;
+  }
+  .shop-modal-stage:hover .shop-modal-arrow:hover,
+  .shop-modal-stage .shop-modal-arrow:hover,
+  .shop-modal-stage .shop-modal-arrow:focus-visible,
+  .shop-modal-stage:hover .shop-modal-dots:hover,
+  .shop-modal-stage .shop-modal-dots:hover,
+  .shop-modal-stage .shop-modal-dots:focus-within {
+    opacity: 1;
+  }
+
+  .pv .pv-img .pv-arrow {
+    opacity: 0;
+  }
+  .pv.pv-arrow-peeking .pv-img .pv-arrow {
+    transition: opacity 500ms ease;
+  }
+  .pv.pv-arrow-hint:not(.ui-hidden):not(.closing):not(.closing-media) .pv-img .pv-arrow,
+  .pv:not(.ui-hidden):not(.closing):not(.closing-media) .pv-img:hover .pv-arrow {
+    opacity: 0.35;
+  }
+  .pv:not(.ui-hidden):not(.closing):not(.closing-media) .pv-img:hover .pv-arrow:hover,
+  .pv:not(.ui-hidden):not(.closing):not(.closing-media) .pv-img .pv-arrow:hover,
+  .pv:not(.ui-hidden):not(.closing):not(.closing-media) .pv-img .pv-arrow:focus-visible {
+    opacity: 1;
+  }
 }
 
 /* While editing, keep the editor toolbar and inspector panel interactive above the project preview */
