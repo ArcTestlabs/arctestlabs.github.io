@@ -301,13 +301,24 @@
         "tag": "ARC story",
         "description": "Prismarine is a Testlabs Product",
         "image": "images/card-mx9tsbdx.jpg",
-        "url": "https://whop.com/linktr-e070/buy-prismarine/",
-        "ctaLabel": "Buy prismarine",
+        "url": "",
+        "ctaLabel": "",
         "openTarget": "panel",
         "bg": "#181818",
         "fg": "#d9d9d9",
         "border": "#d9d9d9",
-        "buttons": [],
+        "buttons": [
+          {
+            "id": "7ssic3",
+            "label": "Buy prismarine",
+            "url": "https://whop.com/linktr-e070/buy-prismarine/",
+            "openTarget": "newtab",
+            "style": "solid",
+            "bg": "#df3649",
+            "fg": "#181818",
+            "border": "#d9d9d9"
+          }
+        ],
         "links": [],
         "modalColors": {},
         "media": [
