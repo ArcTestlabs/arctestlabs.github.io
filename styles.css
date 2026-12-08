@@ -296,10 +296,20 @@ html.editing .work-page.shop-page { padding-top: 148px; padding-bottom: calc(var
 .editing .memes { gap: 44px; }
 .editing .blk > * { pointer-events: none; }
 .editing .blk > .blkbar { pointer-events: auto; }
+html.editing .land { padding-top: 56px; }
+html.editing .ld-top { padding-top: 16px; }
+html.editing .ld-main { padding-top: 38px; }
+.editing .cl-tiles > .blk,
+.editing .cl-index > .blk { width: 100%; }
+.editing .cl-posters > .blk { flex: 1 1 0; min-width: 0; display: flex; }
+.editing .cl-posters > .blk > .cl-poster { flex: 1; width: 100%; }
+.editing .shop-actions > .blk,
+.editing .work-foot > .blk.t-workBtn { min-width: min(320px, 100%); display: inline-flex; justify-content: center; }
 .editing footer p { user-select: auto; -webkit-user-select: auto; }
 
 .blk { position: relative; cursor: pointer; min-width: 0; }
 .blk.fit { align-self: center; max-width: 100%; }
+.blk.sel { z-index: 8; }
 .blk::after {
   content: ""; position: absolute; inset: -6px; pointer-events: none;
   border: 2px solid transparent;
@@ -315,7 +325,7 @@ html.editing .work-page.shop-page { padding-top: 148px; padding-bottom: calc(var
   padding: 7px 9px; z-index: 5; pointer-events: none;
 }
 .blkbar {
-  position: absolute; right: -8px; bottom: calc(100% + 6px); z-index: 6;
+  position: absolute; right: -8px; bottom: calc(100% + 6px); z-index: 9;
   display: flex; gap: 2px; background: var(--ui-accent); border: 1px solid var(--ui-line);
 }
 .bb {

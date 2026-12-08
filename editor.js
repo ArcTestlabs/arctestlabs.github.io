@@ -781,23 +781,200 @@
     if (pageId && sel.pageId !== pageId) return false;
     return true;
   }
-  function blockBar(t, i, pageId) {
+  function previewLinkAction(title, rawUrl, newTab, emptyNote) {
+    var trimmed = String(rawUrl || '').trim();
+    var href = safeUrl(trimmed);
+    var hasDest = !!(trimmed && href && href !== '#');
+    sheet('Preview: ' + (title || 'Button'), function (body, close) {
+      if (!hasDest) {
+        body.appendChild(h('p', {
+          class: 'note',
+          text: emptyNote || 'This button has no link URL yet. Add a URL in the editor panel to make it open a destination.'
+        }));
+        body.appendChild(sb('Close preview', close, 'primary'));
+        return;
+      }
+      body.appendChild(h('p', {
+        class: 'note',
+        text: newTab && /^https?:/i.test(href)
+          ? 'Visitors who click this button open the link below in a new tab:'
+          : 'Visitors who click this button open the link below:'
+      }));
+      body.appendChild(h('p', {
+        class: 'note',
+        style: 'word-break:break-all;color:#fff;background:var(--ui-field);border:1px solid var(--ui-line);padding:10px 12px;',
+        text: href
+      }));
+      var openEl = h('a', {
+        class: 'sbtn primary',
+        href: href,
+        text: 'Open link',
+        style: 'text-decoration:none;justify-content:center;',
+        onclick: function () { setTimeout(close, 50); }
+      });
+      if (newTab && /^https?:/i.test(href)) {
+        openEl.target = '_blank';
+        openEl.rel = 'noopener noreferrer';
+      }
+      body.appendChild(h('div', { class: 'row' },
+        openEl,
+        sb('Close', close)
+      ));
+    });
+  }
+  function previewCardAction(i) {
+    var items = (S.work && S.work.items) || [];
+    var it = items[i];
+    if (!it) return;
+    slideIdx = i;
+    render();
+    renderInspector();
+    sheet('Card ' + (i + 1) + ' Preview', function (body, close) {
+      if (it.above) body.appendChild(h('p', { class: 'note', style: 'color:#fff;', text: it.above }));
+      if (it.image) {
+        var img = imgEl(it.image);
+        img.style.width = '100%';
+        img.style.height = 'auto';
+        img.style.display = 'block';
+        img.style.border = '1px solid var(--ui-line)';
+        body.appendChild(img);
+      } else {
+        body.appendChild(h('p', { class: 'note', text: 'No picture set for this card yet.' }));
+      }
+      if (it.below || it.score) {
+        body.appendChild(h('p', {
+          class: 'note',
+          text: [it.below || '', it.score ? ('Rating: ' + it.score) : ''].filter(Boolean).join(' · ')
+        }));
+      }
+      body.appendChild(sb('Close preview', close, 'primary'));
+    });
+  }
+  function previewBlock(t, i, pageId) {
     var pg = pageId ? findCustomPage(pageId) : null;
-    var arr = t === 'btn' ? S.buttons
+    if (t === 'project') {
+      if (openIdx === i) closeProject();
+      else openProject(i);
+      return;
+    }
+    if (t === 'shopItem' || t === 'pageItem') {
+      var targetPg = t === 'pageItem' ? pg : (S.shop || DEFAULT.shop);
+      var sit = targetPg && targetPg.items && targetPg.items[i];
+      if (!sit) return;
+      if (sit.openTarget === 'newtab') {
+        previewLinkAction(sit.title || 'Card link', sit.url, true);
+        return;
+      }
+      if (shopModalEl && shopModalEl.isConnected && shopModalCtx && shopModalCtx.item === sit) {
+        closeShopModal();
+      } else {
+        openShopModal(sit, targetPg);
+      }
+      return;
+    }
+    if (t === 'landCore') {
+      var targetScreen = i === 0 ? 'work' : 'network';
+      sel = null;
+      if (window.__testlabsGo) window.__testlabsGo(targetScreen);
+      render();
+      renderInspector();
+      return;
+    }
+    if (t === 'landBtn' || t === 'shopBtn' || t === 'pageBtn') {
+      var btnArr = t === 'landBtn' ? (S.landing.buttons || [])
+        : (t === 'shopBtn' ? (S.shop.buttons || []) : ((pg && pg.buttons) || []));
+      var b = btnArr[i];
+      if (!b) return;
+      var action = b.action || (b.url === '#shop' ? 'shop' : 'link');
+      var dir = b.dir || b.anim || (S.shop && S.shop.transitionDir) || 'up';
+      if (action === 'page') {
+        var pid = b.pageId || (S.customPages && S.customPages[0] && S.customPages[0].id);
+        if (pid) {
+          sel = null;
+          if (window.__testlabsGo) window.__testlabsGo(pid, { dir: dir });
+          render();
+          renderInspector();
+        } else {
+          toast('No custom page linked to this button yet.');
+        }
+        return;
+      }
+      if (action === 'shop' || action === 'work' || action === 'network' || action === 'choose') {
+        sel = null;
+        if (window.__testlabsGo) window.__testlabsGo(action, { dir: dir });
+        render();
+        renderInspector();
+        return;
+      }
+      if (b.openTarget === 'panel') {
+        openShopModal({
+          title: b.label || 'Preview',
+          tag: 'PREVIEW',
+          description: '',
+          image: b.imageOn !== false && b.image ? b.image : '',
+          url: b.url || ''
+        });
+        return;
+      }
+      previewLinkAction(b.label || 'Button', b.url, true);
+      return;
+    }
+    if (t === 'workBtn') {
+      var wb = (S.workPage.buttons || [])[i];
+      if (!wb) return;
+      previewLinkAction(wb.label || 'Button', wb.url, true);
+      return;
+    }
+    if (t === 'btn') {
+      var nb = S.buttons[i];
+      if (!nb) return;
+      if (nb.type === 'work') {
+        if (panelEl) {
+          panelEl.hidden = false;
+          revealPanel(panelEl);
+        }
+        toast('Opens the Work with me section below.');
+        return;
+      }
+      previewLinkAction(nb.label || 'Link', nb.url, true);
+      return;
+    }
+    if (t === 'cta') {
+      var c = S.work && S.work.cta;
+      if (!c) return;
+      previewLinkAction(c.label || 'Button', c.url, true);
+      return;
+    }
+    if (t === 'card') {
+      previewCardAction(i);
+    }
+  }
+  function blockBar(t, i, pageId) {
+    var fixedOnly = (t === 'landCore' || t === 'cta');
+    var pg = pageId ? findCustomPage(pageId) : null;
+    var arr = fixedOnly ? []
+      : (t === 'btn' ? S.buttons
       : (t === 'workBtn' ? S.workPage.buttons
       : (t === 'landBtn' ? (S.landing.buttons || [])
       : (t === 'shopBtn' ? (S.shop.buttons || [])
       : (t === 'shopItem' ? (S.shop.items || [])
       : (t === 'pageBtn' ? ((pg && pg.buttons) || [])
       : (t === 'pageItem' ? ((pg && pg.items) || [])
-      : (t === 'project' ? ensureProjects().items : S.work.items)))))));
+      : (t === 'project' ? ensureProjects().items : S.work.items))))))));
     function b(name, label, fn, off) {
-      var el = h('button', { class: 'bb', type: 'button', 'aria-label': label, onclick: function (e) { e.stopPropagation(); fn(); } }, icon(name, 16));
+      var el = h('button', { class: 'bb', type: 'button', 'aria-label': label, title: label, onclick: function (e) { e.stopPropagation(); fn(); } }, icon(name, 16));
       el.disabled = !!off;
       return el;
     }
+    var prevLabel = (t === 'project') ? 'Preview this project'
+      : ((t === 'shopItem' || t === 'pageItem') ? 'Preview this card'
+      : 'Preview what this button does');
+    if (fixedOnly) {
+      return h('div', { class: 'blkbar blkbar-fixed' },
+        b('eye', prevLabel, function () { previewBlock(t, i, pageId); }));
+    }
     return h('div', { class: 'blkbar' },
-      t === 'project' ? b('eye', 'Open this project', function () { openProject(i); }) : null,
+      b('eye', prevLabel, function () { previewBlock(t, i, pageId); }),
       b('up', 'Move up', function () { swap(arr, i, -1); }, i <= 0),
       b('down', 'Move down', function () { swap(arr, i, 1); }, i >= arr.length - 1),
       b('copy', 'Duplicate', function () { dup(arr, i); }),
@@ -809,7 +986,7 @@
     var on = isSel(t, i, pageId);
     var w = h('div', { class: 'blk t-' + t + (fit ? ' fit' : '') + (on ? ' sel' : ''), 'data-label': label });
     w.appendChild(el);
-    if (on && (t === 'btn' || t === 'workBtn' || t === 'landBtn' || t === 'shopBtn' || t === 'shopItem' || t === 'pageBtn' || t === 'pageItem' || t === 'card' || t === 'project')) {
+    if (on && (t === 'btn' || t === 'workBtn' || t === 'landBtn' || t === 'landCore' || t === 'shopBtn' || t === 'shopItem' || t === 'pageBtn' || t === 'pageItem' || t === 'card' || t === 'project' || t === 'cta')) {
       w.appendChild(blockBar(t, i, pageId));
     }
     w.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); select(t, i, extra); });
@@ -823,10 +1000,10 @@
        "+ Add button" of that screen is actually on screen */
     if (editing && window.__testlabsGo) {
       if (t === 'screenWork' || t === 'project' || t === 'workBtn') window.__testlabsGo('work');
-      else if (t === 'screenChoose' || t === 'landBtn') window.__testlabsGo('choose');
+      else if (t === 'screenChoose' || t === 'landBtn' || t === 'landCore') window.__testlabsGo('choose');
       else if (t === 'screenShop' || t === 'shopBtn' || t === 'shopItem') window.__testlabsGo('shop');
       else if ((t === 'customPage' || t === 'pageBtn' || t === 'pageItem') && sel && sel.pageId) window.__testlabsGo(sel.pageId);
-      else if (t !== 'overall') window.__testlabsGo('network');
+      else if (t && t !== 'overall') window.__testlabsGo('network');
     }
     render();
     renderInspector();
@@ -839,7 +1016,7 @@
     return (v && v.querySelector(':scope > .view-scroll')) || v || document.documentElement;
   }
   function reveal() {
-    var el = app.querySelector('.blk.sel');
+    var el = document.querySelector('#stage .blk.sel');
     if (!el) return;
     var box = scrollBox();
     var r = el.getBoundingClientRect();
@@ -914,27 +1091,25 @@
     function pick(href, cls) {
       var a = h('a', { class: cls, href: href });
       if (editing) {
-        a.classList.add('editable');
-        if (isSel('screenChoose', 0)) a.classList.add('sel');
-        a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); select('screenChoose', 0); });
+        a.addEventListener('click', function (e) { e.preventDefault(); });
       }
       return a;
     }
 
-    var wrap, a;
+    var groupEl, a;
 
     if (layout === 'tiles') {
       host.appendChild(metalLayers());
-      wrap = h('div', { class: 'cl-tiles' });
-      wrap.appendChild(h('p', { class: 'cl-brand', text: C.brand || '' }));
-      [['work', '#work'], ['network', '#network']].forEach(function (p) {
+      groupEl = h('div', { class: 'cl-tiles' });
+      groupEl.appendChild(wrap('screenChoose', 0, 'Main screen brand', h('p', { class: 'cl-brand', text: C.brand || '' })));
+      [['work', '#work', 0], ['network', '#network', 1]].forEach(function (p) {
         var c = C[p[0]];
         a = pick(p[1], 'cl-tile' + (p[0] === 'network' ? ' r' : ''));
         a.appendChild(h('b', { text: c.label || '' }));
         a.appendChild(h('span', { text: c.note || '' }));
-        wrap.appendChild(a);
+        groupEl.appendChild(wrap('landCore', p[2], 'Card: ' + short(c.label || p[0], 16), a));
       });
-      host.appendChild(wrap);
+      host.appendChild(groupEl);
       return;
     }
 
@@ -949,30 +1124,30 @@
     syncTicker();
 
     if (layout === 'posters') {
-      wrap = h('div', { class: 'cl-posters' });
-      [['work', '#work', 'l'], ['network', '#network', 'r']].forEach(function (p) {
+      groupEl = h('div', { class: 'cl-posters' });
+      [['work', '#work', 'l', 0], ['network', '#network', 'r', 1]].forEach(function (p) {
         var c = C[p[0]];
         a = pick(p[1], 'cl-poster ' + p[2]);
         if (c.image) a.appendChild(h('img', { src: imgSrc(c.image), alt: '' }));
         a.appendChild(h('b', { text: c.label || '' }));
         a.appendChild(h('i', { text: c.note || '' }));
-        wrap.appendChild(a);
+        groupEl.appendChild(wrap('landCore', p[3], 'Card: ' + short(c.label || p[0], 16), a));
       });
-      host.appendChild(wrap);
+      host.appendChild(groupEl);
       return;
     }
 
     host.appendChild(metalLayers());
-    wrap = h('div', { class: 'cl-index' });
-    wrap.appendChild(h('h1', { class: 'cl-word', text: C.brand || '' }));
-    [['work', '#work'], ['network', '#network']].forEach(function (p) {
+    groupEl = h('div', { class: 'cl-index' });
+    groupEl.appendChild(wrap('screenChoose', 0, 'Main screen brand', h('h1', { class: 'cl-word', text: C.brand || '' })));
+    [['work', '#work', 0], ['network', '#network', 1]].forEach(function (p) {
       var c = C[p[0]];
       a = pick(p[1], 'cl-row' + (p[0] === 'network' ? ' r' : ''));
       a.appendChild(h('b', { text: c.label || '' }));
       a.appendChild(h('span', { text: c.note || '' }));
-      wrap.appendChild(a);
+      groupEl.appendChild(wrap('landCore', p[2], 'Card: ' + short(c.label || p[0], 16), a));
     });
-    host.appendChild(wrap);
+    host.appendChild(groupEl);
   }
 
   /* ---------- the landing screen (Cards layout) ---------- */
@@ -1042,11 +1217,12 @@
       });
     }
 
-    box.appendChild(h('header', { class: 'ld-top' },
+    var topEl = h('header', { class: 'ld-top' },
       brandEl,
       h('small', { class: 'ld-meta' },
         h('span', { class: 'ld-status' }, h('i', { class: 'ld-dot' }), LD.status || ''),
-        LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' }))));
+        LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' })));
+    box.appendChild(wrap('screenChoose', 0, 'Main screen bar', topEl));
 
     var coreCards = (LD.cards || []);
     var extraBtns = (LD.buttons || []).map(function (b, k) {
@@ -1198,6 +1374,9 @@
           'data-text-pos': c.textPos || 'bottom-left',
           'aria-label': (c.title || '') + (c.caption ? ', ' + c.caption : '')
         });
+        if (hv(c.bg)) card.style.setProperty('--card-bg', c.bg);
+        if (hv(c.fg)) card.style.setProperty('--card-fg', c.fg);
+        if (hv(c.border)) card.style.setProperty('--card-border', c.border);
         var pic = c.image || (k === 0 ? S.choose.work.image : S.choose.network.image);
         if (pic) {
           var mi = h('img', { class: 'ld-metal', src: imgSrc(pic), alt: '' });
@@ -1215,16 +1394,12 @@
 
         attachCardPhysics(card, coreRow, k, corePair);
         card.addEventListener('click', function (e) {
-          if (editing) {
-            e.preventDefault();
-            e.stopPropagation();
-            select('screenChoose', 0);
-            return;
-          }
           e.preventDefault();
+          if (editing) return;
           if (window.__testlabsGo) window.__testlabsGo(k === 0 ? 'work' : 'network');
         });
-        coreRow.appendChild(card);
+        var defCoreTitle = k === 0 ? 'Work' : 'Network';
+        coreRow.appendChild(wrap('landCore', k, 'Card: ' + short(c.title || defCoreTitle, 16), card));
       });
 
       grid.appendChild(coreRow);
@@ -2049,8 +2224,8 @@
     }
     var LDw = S.landing || DEFAULT.landing;
     (WP.buttons || []).forEach(function (bt, bi) {
-      if (!bt || !bt.label) return;
-      var bel = h('a', { class: 'btn' + (bt.style === 'main' ? ' main' : ''), href: safeUrl(bt.url || '#'), text: bt.label });
+      if (!bt || (!bt.label && !editing)) return;
+      var bel = h('a', { class: 'btn' + (bt.style === 'main' ? ' main' : ''), href: safeUrl(bt.url || '#'), text: bt.label || 'Button' });
       paintBtn(bel, bt);
       if (/^https?:/i.test(safeUrl(bt.url || ''))) { bel.target = '_blank'; bel.rel = 'noopener noreferrer'; }
       if (ldFlag(LDw, 'customCursor', true) && bt.cursorOn) {
@@ -2143,8 +2318,15 @@
     backEl.textContent = '';
     backEl.appendChild(icon('left', 18));
     backEl.appendChild(h('span', { class: 'back-label', text: pageCfg.backLabel || (S.layout && S.layout.backLabel) || 'Back' }));
-    backEl.onclick = function () {
-      if (editing) { select(screenType, 0, extraSel); return; }
+    backEl.onclick = function (e) {
+      if (editing) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        sel = null;
+        if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
+        render();
+        renderInspector();
+        return;
+      }
       if (window.__testlabsGo) window.__testlabsGo('choose', { reverse: true });
     };
 
@@ -3650,6 +3832,7 @@
   /* ---------- editor: panel ---------- */
   var KIND = {
     landBtn: 'Main Card / Page',
+    landCore: 'Main Card',
     banner: 'Banner',
     logo: 'Logo',
     name: 'Name',
@@ -4116,6 +4299,74 @@
         } }
       ];
     }
+    if (t === 'landCore') {
+      var Lc = S.landing || DEFAULT.landing;
+      if (!Array.isArray(Lc.cards)) Lc.cards = clone(DEFAULT.landing.cards);
+      var key = i === 0 ? 'work' : 'network';
+      var cardObj = Lc.cards[i] || (Lc.cards[i] = clone(DEFAULT.landing.cards[i] || {}));
+      var chObj = S.choose[key];
+      var targetScreenName = i === 0 ? 'Work' : 'Network';
+      var isCardsLayout = (S.choose.layout || 'index') === 'cards';
+      return [
+        { n: isCardsLayout ? 'Card' : 'Content', f: function (body) {
+          body.appendChild(h('div', { class: 'row' },
+            sb('Preview ' + targetScreenName + ' screen', function () { previewBlock('landCore', i); }, 'primary')));
+          section(body, 'Content');
+          if (isCardsLayout) {
+            body.appendChild(fText('Title', cardObj.title, function (v) { cardObj.title = v; chg(); }, { ph: targetScreenName }));
+            body.appendChild(fText('Caption (small line)', cardObj.caption, function (v) { cardObj.caption = v; chg(); }, { ph: i === 0 ? 'Projects, breakdowns' : 'how to reach us' }));
+            body.appendChild(fText('Number (index badge)', cardObj.index, function (v) { cardObj.index = v; chg(); }, { ph: i === 0 ? '01' : '02' }));
+            body.appendChild(fPosGrid('Text position on card', cardObj.textPos || 'bottom-left', function (v) { cardObj.textPos = v; chg(); }));
+          } else {
+            body.appendChild(fText('Label', chObj.label, function (v) { chObj.label = v; chg(); }, { ph: targetScreenName }));
+            body.appendChild(fText('Note', chObj.note, function (v) { chObj.note = v; chg(); }));
+          }
+          section(body, 'Cursor');
+          body.appendChild(fSwitch('Custom cursor on this card', cardObj.cursorOn !== false, function (v) { cardObj.cursorOn = v; chg(); renderInspector(); }));
+          body.appendChild(fText('Cursor text', cardObj.cursorText, function (v) { cardObj.cursorText = v; chg(); }, { ph: 'GO' }));
+          body.appendChild(fSeg('Cursor style', [['invert', 'Invert'], ['solid', 'Solid white'], ['black', 'Solid black'], ['accent', 'Accent']], cardObj.cursorStyle || 'invert', function (v) {
+            cardObj.cursorStyle = v; chg();
+          }));
+          section(body, 'Screen');
+          body.appendChild(sb('Main screen shared settings', function () { select('screenChoose', 0); }));
+        } },
+        { n: 'Style & Image', f: function (body) {
+          section(body, 'Picture');
+          body.appendChild(fPicture(isCardsLayout ? 'landing' : 'choose', function () {
+            return isCardsLayout ? (cardObj.image || chObj.image) : chObj.image;
+          }, function (p) {
+            if (isCardsLayout) {
+              cardObj.image = p;
+              if (!p && chObj.image) chObj.image = '';
+            } else {
+              chObj.image = p;
+            }
+          }, 'The metal shape or artwork for this card. PNG transparency is kept.'));
+          if (isCardsLayout) {
+            section(body, 'Colors');
+            body.appendChild(h('p', { class: 'note', text: 'Leave on Default to follow the Main screen card colors. Set colors here to style only this card.' }));
+            body.appendChild(fColor('Fill color', function () { return cardObj.bg; }, function (v) { cardObj.bg = v; }, BTN_SWATCHES));
+            body.appendChild(fColor('Text color', function () { return cardObj.fg; }, function (v) { cardObj.fg = v; }, BTN_SWATCHES));
+            body.appendChild(fColor('Border color', function () { return cardObj.border; }, function (v) { cardObj.border = v; }, BTN_SWATCHES));
+            body.appendChild(sb('Reset card colors', function () {
+              cardObj.bg = '';
+              cardObj.fg = '';
+              cardObj.border = '';
+              chg();
+              renderInspector();
+            }));
+          } else {
+            section(body, 'Appearance');
+            body.appendChild(fColor('Text', function () { return chObj.fg; }, function (v) { chObj.fg = v; }, BTN_SWATCHES));
+            if ((S.choose.layout || 'index') === 'tiles') {
+              body.appendChild(fColor('Card background', function () { return chObj.bg; }, function (v) { chObj.bg = v; }, BTN_SWATCHES));
+            }
+            body.appendChild(fRange('Label size', 50, 250, 5, function () { return chObj.scale; }, function (v) { chObj.scale = v; }, '%'));
+          }
+        } }
+      ];
+    }
+
     if (t === 'screenChoose') {
       var C = S.choose;
       return [
@@ -4123,14 +4374,21 @@
           section(body, 'Main screen');
           body.appendChild(fText('Brand line', C.brand, function (v) { C.brand = v; chg(); }, { ph: 'Testlabs' }));
           body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
-            C.layout = v; chg();
+            C.layout = v; chg(); renderInspector();
           }));
-          section(body, 'Left side · WORK');
-          body.appendChild(fText('Label', C.work.label, function (v) { C.work.label = v; chg(); }, { ph: 'Work' }));
-          body.appendChild(fText('Note', C.work.note, function (v) { C.work.note = v; chg(); }));
-          section(body, 'Right side · NETWORK');
-          body.appendChild(fText('Label', C.network.label, function (v) { C.network.label = v; chg(); }, { ph: 'Network' }));
-          body.appendChild(fText('Note', C.network.note, function (v) { C.network.note = v; chg(); }));
+          section(body, 'Core cards');
+          body.appendChild(h('p', { class: 'note', text: 'Click Work or Network directly on the page to edit just that button.' }));
+          [0, 1].forEach(function (k) {
+            var lc = (S.landing && S.landing.cards && S.landing.cards[k]) || {};
+            var ch = C[k === 0 ? 'work' : 'network'];
+            var row = h('div', { class: 'erow' });
+            row.appendChild(h('div', { class: 'erow-info' },
+              h('strong', { text: ((C.layout || 'cards') === 'cards' ? lc.title : ch.label) || (k === 0 ? 'Work' : 'Network') }),
+              h('small', { text: 'Opens ' + (k === 0 ? 'Work' : 'Network') })));
+            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (k === 0 ? 'Work' : 'Network'), onclick: function () { previewBlock('landCore', k); } }, icon('eye', 16)));
+            row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
+            body.appendChild(row);
+          });
         } },
         { n: 'Landing', f: function (body) {
           var L = S.landing;
@@ -4140,15 +4398,14 @@
           body.appendChild(fSwitch('Show the clock', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
           section(body, 'Cards');
           [0, 1].forEach(function (k) {
-            var c = L.cards[k];
-            body.appendChild(h('p', { class: 'note', text: k === 0 ? 'Left card (opens Work)' : 'Right card (opens Network)' }));
-            body.appendChild(fText('Title', c.title, function (v) { c.title = v; chg(); }, { ph: k === 0 ? 'Work' : 'Network' }));
-            body.appendChild(fText('Caption', c.caption, function (v) { c.caption = v; chg(); }));
-            body.appendChild(fText('Number', c.index, function (v) { c.index = v; chg(); }, { ph: k === 0 ? '01' : '02' }));
-            body.appendChild(fPosGrid('Text position', c.textPos || 'bottom-left', function (v) { c.textPos = v; chg(); }));
-            body.appendChild(fPicture('landing', function () { return c.image; }, function (p) { c.image = p; }, 'The metal shape for this card. PNG transparency is kept.'));
-            body.appendChild(fSwitch('Custom cursor on this card', c.cursorOn !== false, function (v) { c.cursorOn = v; chg(); renderInspector(); }));
-            body.appendChild(fText('Cursor text for this card', c.cursorText, function (v) { c.cursorText = v; chg(); }, { ph: 'HIRE' }));
+            var c = L.cards[k] || {};
+            var row = h('div', { class: 'erow' });
+            row.appendChild(h('div', { class: 'erow-info' },
+              h('strong', { text: c.title || (k === 0 ? 'Work' : 'Network') }),
+              h('small', { text: (c.index || (k === 0 ? '01' : '02')) + ' · Opens ' + (k === 0 ? 'Work' : 'Network') })));
+            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (k === 0 ? 'Work' : 'Network'), onclick: function () { previewBlock('landCore', k); } }, icon('eye', 16)));
+            row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
+            body.appendChild(row);
           });
           section(body, 'Effects');
           body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return L.effects.hoverGrow * 100; }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
@@ -4196,6 +4453,7 @@
               h('strong', { text: bt.label || 'Untitled card' }),
               h('small', { text: actLbl + ' · ' + String(bt.dir || bt.anim || 'up').toUpperCase() }));
             row.appendChild(info);
+            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (bt.label || 'button'), onclick: function () { previewBlock('landBtn', k); } }, icon('eye', 16)));
             row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landBtn', k); } }));
             row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { if (k > 0) { var t = LD.buttons[k - 1]; LD.buttons[k - 1] = LD.buttons[k]; LD.buttons[k] = t; chg(); renderInspector(); } } }, icon('up', 16)));
             row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { if (k < LD.buttons.length - 1) { var t = LD.buttons[k + 1]; LD.buttons[k + 1] = LD.buttons[k]; LD.buttons[k] = t; chg(); renderInspector(); } } }, icon('down', 16)));
@@ -4716,6 +4974,11 @@
     else if (t === 'overall') title = 'Everything shared';
     else if (t === 'workBtn') title = (S.workPage.buttons[i] || {}).label || 'Button';
     else if (t === 'landBtn') title = ((S.landing.buttons || [])[i] || {}).label || 'Main Card';
+    else if (t === 'landCore') {
+      var lcItem = (S.landing && S.landing.cards && S.landing.cards[i]) || {};
+      var lchItem = (S.choose && S.choose[i === 0 ? 'work' : 'network']) || {};
+      title = ((S.choose && S.choose.layout || 'index') === 'cards' ? lcItem.title : lchItem.label) || (i === 0 ? 'Work' : 'Network');
+    }
     else if (t === 'shopBtn') title = ((S.shop.buttons || [])[i] || {}).label || 'Shop Button';
     else if (t === 'shopItem') title = ((S.shop.items || [])[i] || {}).title || 'Shop Card';
     else if (t === 'pageBtn') {
@@ -5205,7 +5468,10 @@
   function showChrome() {
     if (tbar) return;
     saveBtn = h('button', { class: 'tb primary', type: 'button', text: 'Save', onclick: save });
-    pageBtn = ib('sliders', 'Page settings', function () { select(null); });
+    pageBtn = ib('sliders', 'Page settings', function () {
+      if (window.__testlabsGo) window.__testlabsGo('network');
+      select(null);
+    });
     undoBtn = ib('undo', 'Undo', undo);
     redoBtn = ib('redo', 'Redo', redo);
     tbar = h('div', { class: 'tbar chrome' },
@@ -5371,6 +5637,23 @@
   app.addEventListener('click', function (e) {
     if (editing && !e.target.closest('.blk, .addb, .slidebar')) select(null);
   });
+  var stageHost = document.getElementById('stage');
+  if (stageHost) {
+    stageHost.addEventListener('click', function (e) {
+      if (!editing) return;
+      if (e.target.closest('[data-back-to-choose], .shop-back, .to-choose')) {
+        if (sel) {
+          sel = null;
+          render();
+          renderInspector();
+        }
+        return;
+      }
+      if (!e.target.closest('.blk, .addb, .slidebar') && sel) {
+        select(null);
+      }
+    });
+  }
 
   /* ---------- start ---------- */
   function loadPublic() {
