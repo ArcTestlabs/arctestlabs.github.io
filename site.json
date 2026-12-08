@@ -285,6 +285,8 @@
     "backLabel": "Back",
     "font": "",
     "scale": 110,
+    "modalScaleDesk": 100,
+    "modalScalePhone": 100,
     "transitionDir": "down",
     "bg": "#0e0e0e",
     "fg": "#d9d9d9",
@@ -310,6 +312,18 @@
     "showFooter": false
   },
   "customPages": [],
+  "editorAccess": {
+    "desktop": {
+      "key": "Ctrl+Shift+E",
+      "toggle": true,
+      "footerTapBackup": false
+    },
+    "phone": {
+      "preset": "triple-brand",
+      "corner": "bottom-right",
+      "holdMs": 750
+    }
+  },
   "projects": {
     "items": [
       {
