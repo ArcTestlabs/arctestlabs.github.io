@@ -285,7 +285,7 @@
     "backLabel": "Back",
     "font": "",
     "scale": 110,
-    "modalScaleDesk": 100,
+    "modalScaleDesk": 135,
     "modalScalePhone": 100,
     "transitionDir": "down",
     "bg": "#0e0e0e",
@@ -301,12 +301,20 @@
         "tag": "ARC story",
         "description": "",
         "image": "images/card-mx9tsbdx.jpg",
-        "url": "",
+        "url": "https://whop.com/linktr-e070/buy-prismarine/",
         "ctaLabel": "",
         "openTarget": "panel",
         "bg": "#181818",
         "fg": "#d9d9d9",
-        "border": "#d9d9d9"
+        "border": "#d9d9d9",
+        "buttons": [],
+        "links": [],
+        "modalColors": {},
+        "media": [
+          {
+            "src": "images/card-mxe0w9h4.jpg"
+          }
+        ]
       }
     ],
     "showFooter": false
