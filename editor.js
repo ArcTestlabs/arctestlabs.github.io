@@ -23,8 +23,10 @@
        device that saved it, never in this file.
 
      OPENING THE EDITOR
-       Tap the footer five times, or open index.html#edit.
+       Configurable desktop (keyboard & mouse) and phone presets in Editor settings,
+       or open index.html#edit.
   ------------------------------------------------------------------ */
+  var ET = window.TestlabsEditorTrigger;
   var DEFAULT = {
     v: 3,
     name: 'Testlabs',
@@ -169,7 +171,8 @@
         }
       ]
     },
-    customPages: []
+    customPages: [],
+    editorAccess: clone(ET.DEFAULT_ACCESS)
   };
 
   var GRAYS = ['#ffffff', '#f2f2f2', '#d9d9d9', '#bfbfbf', '#8f8f8f', '#707070', '#4a4a4a', '#2b2b2b', '#181818', '#0e0e0e', '#000000'];
@@ -225,6 +228,7 @@
   var tbar = null, saveBtn = null, pageBtn = null, undoBtn = null, redoBtn = null, insp = null, inspHead = null, inspTabs = null, inspBody = null, backBtn = null, ro = null;
   var busy = false, memCfg = null, toastEl = null, toastT = 0, tapCount = 0, tapT = 0, rq = 0, pickInput = null, vswitchEl = null, screenswEl = null, openIdx = -1;
   var hist = [], redoStack = [], histT = 0, tabMemo = {}, slideIdx = 0;
+  var recordingMode = '', phoneTriggerEl = null, phoneHoldT = 0, brandTapCount = 0, brandTapT = 0;
 
   /* ---------- helpers ---------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -399,8 +403,94 @@
     }
     if (!Array.isArray(o.buttons)) o.buttons = [];
     if (!Array.isArray(o.work.items)) o.work.items = [];
+    o.editorAccess = ET.normalizeEditorAccess(s.editorAccess);
     fixColorsAll(o);
     return o;
+  }
+
+  function editorAccessCfg() {
+    return ET.normalizeEditorAccess(S && S.editorAccess);
+  }
+  function loadStoredAccess() {
+    try {
+      var raw = localStorage.getItem(ET.STORAGE_KEY);
+      return raw ? ET.normalizeEditorAccess(JSON.parse(raw)) : null;
+    } catch (e) { return null; }
+  }
+  function saveStoredAccess(cfg) {
+    try {
+      localStorage.setItem(ET.STORAGE_KEY, JSON.stringify(ET.normalizeEditorAccess(cfg)));
+    } catch (e) {}
+  }
+  function hasOnlyAccessDiff() {
+    try {
+      var a = JSON.parse(saved);
+      var b = clone(S);
+      a.editorAccess = b.editorAccess;
+      return JSON.stringify(a) === JSON.stringify(b) && Object.keys(pending).length === 0;
+    } catch (e) { return false; }
+  }
+  function handleFooterTap() {
+    if (!ET.isFooterTapAllowed(editorAccessCfg(), ET.isPhoneContext(window))) return;
+    tapCount++;
+    clearTimeout(tapT);
+    tapT = setTimeout(function () { tapCount = 0; }, 2000);
+    if (tapCount >= 5) { tapCount = 0; enterEdit(); }
+  }
+  function clearPhoneHold() {
+    clearTimeout(phoneHoldT);
+    phoneHoldT = 0;
+    if (phoneTriggerEl) phoneTriggerEl.classList.remove('holding');
+  }
+  function syncPhoneTriggerUI() {
+    if (!ui) return;
+    var acc = editorAccessCfg();
+    var show = !editing && !previewing && ET.isPhoneContext(window) &&
+      (acc.phone.preset === 'longpress-corner' || acc.phone.preset === 'corner-btn');
+    if (!show) {
+      clearPhoneHold();
+      if (phoneTriggerEl) { phoneTriggerEl.remove(); phoneTriggerEl = null; }
+      return;
+    }
+    var wantClass = acc.phone.preset === 'corner-btn' ? 'phone-edit-btn' : 'phone-edit-hotspot';
+    if (!phoneTriggerEl || phoneTriggerEl.className.indexOf(wantClass) === -1) {
+      clearPhoneHold();
+      if (phoneTriggerEl) phoneTriggerEl.remove();
+      phoneTriggerEl = h('button', {
+        id: 'testlabs-phone-trigger',
+        type: 'button',
+        class: wantClass,
+        'aria-label': acc.phone.preset === 'corner-btn' ? 'Open editor' : 'Hold corner to open editor'
+      });
+      if (acc.phone.preset === 'corner-btn') {
+        phoneTriggerEl.appendChild(icon('pencil', 14));
+        phoneTriggerEl.appendChild(h('span', { text: 'Edit' }));
+        phoneTriggerEl.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          enterEdit();
+        });
+      } else {
+        var startHold = function (e) {
+          if (editing || previewing) return;
+          if (e.type === 'pointerdown' && e.button && e.button !== 0) return;
+          clearPhoneHold();
+          phoneTriggerEl.classList.add('holding');
+          var holdMs = editorAccessCfg().phone.holdMs || 750;
+          phoneHoldT = setTimeout(function () {
+            clearPhoneHold();
+            enterEdit();
+          }, holdMs);
+        };
+        phoneTriggerEl.addEventListener('pointerdown', startHold);
+        phoneTriggerEl.addEventListener('pointerup', clearPhoneHold);
+        phoneTriggerEl.addEventListener('pointercancel', clearPhoneHold);
+        phoneTriggerEl.addEventListener('pointerleave', clearPhoneHold);
+        phoneTriggerEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      }
+      ui.appendChild(phoneTriggerEl);
+    }
+    phoneTriggerEl.setAttribute('data-corner', acc.phone.corner || 'bottom-right');
   }
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -1209,12 +1299,7 @@
 
     var brandEl = h('span', { class: 'ld-brand', text: LD.brand || 'Testlabs' });
     if (!editing) {
-      brandEl.addEventListener('click', function () {
-        tapCount++;
-        clearTimeout(tapT);
-        tapT = setTimeout(function () { tapCount = 0; }, 2000);
-        if (tapCount >= 5) { tapCount = 0; enterEdit(); }
-      });
+      brandEl.addEventListener('click', handleFooterTap);
     }
 
     var topEl = h('header', { class: 'ld-top' },
@@ -2248,12 +2333,7 @@
 
     if (!editing && WP.showFooter !== false) {
       var tap = h('p', { class: 'work-tap', text: S.footer || '' });
-      tap.addEventListener('click', function () {
-        tapCount++;
-        clearTimeout(tapT);
-        tapT = setTimeout(function () { tapCount = 0; }, 2000);
-        if (tapCount >= 5) { tapCount = 0; enterEdit(); }
-      });
+      tap.addEventListener('click', handleFooterTap);
       foot.appendChild(tap);
     } else if (editing) {
       var wfp = txtEl('p', 'work-tap', S.footer, 'Footer text');
@@ -2494,12 +2574,7 @@
       var fp = txtEl('p', 'shop-tap', S.footer, 'Footer text');
       if (!editing) {
         fp.hidden = false;
-        fp.addEventListener('click', function () {
-          tapCount++;
-          clearTimeout(tapT);
-          tapT = setTimeout(function () { tapCount = 0; }, 2000);
-          if (tapCount >= 5) { tapCount = 0; enterEdit(); }
-        });
+        fp.addEventListener('click', handleFooterTap);
         if (!S.footer) fp.textContent = '\u00a0';
         foot.appendChild(fp);
       } else {
@@ -3416,12 +3491,7 @@
       var fp = txtEl('p', '', S.footer, 'Footer text');
       if (!editing) {
         fp.hidden = false;
-        fp.addEventListener('click', function () {
-          tapCount++;
-          clearTimeout(tapT);
-          tapT = setTimeout(function () { tapCount = 0; }, 2000);
-          if (tapCount >= 5) { tapCount = 0; enterEdit(); }
-        });
+        fp.addEventListener('click', handleFooterTap);
         if (!S.footer) fp.textContent = ' ';
         foot.appendChild(fp);
       } else {
@@ -3436,6 +3506,7 @@
     renderShop();
     renderCustomPages();
     syncOpenShopModal();
+    syncPhoneTriggerUI();
     if (editing) renderScreenSwitcher();
     if (ptInst && ptInst.isOpen()) {
       ptInst.refresh(ptProjects());
@@ -4207,7 +4278,7 @@
   }
 
   function panelTabs(t, i) {
-    if (t === 'overall') return [{ n: 'Look', f: tabLook }, { n: 'Type', f: tabPageFonts }, { n: 'Motion', f: tabScreens }, { n: 'Publish', f: tabPagePublish }];
+    if (t === 'overall') return [{ n: 'Look', f: tabLook }, { n: 'Type', f: tabPageFonts }, { n: 'Motion', f: tabScreens }, { n: 'Editor', f: tabEditorAccess }, { n: 'Publish', f: tabPagePublish }];
     if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
@@ -4898,6 +4969,135 @@
     section(body, 'Shadow');
     body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
     body.appendChild(h('p', { class: 'note', text: 'The shadow color is in the Colors tab.' }));
+    section(body, 'Opening the editor');
+    var accSum = ET.formatAccessSummary(editorAccessCfg());
+    body.appendChild(h('p', { class: 'note', text: 'Desktop: ' + accSum.desktop + ' · Phone: ' + accSum.phone }));
+    body.appendChild(sb('Change shortcut & phone preset', function () {
+      tabMemo.overall = 3;
+      select('overall', 0);
+    }));
+  }
+
+  function tabEditorAccess(body) {
+    var acc = editorAccessCfg();
+    S.editorAccess = acc;
+    function applyAccess(reRender) {
+      S.editorAccess = ET.normalizeEditorAccess(acc);
+      saveStoredAccess(S.editorAccess);
+      changed();
+      syncPhoneTriggerUI();
+      if (reRender !== false) renderInspector();
+    }
+
+    body.appendChild(h('p', {
+      class: 'note',
+      text: 'Choose how the editor opens next time on desktop and phone. Changes save immediately on this browser and are stored in site.json when you publish. /#edit always works.'
+    }));
+
+    section(body, 'Desktop — Keyboard & Mouse');
+
+    var isRecKey = recordingMode === 'key';
+    var keyBox = h('div', { class: 'f' }, h('span', { text: 'Assigned keyboard button' }));
+    var keyBtn = h('button', {
+      type: 'button',
+      class: 'keycap' + (isRecKey ? ' rec' : ''),
+      'aria-pressed': isRecKey ? 'true' : 'false',
+      onclick: function () {
+        recordingMode = (recordingMode === 'key') ? '' : 'key';
+        renderInspector();
+      }
+    },
+      h('span', { class: 'keycap-val', text: isRecKey ? 'Press any key or combo…' : ET.formatShortcutLabel(acc.desktop.key) }),
+      h('span', { class: 'keycap-act', text: isRecKey ? 'Esc cancels' : 'Assign' })
+    );
+    keyBox.appendChild(keyBtn);
+    body.appendChild(keyBox);
+
+    var keyChips = h('div', { class: 'chips' });
+    ET.DESKTOP_KEY_PRESETS.forEach(function (pair) {
+      keyChips.appendChild(h('button', {
+        type: 'button',
+        class: 'chip' + (acc.desktop.key === pair[0] ? ' on' : ''),
+        text: pair[1],
+        onclick: function () {
+          recordingMode = '';
+          acc.desktop.key = pair[0];
+          applyAccess(true);
+          toast(pair[0] ? ('Desktop key set to ' + ET.formatShortcutLabel(pair[0]) + '.') : 'Desktop keyboard shortcut turned off.');
+        }
+      }));
+    });
+    body.appendChild(keyChips);
+
+    body.appendChild(fSwitch('Pressing key also closes editor', acc.desktop.toggle !== false, function (v) {
+      acc.desktop.toggle = v;
+      applyAccess(false);
+    }));
+
+    var isRecMouse = recordingMode === 'mouse';
+    var mouseBox = h('div', { class: 'f' }, h('span', { text: 'Assigned mouse button / trigger' }));
+    var mouseBtn = h('button', {
+      type: 'button',
+      class: 'keycap' + (isRecMouse ? ' rec' : ''),
+      'aria-pressed': isRecMouse ? 'true' : 'false',
+      onclick: function () {
+        recordingMode = (recordingMode === 'mouse') ? '' : 'mouse';
+        renderInspector();
+      }
+    },
+      h('span', { class: 'keycap-val', text: isRecMouse ? 'Click target mouse button…' : ET.formatMouseLabel(acc.desktop.mouse) }),
+      h('span', { class: 'keycap-act', text: isRecMouse ? 'Esc cancels' : 'Assign' })
+    );
+    mouseBox.appendChild(mouseBtn);
+    body.appendChild(mouseBox);
+
+    body.appendChild(fSelect('Mouse trigger preset', ET.DESKTOP_MOUSE_PRESETS, acc.desktop.mouse, function (v) {
+      recordingMode = '';
+      acc.desktop.mouse = v;
+      applyAccess(true);
+      toast('Desktop mouse trigger: ' + ET.formatMouseLabel(v) + '.');
+    }));
+
+    body.appendChild(fSwitch('Keep classic 5-tap footer / brand as backup', !!acc.desktop.footerTapBackup, function (v) {
+      acc.desktop.footerTapBackup = v;
+      applyAccess(false);
+    }));
+
+    section(body, 'Phone — Touch Presets');
+    body.appendChild(fSelect('How to open on phone', ET.PHONE_PRESETS.map(function (p) { return [p[0], p[1]]; }), acc.phone.preset, function (v) {
+      acc.phone.preset = v;
+      applyAccess(true);
+    }));
+    var activePhoneMeta = ET.PHONE_PRESETS.filter(function (p) { return p[0] === acc.phone.preset; })[0];
+    if (activePhoneMeta) {
+      body.appendChild(h('p', { class: 'note', text: activePhoneMeta[2] }));
+    }
+
+    if (acc.phone.preset === 'longpress-corner' || acc.phone.preset === 'corner-btn') {
+      body.appendChild(fSeg('Corner position', ET.PHONE_CORNERS, acc.phone.corner, function (v) {
+        acc.phone.corner = v;
+        applyAccess(false);
+      }));
+    }
+    if (acc.phone.preset === 'longpress-corner') {
+      body.appendChild(fRange('Long-press hold time', 350, 2000, 50, function () {
+        return acc.phone.holdMs;
+      }, function (v) {
+        acc.phone.holdMs = v;
+        saveStoredAccess(acc);
+      }, ' ms'));
+    }
+
+    section(body, 'Reset');
+    body.appendChild(sb('Reset shortcuts to default', function () {
+      recordingMode = '';
+      S.editorAccess = clone(ET.DEFAULT_ACCESS);
+      saveStoredAccess(S.editorAccess);
+      changed();
+      syncPhoneTriggerUI();
+      renderInspector();
+      toast('Reset to Shift + E (desktop) and Long-press corner (phone).');
+    }));
   }
 
   function tabPageFonts(body) {
@@ -5555,6 +5755,8 @@
 
   function enterEdit() {
     if (editing || previewing) return;
+    recordingMode = '';
+    clearPhoneHold();
     editing = true;
     sel = null;
     histInit();
@@ -5564,11 +5766,18 @@
     var cfg = getCfg();
     if (cfg && cfg.token && cfg.owner && cfg.repo) {
       freshFromGitHub(cfg).then(function (d) {
-        if (d && editing && !isDirty()) { S = merge(DEFAULT, d); saved = JSON.stringify(S); histInit(); render(); renderInspector(); updateBar(); }
+        if (d && editing && !isDirty()) {
+          S = merge(DEFAULT, d);
+          var storedAcc = loadStoredAccess();
+          if (storedAcc && !d.editorAccess) S.editorAccess = storedAcc;
+          saved = JSON.stringify(S);
+          histInit(); render(); renderInspector(); updateBar();
+        }
       });
     }
   }
   function leave() {
+    recordingMode = '';
     editing = false;
     previewing = false;
     sel = null;
@@ -5582,21 +5791,159 @@
   }
   function exitEdit() {
     flushHist();
+    recordingMode = '';
     if (isDirty()) {
+      var cfg = getCfg();
+      if (hasOnlyAccessDiff() && !(cfg && cfg.token && cfg.owner)) {
+        saveStoredAccess(S.editorAccess);
+        saved = JSON.stringify(S);
+        leave();
+        toast('Editor shortcut saved on this browser.');
+        return;
+      }
       sheet('Leave without saving?', function (body, close) {
         body.appendChild(h('p', { class: 'note', text: 'Your changes are not live yet. Leaving now discards them.' }));
         body.appendChild(h('div', { class: 'row' },
           sb('Keep editing', close, 'primary'),
-          sb('Leave and discard', function () { S = JSON.parse(saved); pending = {}; close(); leave(); })
+          sb('Leave and discard', function () {
+            var keepAcc = loadStoredAccess();
+            S = JSON.parse(saved);
+            if (keepAcc) S.editorAccess = keepAcc;
+            pending = {};
+            close();
+            leave();
+          })
         ));
       });
       return;
     }
     leave();
   }
+  /* Configurable desktop shortcut + key/mouse assignment capture (capture phase). */
+  window.addEventListener('keydown', function (e) {
+    if (recordingMode) {
+      var rk = e.key || '';
+      if (rk === 'Escape' || rk === 'Esc') {
+        e.preventDefault();
+        e.stopPropagation();
+        recordingMode = '';
+        renderInspector();
+        return;
+      }
+      if (recordingMode === 'key') {
+        if (rk === 'Shift' || rk === 'Control' || rk === 'Alt' || rk === 'Meta' || rk === 'OS') return;
+        e.preventDefault();
+        e.stopPropagation();
+        var sc = ET.eventToShortcut(e);
+        if (!sc) {
+          toast('Use a letter, number, symbol, or F1–F12 key.');
+          return;
+        }
+        recordingMode = '';
+        S.editorAccess = editorAccessCfg();
+        S.editorAccess.desktop.key = sc;
+        saveStoredAccess(S.editorAccess);
+        changed();
+        renderInspector();
+        toast('Desktop key set to ' + ET.formatShortcutLabel(sc) + '.');
+        return;
+      }
+    }
+    if (previewing) return;
+    var ae = document.activeElement;
+    var isInputFocused = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
+    if (ET.matchesDesktopKey(e, editorAccessCfg(), {
+      isPhone: ET.isPhoneContext(window),
+      isRecording: !!recordingMode,
+      editing: editing,
+      isInputFocused: isInputFocused
+    })) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (editing) exitEdit();
+      else enterEdit();
+    }
+  }, true);
+
+  function onMouseTriggerDown(e) {
+    if (recordingMode === 'mouse') {
+      var trig = ET.mouseEventToTrigger(e);
+      if (trig) {
+        e.preventDefault();
+        e.stopPropagation();
+        recordingMode = '';
+        S.editorAccess = editorAccessCfg();
+        S.editorAccess.desktop.mouse = trig;
+        saveStoredAccess(S.editorAccess);
+        changed();
+        renderInspector();
+        toast('Mouse trigger set to ' + ET.formatMouseLabel(trig) + '.');
+      }
+      return;
+    }
+    if (editing || previewing) return;
+    if (ET.matchesDesktopMouse(e, editorAccessCfg(), {
+      isPhone: ET.isPhoneContext(window),
+      isRecording: !!recordingMode,
+      editing: editing
+    })) {
+      e.preventDefault();
+      e.stopPropagation();
+      enterEdit();
+    }
+  }
+  window.addEventListener('mousedown', onMouseTriggerDown, true);
+  window.addEventListener('auxclick', function (e) {
+    if (recordingMode === 'mouse' && ET.mouseEventToTrigger(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!editing && !previewing && ET.matchesDesktopMouse(e, editorAccessCfg(), {
+      isPhone: ET.isPhoneContext(window),
+      isRecording: !!recordingMode,
+      editing: editing
+    })) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    if (editing || previewing || recordingMode) return;
+    var acc = editorAccessCfg();
+    if (!ET.isPhoneContext(window)) {
+      if (acc.desktop.mouse === 'triple' && e.detail === 3 && !e.target.closest('a, button, input, textarea, select')) {
+        e.preventDefault();
+        enterEdit();
+      }
+      return;
+    }
+    if (acc.phone.preset === 'triple-brand' && e.target.closest('.ld-brand, .work-title, .col h1, .shop-title')) {
+      brandTapCount++;
+      clearTimeout(brandTapT);
+      brandTapT = setTimeout(function () { brandTapCount = 0; }, 1500);
+      if (brandTapCount >= 3) {
+        brandTapCount = 0;
+        e.preventDefault();
+        e.stopPropagation();
+        enterEdit();
+      }
+    }
+  }, true);
+  document.addEventListener('touchstart', function (e) {
+    if (editing || previewing) return;
+    var acc = editorAccessCfg();
+    if (!ET.isPhoneContext(window) || acc.phone.preset !== 'three-finger') return;
+    if (e.touches && e.touches.length === 3) {
+      e.preventDefault();
+      enterEdit();
+    }
+  }, { passive: false, capture: true });
+  window.addEventListener('resize', syncPhoneTriggerUI);
+
   /* Keyboard: Cmd/Ctrl+S saves, Cmd/Ctrl+Z undoes, Escape closes or deselects. */
   window.addEventListener('keydown', function (e) {
-    if (!editing) return;
+    if (!editing || recordingMode) return;
     var k = (e.key || '').toLowerCase();
     if ((e.metaKey || e.ctrlKey) && k === 's') { e.preventDefault(); save(); }
     else if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
@@ -5628,7 +5975,7 @@
   }, true);
 
   window.addEventListener('beforeunload', function (e) {
-    if ((editing || previewing) && isDirty()) { e.preventDefault(); e.returnValue = ''; }
+    if ((editing || previewing) && isDirty() && !hasOnlyAccessDiff()) { e.preventDefault(); e.returnValue = ''; }
   });
   window.addEventListener('hashchange', function () {
     syncSwitch();
@@ -5677,6 +6024,8 @@
 
   loadPublic().then(function (data) {
     S = merge(DEFAULT, data || {});
+    var storedAcc = loadStoredAccess();
+    if (storedAcc) S.editorAccess = storedAcc;
     saved = JSON.stringify(S);
     render();
     app.classList.remove('loading');
