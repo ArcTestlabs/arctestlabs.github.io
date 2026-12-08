@@ -144,6 +144,8 @@
       backLabel: 'Back',
       font: '',
       scale: 140,
+      modalScaleDesk: 100,
+      modalScalePhone: 100,
       transitionDir: 'up',
       bg: '#0e0e0e',
       fg: '#d9d9d9',
@@ -272,17 +274,29 @@
     cleanBtnColors(o.buttons);
     cleanBtnColors(o.landing && o.landing.buttons);
     cleanBtnColors(o.workPage && o.workPage.buttons);
+    function cleanSubItemColors(items) {
+      cleanBtnColors(items);
+      (items || []).forEach(function (it) {
+        if (!it || typeof it !== 'object') return;
+        cleanBtnColors(it.buttons);
+        if (it.modalColors && typeof it.modalColors === 'object') {
+          ['bg', 'mediaBg', 'panelBg', 'buyBg', 'fg', 'title', 'desc', 'muted', 'line', 'ctaBg', 'ctaFg', 'ctaBorder', 'linkBg'].forEach(function (k) {
+            if (it.modalColors[k]) it.modalColors[k] = normHex(it.modalColors[k]) || '';
+          });
+        }
+      });
+    }
     if (o.shop && typeof o.shop === 'object') {
       ['bg', 'fg', 'cardBg', 'muted', 'line'].forEach(function (k) { if (o.shop[k]) o.shop[k] = normHex(o.shop[k]) || ''; });
       cleanBtnColors(o.shop.buttons);
-      cleanBtnColors(o.shop.items);
+      cleanSubItemColors(o.shop.items);
     }
     if (Array.isArray(o.customPages)) {
       o.customPages.forEach(function (pg) {
         if (!pg || typeof pg !== 'object') return;
         ['bg', 'fg', 'cardBg', 'muted', 'line'].forEach(function (k) { if (pg[k]) pg[k] = normHex(pg[k]) || ''; });
         cleanBtnColors(pg.buttons);
-        cleanBtnColors(pg.items);
+        cleanSubItemColors(pg.items);
       });
     }
     ((o.projects && o.projects.items) || []).forEach(function (p) {
@@ -339,6 +353,8 @@
     });
     if (!Array.isArray(o.landing.tickerWords)) o.landing.tickerWords = clone(d.landing.tickerWords);
     o.shop = Object.assign({}, d.shop, s.shop || {});
+    o.shop.modalScaleDesk = Math.max(60, Math.min(160, Number(o.shop.modalScaleDesk) || 100));
+    o.shop.modalScalePhone = Math.max(60, Math.min(140, Number(o.shop.modalScalePhone) || 100));
     if (!Array.isArray(o.shop.buttons)) o.shop.buttons = s.shop && Array.isArray(s.shop.buttons) ? s.shop.buttons : clone(d.shop.buttons);
     if (!Array.isArray(o.shop.items)) o.shop.items = clone(d.shop.items);
     if (!Array.isArray(s.customPages)) o.customPages = [];
@@ -354,6 +370,8 @@
           backLabel: pg.backLabel || 'Back',
           font: pg.font || '',
           scale: pg.scale || 100,
+          modalScaleDesk: Math.max(60, Math.min(160, Number(pg.modalScaleDesk) || 100)),
+          modalScalePhone: Math.max(60, Math.min(140, Number(pg.modalScalePhone) || 100)),
           bg: pg.bg || '#0e0e0e',
           fg: pg.fg || '#d9d9d9',
           cardBg: pg.cardBg || '#181818',
@@ -466,6 +484,8 @@
       backLabel: 'Back',
       font: '',
       scale: (S && S.workPage && Number(S.workPage.scale)) || 140,
+      modalScaleDesk: 100,
+      modalScalePhone: 100,
       bg: '#0e0e0e',
       fg: '#d9d9d9',
       cardBg: '#181818',
@@ -1236,8 +1256,96 @@
 
   /* ---------- Page 2 (THE SHOP) modal & actions ---------- */
   var shopModalEl = null;
+  var shopModalCtx = null;
   var shopModalCleanups = [];
   var embedAspectCache = {};
+
+  function clampModalScalePct(v, minP, maxP) {
+    var n = Number(v);
+    if (!isFinite(n) || n <= 0) return 100;
+    return Math.max(minP, Math.min(maxP, Math.round(n)));
+  }
+
+  function resolveShopModalScales(item, pageCfg) {
+    var pg = pageCfg || (S && S.shop) || DEFAULT.shop;
+    var useOwn = !!(item && item.customModalScale);
+    var dPct = clampModalScalePct(useOwn ? (item.modalScaleDesk || pg.modalScaleDesk || 100) : (pg.modalScaleDesk || 100), 60, 160);
+    var pPct = clampModalScalePct(useOwn ? (item.modalScalePhone || pg.modalScalePhone || 100) : (pg.modalScalePhone || 100), 60, 140);
+    return { deskPct: dPct, phonePct: pPct, desk: dPct / 100, phone: pPct / 100 };
+  }
+
+  function applyShopModalThemeAndScale(back, dlg, item, pageCfg) {
+    if (!dlg) return;
+    var sc = resolveShopModalScales(item, pageCfg);
+    dlg.style.setProperty('--sm-scale-desk', String(sc.desk));
+    dlg.style.setProperty('--sm-scale-mob', String(sc.phone));
+    if (back) {
+      back.style.setProperty('--sm-scale-desk', String(sc.desk));
+      back.style.setProperty('--sm-scale-mob', String(sc.phone));
+    }
+    var mc = (item && item.modalColors && typeof item.modalColors === 'object') ? item.modalColors : {};
+    var map = {
+      bg: '--sm-bg',
+      mediaBg: '--sm-media-bg',
+      panelBg: '--sm-panel',
+      buyBg: '--sm-buy-bg',
+      fg: '--sm-fg',
+      title: '--sm-title',
+      desc: '--sm-desc',
+      muted: '--sm-muted',
+      line: '--sm-line',
+      ctaBg: '--sm-cta-bg',
+      ctaFg: '--sm-cta-fg',
+      ctaBorder: '--sm-cta-border',
+      linkBg: '--sm-link-bg'
+    };
+    Object.keys(map).forEach(function (k) {
+      if (hv(mc[k])) dlg.style.setProperty(map[k], mc[k]);
+      else dlg.style.removeProperty(map[k]);
+    });
+  }
+
+  function syncShopPreviewBtns() {
+    var btns = document.querySelectorAll('[data-shop-preview-btn]');
+    if (!btns.length) return;
+    var activeItem = (shopModalEl && shopModalEl.isConnected && shopModalCtx) ? shopModalCtx.item : null;
+    Array.prototype.forEach.call(btns, function (btn) {
+      var targetId = btn.getAttribute('data-shop-preview-btn') || '';
+      var isSame = !!(activeItem && (targetId ? activeItem.id === targetId : !activeItem.id));
+      btn.textContent = isSame ? 'Close preview' : 'Preview popup';
+    });
+  }
+
+  function shopModalSnapshot(item, pageCfg) {
+    return JSON.stringify({
+      title: item && item.title || '',
+      label: item && item.label || '',
+      tag: item && item.tag || '',
+      description: item && item.description || '',
+      image: item && item.image || '',
+      media: item && item.media || [],
+      url: item && item.url || '',
+      ctaLabel: item && item.ctaLabel || '',
+      ctaStyle: item && item.ctaStyle || '',
+      primaryTarget: item && item.primaryTarget || '',
+      hidePrimaryBtn: !!(item && item.hidePrimaryBtn),
+      buttons: item && item.buttons || [],
+      links: item && item.links || [],
+      modalColors: item && item.modalColors || {},
+      pendingKeys: Object.keys(pending)
+    });
+  }
+
+  function syncOpenShopModal() {
+    if (!shopModalEl || !shopModalEl.isConnected || !shopModalCtx) return;
+    var dlg = shopModalEl.querySelector('.shop-modal');
+    applyShopModalThemeAndScale(shopModalEl, dlg, shopModalCtx.item, shopModalCtx.pageCfg);
+    if (shopModalCtx.fitAllMedia) requestAnimationFrame(shopModalCtx.fitAllMedia);
+    var nextKey = shopModalSnapshot(shopModalCtx.item, shopModalCtx.pageCfg);
+    if (nextKey !== shopModalCtx.key) {
+      openShopModal(shopModalCtx.item, shopModalCtx.pageCfg, { slideIdx: shopModalCtx.slideIdx || 0 });
+    }
+  }
 
   function closeShopModal() {
     while (shopModalCleanups.length) {
@@ -1245,6 +1353,8 @@
     }
     if (shopModalEl && shopModalEl.parentNode) shopModalEl.remove();
     shopModalEl = null;
+    shopModalCtx = null;
+    syncShopPreviewBtns();
   }
 
   function parseAspectValue(val) {
@@ -1340,15 +1450,24 @@
     return out;
   }
 
-  function openShopModal(item) {
+  function openShopModal(item, pageCfg, opts) {
     closeShopModal();
     item = item || {};
+    pageCfg = pageCfg || (S && S.shop) || DEFAULT.shop;
+    opts = opts || {};
     var titleText = item.title || item.label || 'THE SHOP';
     var mediaItems = shopMediaList(item);
     var hasMedia = mediaItems.length > 0;
     var rawUrl = (item.url || '').trim();
-    var extUrl = rawUrl ? safeUrl(rawUrl) : '';
-    var hasExtUrl = !!(rawUrl && /^https?:/i.test(extUrl));
+    var primaryHref = rawUrl ? safeUrl(rawUrl) : '#';
+    var hasPrimaryUrl = !!(rawUrl && primaryHref !== '#');
+    var showPrimaryBtn = !item.hidePrimaryBtn && (!!(item.ctaLabel || '').trim() || hasPrimaryUrl);
+    var extraBtns = (Array.isArray(item.buttons) ? item.buttons : []).filter(function (b) {
+      return b && ((b.label || '').trim() || (b.url || '').trim());
+    });
+    var itemLinks = (Array.isArray(item.links) ? item.links : []).filter(function (lk) {
+      return lk && ((lk.label || '').trim() || (lk.url || '').trim());
+    });
 
     var back = h('div', { class: 'shop-modal-back open', role: 'presentation' });
     var dlg = h('div', {
@@ -1357,10 +1476,19 @@
       'aria-modal': 'true',
       'aria-label': titleText
     });
+    applyShopModalThemeAndScale(back, dlg, item, pageCfg);
+
     var closeBtn = h('button', { class: 'shop-modal-close', type: 'button', 'aria-label': 'Close', onclick: closeShopModal }, icon('close', 20));
     dlg.appendChild(closeBtn);
 
     var grid = h('div', { class: 'shop-modal-grid' });
+    var ctxObj = {
+      item: item,
+      pageCfg: pageCfg,
+      slideIdx: Number(opts.slideIdx) || 0,
+      fitAllMedia: null,
+      key: shopModalSnapshot(item, pageCfg)
+    };
 
     if (hasMedia) {
       var left = h('div', { class: 'shop-modal-left' });
@@ -1398,6 +1526,7 @@
       function fitAllMedia() {
         fitTasks.forEach(function (fn) { fn(); });
       }
+      ctxObj.fitAllMedia = fitAllMedia;
 
       mediaItems.forEach(function (m) {
         var sl = h('div', { class: 'shop-modal-slide' });
@@ -1485,12 +1614,13 @@
       stage.appendChild(track);
 
       var n = slides.length;
-      var idx = 0;
+      var idx = Math.max(0, Math.min(n - 1, Number(opts.slideIdx) || 0));
       var dots = [];
       var countEl = h('span', { class: 'shop-modal-count' });
 
       function showSlide(k) {
         idx = ((k % n) + n) % n;
+        ctxObj.slideIdx = idx;
         track.style.transform = 'translateX(' + (-100 * idx) + '%)';
         slides.forEach(function (sl, j) {
           if (j !== idx) {
@@ -1575,7 +1705,7 @@
       }
       requestAnimationFrame(fitAllMedia);
 
-      showSlide(0);
+      showSlide(idx);
       left.appendChild(stage);
       grid.appendChild(left);
     }
@@ -1586,25 +1716,77 @@
         item.tag ? h('span', { class: 'shop-tag', text: item.tag }) : null,
         h('h2', { class: 'shop-modal-title', text: titleText })));
 
-    if (item.description) {
+    if (item.description || itemLinks.length) {
       info.appendChild(h('div', { class: 'shop-modal-rule' }));
+    }
+    if (item.description) {
       info.appendChild(h('p', { class: 'shop-modal-desc', text: item.description }));
-    } else if (!hasMedia && !hasExtUrl) {
+    }
+    if (itemLinks.length) {
+      var linksBox = h('div', { class: 'shop-modal-links' });
+      itemLinks.forEach(function (lk) {
+        var href = safeUrl(lk.url || '#');
+        var aEl = h('a', {
+          class: 'shop-modal-link',
+          href: href
+        },
+          h('span', { text: (lk.label || '').trim() || (lk.url || '').trim() || 'Link' }),
+          icon('arrow', 15));
+        if (lk.openTarget !== 'same' && /^https?:/i.test(href)) {
+          aEl.target = '_blank';
+          aEl.rel = 'noopener noreferrer';
+        }
+        aEl.addEventListener('click', function (e) {
+          if (href === '#' || (editing && lk.openTarget === 'same')) {
+            e.preventDefault();
+            toast(href === '#' ? 'Set a URL for this link in the editor.' : ('Link destination: ' + href));
+          }
+        });
+        linksBox.appendChild(aEl);
+      });
+      info.appendChild(linksBox);
+    }
+    if (!hasMedia && !item.description && !itemLinks.length && !showPrimaryBtn && !extraBtns.length) {
       info.appendChild(h('div', { class: 'shop-modal-rule' }));
       info.appendChild(h('p', { class: 'shop-modal-desc', text: 'Configure a link URL, image, or product details in the visual editor.' }));
     }
     right.appendChild(info);
 
-    if (hasExtUrl) {
-      var ctaLabel = (item.ctaLabel || '').trim() || 'Get / Open';
-      right.appendChild(h('div', { class: 'shop-modal-buy' },
-        h('a', {
-          class: 'shop-btn shop-modal-cta',
-          href: extUrl,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: ctaLabel
-        })));
+    function makeModalActionBtn(optsBtn) {
+      var href = safeUrl(optsBtn.url || '#');
+      var st = optsBtn.style || 'accent';
+      var cls = 'shop-btn shop-modal-cta' + (st === 'outline' ? ' outline' : (st === 'solid' ? ' solid' : ''));
+      var el = h('a', { class: cls, href: href, text: optsBtn.label || 'Open' });
+      if (optsBtn.openTarget !== 'same' && /^https?:/i.test(href)) {
+        el.target = '_blank';
+        el.rel = 'noopener noreferrer';
+      }
+      if (hv(optsBtn.bg)) el.style.background = optsBtn.bg;
+      if (hv(optsBtn.fg)) el.style.color = optsBtn.fg;
+      if (hv(optsBtn.border)) el.style.borderColor = optsBtn.border;
+      el.addEventListener('click', function (e) {
+        if (href === '#' || (editing && optsBtn.openTarget === 'same')) {
+          e.preventDefault();
+          toast(href === '#' ? 'Add a link URL to this button in the editor.' : ('Button link: ' + href));
+        }
+      });
+      return el;
+    }
+
+    if (showPrimaryBtn || extraBtns.length) {
+      var buyBar = h('div', { class: 'shop-modal-buy' });
+      if (showPrimaryBtn) {
+        buyBar.appendChild(makeModalActionBtn({
+          label: (item.ctaLabel || '').trim() || 'Get / Open',
+          url: rawUrl,
+          openTarget: item.primaryTarget || 'newtab',
+          style: item.ctaStyle || 'accent'
+        }));
+      }
+      extraBtns.forEach(function (b) {
+        buyBar.appendChild(makeModalActionBtn(b));
+      });
+      right.appendChild(buyBar);
     }
 
     grid.appendChild(right);
@@ -1613,6 +1795,8 @@
     back.addEventListener('click', function (e) { if (e.target === back) closeShopModal(); });
     document.body.appendChild(back);
     shopModalEl = back;
+    shopModalCtx = ctxObj;
+    syncShopPreviewBtns();
   }
 
   function wireActionButton(el, b, ctxLD) {
@@ -2026,7 +2210,6 @@
       var cTitle = makeHopTitle('h2', 'shop-card-title', it.title || 'Untitled item');
       cardBody.appendChild(cTitle);
       if (it.tag) cardBody.appendChild(h('span', { class: 'shop-tag', text: it.tag }));
-      if (it.description) cardBody.appendChild(h('p', { class: 'shop-card-desc', text: it.description }));
 
       var rawUrl = (it.url || '').trim();
       var rawLink = safeUrl(rawUrl || '#');
@@ -2042,7 +2225,7 @@
             class: 'shop-btn shop-item-cta',
             type: 'button',
             text: it.ctaLabel,
-            onclick: function (e) { e.stopPropagation(); if (!editing) openShopModal(it); }
+            onclick: function (e) { e.stopPropagation(); if (!editing) openShopModal(it, pageCfg); }
           });
         }
         cardBody.appendChild(ctaEl);
@@ -2059,7 +2242,7 @@
             tmp.remove();
             return;
           }
-          openShopModal(it);
+          openShopModal(it, pageCfg);
         });
         card.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
@@ -2708,14 +2891,15 @@
     inp.type = 'file';
     inp.accept = kind === 'video'
       ? 'video/mp4,video/webm,video/quicktime,video/*'
-      : 'image/*,.gif';
+      : (kind === 'gif' ? '.gif,image/gif' : 'image/*,.gif');
     inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
     inp.addEventListener('change', function () {
       var f = inp.files && inp.files[0];
       setTimeout(function () { if (inp.parentNode) inp.remove(); }, 0);
       if (!f) return;
       var ext = (f.name.split('.').pop() || '').toLowerCase();
-      if (kind === 'video' || ext === 'gif') {
+      var isGif = ext === 'gif' || f.type === 'image/gif';
+      if (kind === 'video' || isGif) {
         if (f.size > VIDEO_MAX) {
           toast('That file is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB — paste a YouTube or Vimeo link for anything bigger.');
           return;
@@ -2723,9 +2907,9 @@
         var fr = new FileReader();
         fr.onerror = function () { toast('I could not open that file.'); };
         fr.onload = function () {
-          var path = (kind === 'video' ? 'videos/' : 'images/') + Date.now().toString(36) + '.' + (ext || 'bin');
+          var path = (kind === 'video' ? 'videos/' : 'images/') + Date.now().toString(36) + '.' + (ext || (isGif ? 'gif' : 'bin'));
           pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
-          toast('Added. Tap Save to publish it.');
+          toast(isGif ? 'GIF added (animation kept). Tap Save to publish it.' : 'Added. Tap Save to publish it.');
           done(path);
         };
         fr.readAsDataURL(f);
@@ -2902,14 +3086,15 @@
     if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
     list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
     body.appendChild(h('div', { class: 'row' },
-      sb('Add image or GIF', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
+      sb('Add image', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
+      sb('Add GIF', function () { pickMedia('gif', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
       sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
     ));
     body.appendChild(h('div', { class: 'row' },
-      sb('Reuse a picture from the site', function () {
+      sb('Reuse a picture / GIF', function () {
         openMediaPicker('image', function (p) { list.push({ src: p }); chg(); renderInspector(); });
       }),
-      sb('Reuse a video from the site', function () {
+      sb('Reuse a video', function () {
         openMediaPicker('video', function (p) { list.push({ src: p, type: 'video' }); chg(); renderInspector(); });
       })
     ));
@@ -3068,6 +3253,7 @@
     renderWork();
     renderShop();
     renderCustomPages();
+    syncOpenShopModal();
     if (editing) renderScreenSwitcher();
     if (ptInst && ptInst.isOpen()) {
       ptInst.refresh(ptProjects());
@@ -3436,10 +3622,10 @@
       thumb.textContent = '';
       if (p) thumb.appendChild(imgEl(p)); else thumb.appendChild(h('span', { text: 'No picture yet' }));
       rm.hidden = !p;
-      choose.lastChild.textContent = p ? 'Replace picture' : 'Choose picture';
+      choose.lastChild.textContent = p ? 'Replace image / GIF' : 'Choose image / GIF';
     }
-    choose = sb('Choose picture', function () { pickImage(kind, function (p) { set(p); paint(); chg(); }); }, 'primary');
-    var reuse = sb('Reuse a picture', function () {
+    choose = sb('Choose image / GIF', function () { pickImage(kind, function (p) { set(p); paint(); chg(); }); }, 'primary');
+    var reuse = sb('Reuse image / GIF', function () {
       openMediaPicker('image', function (p) { set(p); paint(); chg(); });
     });
     rm = sb('Remove', function () { set(''); paint(); chg(); });
@@ -3516,6 +3702,36 @@
         body.appendChild(fRange('Screen scale', 60, 180, 5, function () {
           return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
         }, function (v) { pageCfg.scale = v; }, '%'));
+
+        section(body, 'Product preview window');
+        body.appendChild(fRange('Preview window scale (desktop)', 60, 160, 5, function () {
+          return Number(pageCfg.modalScaleDesk) || 100;
+        }, function (v) { pageCfg.modalScaleDesk = v; syncOpenShopModal(); }, '%'));
+        body.appendChild(fRange('Preview window scale (phone)', 60, 140, 5, function () {
+          return Number(pageCfg.modalScalePhone) || 100;
+        }, function (v) { pageCfg.modalScalePhone = v; syncOpenShopModal(); }, '%'));
+        var prevTarget = (pageCfg.items || [])[0];
+        body.appendChild(h('div', { class: 'row' },
+          prevTarget ? sb(shopModalEl && shopModalEl.isConnected ? 'Close preview' : 'Preview popup', function () {
+            if (shopModalEl && shopModalEl.isConnected) closeShopModal();
+            else {
+              var tv = isShop ? 'shop' : pageCfg.id;
+              if (window.__testlabsCurrentView && window.__testlabsCurrentView() !== tv && window.__testlabsGo) {
+                window.__testlabsGo(tv);
+              }
+              openShopModal(prevTarget, pageCfg);
+            }
+            renderInspector();
+          }, 'primary') : null,
+          sb('Reset popup scale', function () {
+            pageCfg.modalScaleDesk = 100;
+            pageCfg.modalScalePhone = 100;
+            chg();
+            syncOpenShopModal();
+            renderInspector();
+          })
+        ));
+        body.appendChild(h('p', { class: 'note', text: 'Scales the product popup window separately on desktop and phone screens.' }));
 
         section(body, 'Slide transition');
         var LD = S.landing || DEFAULT.landing;
@@ -3611,39 +3827,198 @@
     ];
   }
 
-  function renderSubItemTabs(sit, arr, i, noun, extraSel) {
+  function renderSubItemTabs(sit, arr, i, noun, extraSel, pageCfg) {
+    pageCfg = pageCfg || (S && S.shop) || DEFAULT.shop;
+    if (!Array.isArray(sit.buttons)) sit.buttons = [];
+    if (!Array.isArray(sit.links)) sit.links = [];
+    if (!sit.modalColors || typeof sit.modalColors !== 'object') sit.modalColors = {};
+    var targetViewId = (extraSel && extraSel.pageId) ? extraSel.pageId : 'shop';
+
+    function isPopupOpenForSit() {
+      return !!(shopModalEl && shopModalEl.isConnected && shopModalCtx && shopModalCtx.item === sit);
+    }
+    function appendPreviewToggle(body) {
+      var btn = sb(isPopupOpenForSit() ? 'Close preview' : 'Preview popup', function () {
+        if (isPopupOpenForSit()) {
+          closeShopModal();
+        } else {
+          if (window.__testlabsCurrentView && window.__testlabsCurrentView() !== targetViewId && window.__testlabsGo) {
+            window.__testlabsGo(targetViewId);
+          }
+          openShopModal(sit, pageCfg);
+        }
+        syncShopPreviewBtns();
+      }, 'primary');
+      btn.setAttribute('data-shop-preview-btn', sit.id || '');
+      body.appendChild(h('div', { class: 'row' }, btn));
+    }
+
     return [
       { n: 'Card', f: function (body) {
+        appendPreviewToggle(body);
         section(body, 'Card / Product');
         body.appendChild(fText('Title', sit.title, function (v) { sit.title = v; chg(); }, { ph: 'Product name' }));
         body.appendChild(fText('Small line / Tag', sit.tag, function (v) { sit.tag = v; chg(); }, { ph: '$25 · Digital' }));
-        body.appendChild(fArea('Description', sit.description, function (v) { sit.description = v; chg(); }, 3));
-        body.appendChild(fText('Button label (optional)', sit.ctaLabel, function (v) { sit.ctaLabel = v; chg(); }, { ph: 'Leave blank to click card' }));
+        body.appendChild(fArea('Description (inside preview)', sit.description, function (v) { sit.description = v; chg(); }, 3));
+        body.appendChild(fText('Card button label (optional)', sit.ctaLabel, function (v) { sit.ctaLabel = v; chg(); }, { ph: 'Leave blank to click card' }));
+
+        section(body, 'Preview window scale');
+        body.appendChild(fSwitch('Custom scale for this product only', !!sit.customModalScale, function (v) {
+          sit.customModalScale = v;
+          if (v) {
+            if (!sit.modalScaleDesk) sit.modalScaleDesk = Number(pageCfg.modalScaleDesk) || 100;
+            if (!sit.modalScalePhone) sit.modalScalePhone = Number(pageCfg.modalScalePhone) || 100;
+          }
+          chg();
+          syncOpenShopModal();
+          renderInspector();
+        }));
+        body.appendChild(fRange('Window scale (desktop)', 60, 160, 5, function () {
+          return sit.customModalScale ? (Number(sit.modalScaleDesk) || Number(pageCfg.modalScaleDesk) || 100) : (Number(pageCfg.modalScaleDesk) || 100);
+        }, function (v) {
+          if (sit.customModalScale) sit.modalScaleDesk = v;
+          else pageCfg.modalScaleDesk = v;
+          syncOpenShopModal();
+        }, '%'));
+        body.appendChild(fRange('Window scale (phone)', 60, 140, 5, function () {
+          return sit.customModalScale ? (Number(sit.modalScalePhone) || Number(pageCfg.modalScalePhone) || 100) : (Number(pageCfg.modalScalePhone) || 100);
+        }, function (v) {
+          if (sit.customModalScale) sit.modalScalePhone = v;
+          else pageCfg.modalScalePhone = v;
+          syncOpenShopModal();
+        }, '%'));
+        body.appendChild(sb('Reset window scale to 100%', function () {
+          if (sit.customModalScale) {
+            sit.modalScaleDesk = 100;
+            sit.modalScalePhone = 100;
+          } else {
+            pageCfg.modalScaleDesk = 100;
+            pageCfg.modalScalePhone = 100;
+          }
+          chg();
+          syncOpenShopModal();
+          renderInspector();
+        }));
+        body.appendChild(h('p', { class: 'note', text: sit.customModalScale ? 'Applies only to this product popup.' : 'Applies to all product popups on this page.' }));
+
         section(body, 'Link destination');
         body.appendChild(fText('Link URL', sit.url, function (v) { sit.url = v; chg(); }, { url: true, ph: 'https://whop.com/…' }));
-        body.appendChild(fSeg('Open link in', [['panel', 'Inside panel'], ['newtab', 'New tab / top window']], sit.openTarget || 'panel', function (v) {
+        body.appendChild(fSeg('Clicking card opens', [['panel', 'Product popup'], ['newtab', 'New tab / top window']], sit.openTarget || 'panel', function (v) {
           sit.openTarget = v; chg(); renderInspector();
         }));
-        section(body, 'Picture');
-        var sitPic = fPicture('card', function () { return sit.image; }, function (p) { sit.image = p; }, 'Upload a cover image or leave blank.');
+
+        section(body, 'Cover image / GIF');
+        var sitPic = fPicture('card', function () { return sit.image; }, function (p) { sit.image = p; }, 'Upload a cover photo or animated GIF (GIFs stay animated), or leave blank.');
         body.appendChild(sitPic);
-        body.appendChild(fText('Or paste image URL', sit.image, function (v) {
+        body.appendChild(fText('Or paste image / GIF URL', sit.image, function (v) {
           sit.image = v;
           if (sitPic._refresh) sitPic._refresh();
           chg();
-        }, { url: true, ph: 'https://…' }));
+        }, { url: true, ph: 'https://…/cover.gif' }));
         arrange(body, arr, i, noun);
       } },
       { n: 'Media', f: function (body) {
-        body.appendChild(h('p', { class: 'note', text: 'Extra pictures, GIFs and videos for this card. The card Picture opens first, followed by everything you add here.' }));
-        galleryEditor(body, sit, 'Shown after the card preview image when the card is open. GIFs are uploaded untouched so they keep moving.');
+        appendPreviewToggle(body);
+        body.appendChild(h('p', { class: 'note', text: 'Pictures, animated GIFs and videos for this product popup. The Cover opens first, followed by everything you add here.' }));
+        galleryEditor(body, sit, 'Add photos, animated GIFs, MP4 videos, or YouTube/Vimeo links. GIFs upload untouched so animation plays cleanly.');
+      } },
+      { n: 'Buttons', f: function (body) {
+        appendPreviewToggle(body);
+        section(body, 'Main popup button');
+        body.appendChild(fSwitch('Hide main button in popup', !!sit.hidePrimaryBtn, function (v) {
+          sit.hidePrimaryBtn = v; chg(); renderInspector();
+        }));
+        if (!sit.hidePrimaryBtn) {
+          body.appendChild(fText('Main button label', sit.ctaLabel, function (v) { sit.ctaLabel = v; chg(); }, { ph: 'Get / Open' }));
+          body.appendChild(fText('Main button URL', sit.url, function (v) { sit.url = v; chg(); }, { url: true, ph: 'https://…' }));
+          body.appendChild(fSeg('Main button style', [['accent', 'Accent'], ['solid', 'Solid'], ['outline', 'Outline']], sit.ctaStyle || 'accent', function (v) {
+            sit.ctaStyle = v; chg();
+          }));
+          body.appendChild(fSeg('Open main link in', [['newtab', 'New tab'], ['same', 'Same tab']], sit.primaryTarget || 'newtab', function (v) {
+            sit.primaryTarget = v; chg();
+          }));
+        }
+
+        section(body, 'Extra popup buttons');
+        if (!sit.buttons.length) body.appendChild(h('p', { class: 'note', text: 'No extra buttons added yet. Add secondary buy, demo, or download buttons below.' }));
+        sit.buttons.forEach(function (b, k) {
+          var box = h('div', { class: 'colorf' });
+          var head = h('div', { class: 'chead' },
+            h('span', { text: b.label || ('Button ' + (k + 1)) }),
+            h('div', { class: 'row', style: 'gap:4px' },
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move button up', onclick: function () { if (k > 0) { var t = sit.buttons[k - 1]; sit.buttons[k - 1] = sit.buttons[k]; sit.buttons[k] = t; chg(); renderInspector(); } } }, icon('up', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move button down', onclick: function () { if (k < sit.buttons.length - 1) { var t = sit.buttons[k + 1]; sit.buttons[k + 1] = sit.buttons[k]; sit.buttons[k] = t; chg(); renderInspector(); } } }, icon('down', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete button', onclick: function () { sit.buttons.splice(k, 1); chg(); renderInspector(); } }, icon('trash', 15))
+            ));
+          box.appendChild(head);
+          box.appendChild(fText('Label', b.label, function (v) { b.label = v; chg(); }, { ph: 'Buy now' }));
+          box.appendChild(fText('URL', b.url, function (v) { b.url = v; chg(); }, { url: true, ph: 'https://…' }));
+          box.appendChild(fSeg('Style', [['accent', 'Accent'], ['solid', 'Solid'], ['outline', 'Outline']], b.style || 'solid', function (v) {
+            b.style = v; chg();
+          }));
+          box.appendChild(fSeg('Open in', [['newtab', 'New tab'], ['same', 'Same tab']], b.openTarget || 'newtab', function (v) {
+            b.openTarget = v; chg();
+          }));
+          box.appendChild(fColor('Fill (optional)', function () { return b.bg; }, function (v) { b.bg = v; }, BTN_SWATCHES));
+          box.appendChild(fColor('Text (optional)', function () { return b.fg; }, function (v) { b.fg = v; }, BTN_SWATCHES));
+          box.appendChild(fColor('Border (optional)', function () { return b.border; }, function (v) { b.border = v; }, BTN_SWATCHES));
+          body.appendChild(box);
+        });
+        body.appendChild(sb('+ Add popup button', function () {
+          sit.buttons.push({ id: uid(), label: 'Download / Open', url: '', openTarget: 'newtab', style: 'solid', bg: '', fg: '', border: '' });
+          chg();
+          renderInspector();
+        }, 'primary'));
+
+        section(body, 'Links (inside product details)');
+        if (!sit.links.length) body.appendChild(h('p', { class: 'note', text: 'No links added yet. Add documentation, video guide, or social links shown under the description.' }));
+        sit.links.forEach(function (lk, k) {
+          var lbox = h('div', { class: 'colorf' });
+          var lhead = h('div', { class: 'chead' },
+            h('span', { text: lk.label || ('Link ' + (k + 1)) }),
+            h('div', { class: 'row', style: 'gap:4px' },
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move link up', onclick: function () { if (k > 0) { var t = sit.links[k - 1]; sit.links[k - 1] = sit.links[k]; sit.links[k] = t; chg(); renderInspector(); } } }, icon('up', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move link down', onclick: function () { if (k < sit.links.length - 1) { var t = sit.links[k + 1]; sit.links[k + 1] = sit.links[k]; sit.links[k] = t; chg(); renderInspector(); } } }, icon('down', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete link', onclick: function () { sit.links.splice(k, 1); chg(); renderInspector(); } }, icon('trash', 15))
+            ));
+          lbox.appendChild(lhead);
+          lbox.appendChild(fText('Link text', lk.label, function (v) { lk.label = v; chg(); }, { ph: 'Documentation / Video' }));
+          lbox.appendChild(fText('Link URL', lk.url, function (v) { lk.url = v; chg(); }, { url: true, ph: 'https://…' }));
+          lbox.appendChild(fSeg('Open in', [['newtab', 'New tab'], ['same', 'Same tab']], lk.openTarget || 'newtab', function (v) {
+            lk.openTarget = v; chg();
+          }));
+          body.appendChild(lbox);
+        });
+        body.appendChild(sb('+ Add link', function () {
+          sit.links.push({ id: uid(), label: 'External link', url: '', openTarget: 'newtab' });
+          chg();
+          renderInspector();
+        }));
       } },
       { n: 'Colors', f: function (body) {
-        section(body, 'Card appearance');
+        appendPreviewToggle(body);
+        var mc = sit.modalColors;
+        section(body, 'Preview popup colors');
+        body.appendChild(h('p', { class: 'note', text: 'Leave any field on Default to keep the standard popup look.' }));
+        body.appendChild(fColor('Popup frame & border', function () { return mc.line; }, function (v) { mc.line = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Popup background', function () { return mc.bg; }, function (v) { mc.bg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Media area background', function () { return mc.mediaBg; }, function (v) { mc.mediaBg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Details panel background', function () { return mc.panelBg; }, function (v) { mc.panelBg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Bottom bar background', function () { return mc.buyBg; }, function (v) { mc.buyBg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Title color', function () { return mc.title; }, function (v) { mc.title = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Description text', function () { return mc.desc; }, function (v) { mc.desc = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Tag / muted text', function () { return mc.muted; }, function (v) { mc.muted = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Links background', function () { return mc.linkBg; }, function (v) { mc.linkBg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Main button fill', function () { return mc.ctaBg; }, function (v) { mc.ctaBg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Main button text', function () { return mc.ctaFg; }, function (v) { mc.ctaFg = v; }, BTN_SWATCHES));
+        body.appendChild(fColor('Main button border', function () { return mc.ctaBorder; }, function (v) { mc.ctaBorder = v; }, BTN_SWATCHES));
+        body.appendChild(sb('Reset popup colors', function () { sit.modalColors = {}; chg(); renderInspector(); }));
+
+        section(body, 'Card appearance (on Shop grid)');
         body.appendChild(fColor('Fill color', function () { return sit.bg; }, function (v) { sit.bg = v; }, BTN_SWATCHES));
         body.appendChild(fColor('Text color', function () { return sit.fg; }, function (v) { sit.fg = v; }, BTN_SWATCHES));
         body.appendChild(fColor('Border color', function () { return sit.border; }, function (v) { sit.border = v; }, BTN_SWATCHES));
-        body.appendChild(sb('Reset colors', function () { sit.bg = '#181818'; sit.fg = '#d9d9d9'; sit.border = '#d9d9d9'; chg(); renderInspector(); }));
+        body.appendChild(sb('Reset card colors', function () { sit.bg = '#181818'; sit.fg = '#d9d9d9'; sit.border = '#d9d9d9'; chg(); renderInspector(); }));
       } }
     ];
   }
@@ -3936,14 +4311,14 @@
     if (t === 'shopItem') {
       var sit = (S.shop.items || [])[i];
       if (!sit) return [];
-      return renderSubItemTabs(sit, S.shop.items, i, 'card');
+      return renderSubItemTabs(sit, S.shop.items, i, 'card', null, S.shop);
     }
 
     if (t === 'pageItem') {
       var pgForItem = findCustomPage(sel && sel.pageId);
       var pit = pgForItem && (pgForItem.items || [])[i];
       if (!pit) return [];
-      return renderSubItemTabs(pit, pgForItem.items, i, 'card', { pageId: pgForItem.id });
+      return renderSubItemTabs(pit, pgForItem.items, i, 'card', { pageId: pgForItem.id }, pgForItem);
     }
 
     if (t === 'workBtn') {
@@ -4632,7 +5007,7 @@
     if (pickInput && pickInput.parentNode) pickInput.remove();
     var inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = 'image/*';
+    inp.accept = 'image/*,.gif';
     inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
     inp.addEventListener('change', function () {
       var f = inp.files && inp.files[0];
@@ -4700,6 +5075,23 @@
     inp.click();
   }
   function readPicture(f, kind, done) {
+    var extRaw = (f && f.name ? f.name.split('.').pop() : '').toLowerCase();
+    if (extRaw === 'gif' || (f && f.type === 'image/gif')) {
+      if (f.size > VIDEO_MAX) {
+        toast('That GIF is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB.');
+        return;
+      }
+      var gifFr = new FileReader();
+      gifFr.onerror = function () { toast('I could not open that GIF.'); };
+      gifFr.onload = function () {
+        var gifPath = 'images/' + kind + '-' + Date.now().toString(36) + '.gif';
+        pending[gifPath] = { b64: String(gifFr.result).split(',')[1], url: gifFr.result };
+        toast('GIF added (animation kept). Tap Save to publish it.');
+        done(gifPath);
+      };
+      gifFr.readAsDataURL(f);
+      return;
+    }
     toast('Reading picture…');
     var fr = new FileReader();
     fr.onerror = function () { toast('I could not open that file. Try another picture.'); };
