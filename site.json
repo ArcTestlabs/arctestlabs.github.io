@@ -170,7 +170,7 @@
         "title": "Work",
         "caption": "Projects, breakdowns",
         "image": "",
-        "index": "01",
+        "index": "",
         "textPos": "bottom-left",
         "cursorText": "GO"
       },
@@ -299,7 +299,7 @@
         "id": "shop-item-1",
         "title": "Prismarine",
         "tag": "ARC story",
-        "description": "",
+        "description": "Prismarine is a Testlabs Product",
         "image": "images/card-mx9tsbdx.jpg",
         "url": "https://whop.com/linktr-e070/buy-prismarine/",
         "ctaLabel": "",
