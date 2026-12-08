@@ -285,7 +285,7 @@
     "backLabel": "Back",
     "font": "",
     "scale": 110,
-    "modalScaleDesk": 135,
+    "modalScaleDesk": 145,
     "modalScalePhone": 100,
     "transitionDir": "down",
     "bg": "#0e0e0e",
