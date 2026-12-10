@@ -405,9 +405,10 @@
         "media": [
           {
             "type": "video",
-            "url": "<iframe src=\"https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479\" width=\"2048\" height=\"2048\" frameborder=\"0\" allow=\"autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" title=\"Another one another life\"></iframe>",
-            "embed": "https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479",
-            "src": "https://player.vimeo.com/video/1251756774?autopause=0&amp;player_id=0&amp;app_id=58479"
+            "url": "<iframe src=\"https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview\" width=\"2048\" height=\"2048\"></iframe>",
+            "embed": "https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview",
+            "src": "https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview",
+            "aspect": 1
           },
           {
             "src": "images/card-mx9tsbdx.jpg"
