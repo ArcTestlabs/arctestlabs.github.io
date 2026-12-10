@@ -1490,17 +1490,22 @@ html.editing .shop-back { top: 72px; }
 .choice.editable:hover { outline: 2px solid var(--ui-accent); outline-offset: -8px; }
 .choice.sel { outline: 2px solid var(--ui-accent); outline-offset: -8px; }
 
-/* Video in a project card. */
-.project-media video,
+/* Video in a project card: native aspect for <video> files, --vid-ar for embeds */
 .project-media iframe {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   border: 0;
   background: #0e0e0e;
-  object-fit: cover;
 }
-.project-media video { height: auto; }
+.project-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 0;
+  background: #0e0e0e;
+  object-fit: contain;
+}
 
 .work-foot { margin-top: 28px; }
 .work-foot .addb { max-width: 320px; }
@@ -1597,6 +1602,10 @@ html.editing .shop-back { top: 72px; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mrow .ib { width: 34px; height: 34px; }
+.mrow .mrow-ar { width: auto; min-width: 40px; padding: 0 6px; font: 700 10px/1 var(--ui-font); letter-spacing: .04em; color: var(--ui-muted); }
+.mrow .mrow-ar:hover { color: var(--ui-fg); }
+.ar-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+.ar-chips .chip { padding: 5px 8px; font-size: 0.72rem; min-height: 28px; }
 .mlink { display: flex; gap: 8px; }
 .mlink input {
   flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px;
@@ -2904,7 +2913,8 @@ html:not(.editing) *::-webkit-scrollbar { width: 0; height: 0; display: none; }
 /* live preview of a pasted video link, inside the editor panel */
 .vid-prev:empty { display: none; }
 .vid-prev { margin-top: 10px; border: 1px solid var(--ui-line); background: #0e0e0e; }
-.vid-prev iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.vid-prev iframe { display: block; width: 100%; aspect-ratio: var(--vid-prev-ar, 16 / 9); border: 0; }
+.vid-prev video { display: block; width: 100%; height: auto; max-height: 360px; background: #0e0e0e; }
 
 /* Robust transition overrides, unified settle smoothing, and contained close */
 .pv-btn, .pv-body { transition: opacity 180ms ease; }

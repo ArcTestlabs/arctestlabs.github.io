@@ -414,6 +414,8 @@
       for (var k = 0; k < slides.length; k++) {
         var im = slides[k].querySelector('img');
         if (im && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
+        var vid = slides[k].querySelector('video');
+        if (vid && vid.videoWidth && vid.videoHeight) return vid.videoWidth / vid.videoHeight;
       }
       return 0;
     }
@@ -438,7 +440,7 @@
           var f = el('iframe');
           f.setAttribute('data-src', item.src);
           f.setAttribute('src', 'about:blank');
-          f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+          f.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
           f.setAttribute('allowfullscreen', 'allowfullscreen');
           f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
           f.setAttribute('title', (cur && cur.title) || 'Video');
@@ -446,11 +448,16 @@
           sl.appendChild(wrap);
         } else if (item.video) {
           var v = el('video', 'pv-video');
+          if (item.aspect > 0) v.style.aspectRatio = String(item.aspect);
           v.src = item.src;
           v.controls = true;
           v.playsInline = true;
           v.preload = 'metadata';
           v.addEventListener('loadedmetadata', function () {
+            if (v.videoWidth > 0 && v.videoHeight > 0) {
+              v.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
+            }
+            applyEmbedRatio();
             if (slides[index] === sl && isOpen && !animating) settle(true);
           });
           sl.appendChild(v);
@@ -504,10 +511,23 @@
       }
     }
 
+    function videoReady(v) {
+      if (!v || !v.getAttribute('src')) return Promise.resolve();
+      if (v.readyState >= 1 && v.videoWidth > 0) return Promise.resolve();
+      return new Promise(function (res) {
+        var t = setTimeout(res, 700);
+        v.addEventListener('loadedmetadata', function () { clearTimeout(t); res(); }, { once: true });
+        v.addEventListener('error', function () { clearTimeout(t); res(); }, { once: true });
+      });
+    }
+
     function firstReady() {
       var sl = slides[0];
       var m = sl && sl.querySelector('img');
-      return m ? imageReady(m) : Promise.resolve();
+      if (m) return imageReady(m);
+      var v = sl && sl.querySelector('video');
+      if (v) return videoReady(v);
+      return Promise.resolve();
     }
 
     function clearSettleTransition() {

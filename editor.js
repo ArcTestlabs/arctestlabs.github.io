@@ -1631,6 +1631,28 @@
     return (n > 0 && isFinite(n)) ? n : 0;
   }
 
+  function safeEmbedHttpUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    var clean = raw.trim().replace(/&amp;/gi, '&');
+    if (!clean) return '';
+    if (clean.indexOf('//') === 0) clean = 'https:' + clean;
+    try {
+      var parsed = new URL(clean);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+    } catch (e) {}
+    return '';
+  }
+
+  function isDirectImageUrl(u) {
+    var s = String(u || '').trim();
+    return /^data:image\//i.test(s) || /\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(s);
+  }
+
+  function isDirectVideoUrl(u) {
+    var s = String(u || '').trim();
+    return /^data:video\//i.test(s) || /^blob:/i.test(s) || /^videos\//i.test(s) || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(s);
+  }
+
   function parseEmbedDims(str) {
     if (!str || typeof str !== 'string') return 0;
     var wM = str.match(/\bwidth\s*=\s*["']?(\d+(?:\.\d+)?)(?:px)?["']?/i);
@@ -1650,7 +1672,7 @@
     if (fromHtml > 0) return fromHtml;
     var anyUrl = String(m.url || m.src || m.embed || '');
     if (/youtube\.com\/shorts\//i.test(anyUrl)) return 9 / 16;
-    var emb = embedSrc(m.embed || m.src || m.url || '');
+    var emb = embedSrc(m.embed || m.src || m.url || '', m.type === 'video' || !!m.embed);
     if (emb && embedAspectCache[emb] > 0) return embedAspectCache[emb];
     return 0;
   }
@@ -1790,13 +1812,16 @@
 
       mediaItems.forEach(function (m) {
         var sl = h('div', { class: 'shop-modal-slide' });
-        var emb = embedSrc(m.src || m.embed || m.url || '');
+        var explicitEmb = m.embed ? safeEmbedHttpUrl(m.embed) : '';
+        var emb = !isDirectVideoUrl(m.src)
+          ? (explicitEmb || embedSrc(m.src || m.url || '', m.type === 'video'))
+          : '';
         if (emb) {
           var knownAR = extractMediaAspect(m);
           var iframeEl = h('iframe', {
             src: formatEmbedIframeSrc(emb),
             title: titleText + ' video',
-            allow: 'autoplay; fullscreen; picture-in-picture',
+            allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media',
             allowfullscreen: 'allowfullscreen',
             referrerpolicy: 'strict-origin-when-cross-origin'
           });
@@ -1845,10 +1870,11 @@
             }
           }
           sl.appendChild(embBox);
-        } else if (m.type === 'video' || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) {
-          var vidEl = videoEl(m.src, null);
+        } else if (m.type === 'video' || isDirectVideoUrl(m.src)) {
+          var vidEl = videoEl(m.src, null, extractMediaAspect(m));
           var fitVid = function () {
             if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+              vidEl.style.aspectRatio = vidEl.videoWidth + ' / ' + vidEl.videoHeight;
               fitMediaElement(sl, vidEl, vidEl.videoWidth, vidEl.videoHeight);
             }
           };
@@ -2650,15 +2676,20 @@
     if (window.smoothPage && window.smoothPage.refresh) window.smoothPage.refresh();
   }
 
-  /* Every video link shape -> iframe src, without touching the network.
-     Used while drawing the page; the editor also has an async version that
-     can resolve Vimeo "vanity" links through oEmbed. */
-  function embedUrlSync(u) {
+  /* Every video link shape & embed snippet -> iframe src, without touching the network.
+     Supports iframe snippets, Google Drive, YouTube, Vimeo, Streamable, Loom,
+     Dailymotion, Wistia, Bunny, Cloudflare, Behance, Figma, Canva, TikTok, etc.
+     When allowGeneric is true, any valid http(s) URL that isn't an image or raw video file is allowed. */
+  function embedUrlSync(u, allowGeneric) {
     if (!u) return '';
     var s = String(u).trim();
-    var tag = s.match(/<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
-    if (tag) s = tag[1];
-    if (/^https?:\/\/player\.vimeo\.com\/video\/\d+/i.test(s)) return s;
+    if (!s) return '';
+
+    var tag = s.match(/<(?:iframe|embed)\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
+    if (tag) {
+      return safeEmbedHttpUrl(tag[1]);
+    }
+    if (/^https?:\/\/player\.vimeo\.com\/video\/\d+/i.test(s)) return safeEmbedHttpUrl(s);
 
     var yt = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
     if (yt) {
@@ -2670,21 +2701,83 @@
       var h2 = (vm[2] || '').match(/^[0-9a-zA-Z]{6,}$/) ? vm[2] : '';
       return 'https://player.vimeo.com/video/' + vm[1] + (h2 ? '?h=' + h2 : '');
     }
+
+    var gd = s.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)|drive\.usercontent\.google\.com\/download\?(?:.*&)?id=)([\w-]{10,})/i);
+    if (gd) {
+      return 'https://drive.google.com/file/d/' + gd[1] + '/preview';
+    }
+
+    var st = s.match(/(?:^|\/\/)(?:www\.)?streamable\.com\/(?:e\/|o\/)?([a-z0-9]{4,})/i);
+    if (st) return 'https://streamable.com/e/' + st[1];
+
+    var lm = s.match(/(?:^|\/\/)(?:www\.)?loom\.com\/(?:share|embed)\/([a-f0-9]{16,})/i);
+    if (lm) return 'https://www.loom.com/embed/' + lm[1];
+
+    var dm = s.match(/(?:dailymotion\.com\/(?:embed\/)?video\/|dai\.ly\/)([a-z0-9]+)/i);
+    if (dm) return 'https://www.dailymotion.com/embed/video/' + dm[1];
+
+    var wi = s.match(/wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-z0-9]+)/i);
+    if (wi) return 'https://fast.wistia.net/embed/iframe/' + wi[1];
+
+    var bn = s.match(/iframe\.mediadelivery\.net\/(?:play|embed)\/(\d+)\/([a-z0-9-]+)/i);
+    if (bn) return 'https://iframe.mediadelivery.net/embed/' + bn[1] + '/' + bn[2];
+
+    var cf = s.match(/(?:watch\.cloudflarestream\.com|iframe\.videodelivery\.net)\/([a-z0-9]{16,})/i);
+    if (cf) return 'https://iframe.videodelivery.net/' + cf[1];
+
+    var tk = s.match(/tiktok\.com\/@[^\/]+\/video\/(\d+)/i);
+    if (tk) return 'https://www.tiktok.com/embed/v2/' + tk[1];
+
+    var ig = s.match(/instagram\.com\/(p|reel|tv)\/([\w-]+)/i);
+    if (ig) return 'https://www.instagram.com/' + ig[1].toLowerCase() + '/' + ig[2] + '/embed';
+
+    var be = s.match(/behance\.net\/(?:gallery|embed\/project)\/(\d+)/i);
+    if (be) return 'https://www.behance.net/embed/project/' + be[1] + '?ilo0=1';
+
+    var tw = s.match(/(?:^|\/\/)(?:www\.)?twitch\.tv\/videos\/(\d+)/i);
+    if (tw) {
+      var host = (typeof window !== 'undefined' && window.location && window.location.hostname) || 'localhost';
+      return 'https://player.twitch.tv/?video=' + tw[1] + '&parent=' + encodeURIComponent(host);
+    }
+
+    if (isDirectImageUrl(s) || isDirectVideoUrl(s)) return '';
+
+    var safe = safeEmbedHttpUrl(s);
+    if (!safe) return '';
+    try {
+      var parsed = new URL(safe);
+      if (allowGeneric) return parsed.href;
+      var hostLower = parsed.hostname.toLowerCase();
+      var pathLower = parsed.pathname.toLowerCase();
+      if (/^(?:player|embed|iframe)\./.test(hostLower) || /\/(?:embed|player|preview|iframe)(?:\/|$)/i.test(pathLower)) {
+        return parsed.href;
+      }
+      if (/canva\.com$/i.test(hostLower) && /\/design\//i.test(pathLower)) {
+        return parsed.origin + parsed.pathname.replace(/\/(?:watch|edit|view)\/?$/, '/view') + '?embed';
+      }
+      if (/(?:^|\.)figma\.com$/i.test(hostLower) && !/^\/embed/i.test(pathLower)) {
+        return 'https://www.figma.com/embed?embed_host=share&url=' + encodeURIComponent(parsed.href);
+      }
+    } catch (e) {}
     return '';
   }
-  function embedSrc(u) { return embedUrlSync(u); }
+  function embedSrc(u, allowGeneric) { return embedUrlSync(u, allowGeneric); }
 
-  /* Async: also resolves links that have no number in them (vimeo.com/user/name/word)
-     by asking Vimeo's oEmbed endpoint. Returns null when the link cannot play. */
+  /* Async: resolves links directly or falls back to Vimeo oEmbed for vanity URLs. */
   async function embedUrl(input) {
     input = String(input || '').trim();
-    var m = input.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-    if (m) input = m[1];
-    var fast = embedUrlSync(input);
+    if (!input) return null;
+    var tag = input.match(/<(?:iframe|embed)\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);
+    if (tag) {
+      var tagSrc = safeEmbedHttpUrl(tag[1]);
+      if (tagSrc) return tagSrc;
+    }
+
+    var fast = embedUrlSync(input, false);
     if (fast) return fast;
 
     var u;
-    try { u = new URL(input); } catch (e) { return null; }
+    try { u = new URL(safeEmbedHttpUrl(input)); } catch (e) { return null; }
     var h = u.hostname.replace(/^www\./, '');
 
     if (h === 'vimeo.com' || h === 'player.vimeo.com') {
@@ -2698,23 +2791,24 @@
     }
     if (h === 'youtu.be') return 'https://www.youtube.com/embed/' + u.pathname.slice(1);
     if (h.endsWith('youtube.com')) {
-      var v = u.searchParams.get('v') || (u.pathname.match(/\/(shorts|embed)\/([\w-]+)/) || [])[2];
+      var v = u.searchParams.get('v') || (u.pathname.match(/\/(shorts|embed|live)\/([\w-]+)/) || [])[2];
       return v ? 'https://www.youtube.com/embed/' + v : null;
+    }
+    if (!isDirectImageUrl(u.href) && !isDirectVideoUrl(u.href)) {
+      return u.href;
     }
     return null;
   }
 
-  /* a web address that we already know cannot play (vanity Vimeo links are
-     allowed through: they are resolved with oEmbed) */
+  /* Flag only malformed URLs or still-image links pasted into a Video box */
   function badVideoLink(u) {
     if (!u) return false;
     var v = String(u).trim();
-    if (!/^https?:\/\//i.test(v) && !/^\.\.?\//.test(v) && !/^[\w-]+\//.test(v)) return false;
-    if (/^data:image\//i.test(v)) return false;
-    if (/\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(v)) return false;
-    if (embedUrlSync(v)) return false;
+    if (!v) return false;
+    if (isDirectImageUrl(v)) return true;
+    if (isDirectVideoUrl(v)) return false;
+    if (embedUrlSync(v, true)) return false;
     if (/vimeo\.com\//i.test(v)) return false;
-    if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(v)) return false;
     return true;
   }
 
@@ -2723,8 +2817,8 @@
     var wrap = h('div', { class: 'vid' });
     if (aspect) wrap.style.setProperty('--vid-ar', String(aspect));
     wrap.appendChild(h('iframe', {
-      src: formatEmbedIframeSrc(embedSrc(link)),
-      allow: 'autoplay; fullscreen; picture-in-picture',
+      src: formatEmbedIframeSrc(embedSrc(link, true) || safeEmbedHttpUrl(link)),
+      allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media',
       allowfullscreen: 'allowfullscreen',
       loading: 'lazy',
       referrerpolicy: 'strict-origin-when-cross-origin',
@@ -2733,8 +2827,14 @@
     return wrap;
   }
 
-  function videoEl(src, poster) {
+  function videoEl(src, poster, aspect) {
     var v = h('video', { controls: 'controls', playsinline: 'playsinline', preload: 'metadata' });
+    if (aspect > 0) v.style.aspectRatio = String(aspect);
+    v.addEventListener('loadedmetadata', function () {
+      if (v.videoWidth > 0 && v.videoHeight > 0) {
+        v.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
+      }
+    });
     v.src = imgSrc(src);
     if (poster) v.setAttribute('poster', imgSrc(poster));
     return v;
@@ -2743,12 +2843,13 @@
   function projectEl(it, i) {
     var media = h('span', { class: 'project-media' });
     if (it.video) {
-      if (embedSrc(it.video)) {
-        media.appendChild(vidBox(it.video));
+      var cardEmb = !isDirectVideoUrl(it.video) ? embedSrc(it.video, true) : '';
+      if (cardEmb) {
+        media.appendChild(vidBox(cardEmb, extractMediaAspect({ src: it.video, aspect: it.videoAspect })));
       } else if (badVideoLink(it.video)) {
         media.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
       } else {
-        media.appendChild(videoEl(it.video, it.image));
+        media.appendChild(videoEl(it.video, it.image, it.videoAspect));
       }
     } else if (it.image) {
       media.appendChild(imgEl(it.image));
@@ -2817,8 +2918,8 @@
     for (var k = 0; k < list.length; k++) {
       var m = list[k];
       if (!m || !m.src) continue;
-      if (embedSrc(m.src)) continue;
-      if (/\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) continue;
+      if (m.embed || m.type === 'video' || embedSrc(m.src)) continue;
+      if (isDirectVideoUrl(m.src)) continue;
       return m.src;
     }
     return '';
@@ -2841,28 +2942,31 @@
   var ptInst = null;
   function ptProjects() {
     return ensureProjects().items.map(function (p, idx) {
+      var topEmb = p.video && !isDirectVideoUrl(p.video) ? embedSrc(p.video, true) : '';
       return {
         /* every project needs a unique id or the preview drops it */
         id: p.id || ('proj-' + idx),
         title: p.title || 'Project',
         meta: p.meta || '',
         img: p.image ? imgSrc(p.image) : '',
-        video: p.video ? (embedSrc(p.video) ? formatEmbedIframeSrc(embedSrc(p.video)) : imgSrc(p.video)) : '',
-        videoEmbed: p.video ? !!embedSrc(p.video) : false,
-        videoAspect: p.video ? extractMediaAspect({ src: p.video }) : 0,
+        video: p.video ? (topEmb ? formatEmbedIframeSrc(topEmb) : imgSrc(p.video)) : '',
+        videoEmbed: !!topEmb,
+        videoAspect: p.video ? extractMediaAspect({ src: p.video, aspect: p.videoAspect }) : 0,
         description: p.description || '',
         colors: p.colors ? clone(p.colors) : {},
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
         }).map(function (m) {
-          var isEmbed = m.type === 'video' ? !!m.embed : !!embedUrlSync(m.src);
+          var isVidFile = isDirectVideoUrl(m.src);
+          var gEmb = !isVidFile ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src || m.url || '', m.type === 'video')) : '';
+          var isEmbed = !!gEmb;
           var ar = extractMediaAspect(m);
           return {
-            src: isEmbed ? formatEmbedIframeSrc(m.embed || embedSrc(m.src)) : imgSrc(m.src),
+            src: isEmbed ? formatEmbedIframeSrc(gEmb) : imgSrc(m.src),
             caption: m.caption || '',
             embed: isEmbed,
             aspect: Number(ar) > 0 ? Number(ar) : 0,
-            video: !isEmbed && (m.type === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.src || ''))
+            video: !isEmbed && (m.type === 'video' || isVidFile)
           };
         })
       };
@@ -3005,12 +3109,14 @@
   function mediaEl(m) {
     if (!m || !m.src) return null;
     var fig = h('figure', { class: 'pmedia' });
-    if (embedSrc(m.src)) {
-      fig.appendChild(vidBox(m.src, extractMediaAspect(m)));
+    var isVidFile = isDirectVideoUrl(m.src);
+    var mEmb = !isVidFile ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src, m.type === 'video')) : '';
+    if (mEmb) {
+      fig.appendChild(vidBox(mEmb, extractMediaAspect(m)));
     } else if (badVideoLink(m.src)) {
       fig.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
-    } else if (m.type === 'video' || /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(m.src)) {
-      fig.appendChild(videoEl(m.src, null));
+    } else if (m.type === 'video' || isVidFile) {
+      fig.appendChild(videoEl(m.src, null, extractMediaAspect(m)));
     } else {
       fig.appendChild(imgEl(m.src));
     }
@@ -3120,10 +3226,98 @@
   }
 
   /* ---------- gallery editing ---------- */
+  var VIDEO_ASPECT_PRESETS = [
+    [0, 'Auto'],
+    [1, '1:1'],
+    [16 / 9, '16:9'],
+    [9 / 16, '9:16'],
+    [4 / 3, '4:3'],
+    [4 / 5, '4:5'],
+    [2 / 3, '2:3']
+  ];
+
+  function aspectShortLabel(ar) {
+    var v = parseAspectValue(ar);
+    if (!v) return 'Auto';
+    for (var i = 1; i < VIDEO_ASPECT_PRESETS.length; i++) {
+      if (Math.abs(VIDEO_ASPECT_PRESETS[i][0] - v) < 0.03) return VIDEO_ASPECT_PRESETS[i][1];
+    }
+    if (v > 0.96 && v < 1.04) return '1:1';
+    return v.toFixed(2);
+  }
+
+  function nextAspectCycle(ar) {
+    var v = parseAspectValue(ar);
+    if (!v) return VIDEO_ASPECT_PRESETS[1][0];
+    for (var i = 1; i < VIDEO_ASPECT_PRESETS.length; i++) {
+      if (Math.abs(VIDEO_ASPECT_PRESETS[i][0] - v) < 0.03) {
+        return VIDEO_ASPECT_PRESETS[(i + 1) % VIDEO_ASPECT_PRESETS.length][0];
+      }
+    }
+    return 0;
+  }
+
+  function aspectChipRow(curVal, onChange) {
+    var cur = parseAspectValue(curVal);
+    var row = h('div', { class: 'ar-chips' });
+    row.appendChild(h('span', { class: 'note', style: 'width:100%;margin:0', text: 'Video shape (pick 1:1 for square videos)' }));
+    var btns = [];
+    function syncActive(selected) {
+      btns.forEach(function (entry) {
+        var on = entry.val === 0 ? !selected : (selected > 0 && Math.abs(selected - entry.val) < 0.03);
+        entry.btn.classList.toggle('on', !!on);
+      });
+    }
+    VIDEO_ASPECT_PRESETS.forEach(function (p) {
+      var on = p[0] === 0 ? !cur : (cur > 0 && Math.abs(cur - p[0]) < 0.03);
+      var b = h('button', {
+        class: 'chip' + (on ? ' on' : ''),
+        type: 'button',
+        text: p[1],
+        onclick: function () {
+          cur = p[0];
+          syncActive(cur);
+          onChange(p[0]);
+        }
+      });
+      btns.push({ val: p[0], btn: b });
+      row.appendChild(b);
+    });
+    return row;
+  }
+
+  function probeVideoAspect(src) {
+    return new Promise(function (resolve) {
+      if (!src) { resolve(0); return; }
+      var v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      var done = false;
+      function finish(ar) {
+        if (done) return;
+        done = true;
+        v.removeAttribute('src');
+        try { v.load(); } catch (e) {}
+        resolve(ar || 0);
+      }
+      var timer = setTimeout(function () { finish(0); }, 2500);
+      v.addEventListener('loadedmetadata', function () {
+        clearTimeout(timer);
+        finish(v.videoWidth > 0 && v.videoHeight > 0 ? (v.videoWidth / v.videoHeight) : 0);
+      }, { once: true });
+      v.addEventListener('error', function () {
+        clearTimeout(timer);
+        finish(0);
+      }, { once: true });
+      v.src = src;
+    });
+  }
+
   function mediaRow(list, m, k) {
     var row = h('div', { class: 'mrow' });
     var th = h('span', { class: 'mthumb' });
-    if (/\.(mp4|webm|ogv|mov)(\?|#|$)/i.test(m.src) || embedSrc(m.src)) {
+    var isVid = m.type === 'video' || !!m.embed || isDirectVideoUrl(m.src) || !!embedSrc(m.src);
+    if (isVid) {
       th.appendChild(h('span', { text: 'VID' }));
     } else {
       var im = h('img', { src: imgSrc(m.src), alt: '' });
@@ -3131,7 +3325,21 @@
       th.appendChild(im);
     }
     row.appendChild(th);
-    row.appendChild(h('span', { class: 'mname', text: short((m.src || '').split('/').pop() || m.src, 26) }));
+    row.appendChild(h('span', { class: 'mname', text: short((m.src || '').split('/').pop() || m.src, 24) }));
+    if (isVid) {
+      row.appendChild(h('button', {
+        class: 'ib mrow-ar',
+        type: 'button',
+        title: 'Cycle video aspect ratio (Auto, 1:1, 16:9, 9:16, 4:3, 4:5, 2:3)',
+        text: aspectShortLabel(extractMediaAspect(m)),
+        onclick: function () {
+          var next = nextAspectCycle(extractMediaAspect(m));
+          if (next > 0) m.aspect = next;
+          else delete m.aspect;
+          chg(); renderInspector();
+        }
+      }));
+    }
     row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () {
       if (k > 0) { var t = list[k - 1]; list[k - 1] = list[k]; list[k] = t; chg(); renderInspector(); }
     } }, icon('up', 16)));
@@ -3145,7 +3353,7 @@
   }
 
   function addLinkRow(body, onAdd) {
-    var inp = h('input', { type: 'text', placeholder: 'Paste a YouTube, Vimeo or image link', autocomplete: 'off', spellcheck: 'false' });
+    var inp = h('input', { type: 'text', placeholder: 'Paste Google Drive, YouTube, embed or image link', autocomplete: 'off', spellcheck: 'false' });
     body.appendChild(h('div', { class: 'mlink' }, inp,
       h('button', { class: 'sbtn', type: 'button', text: 'Add link', onclick: function () {
         var v = (inp.value || '').trim();
@@ -3178,7 +3386,7 @@
       var isGif = ext === 'gif' || f.type === 'image/gif';
       if (kind === 'video' || isGif) {
         if (f.size > VIDEO_MAX) {
-          toast('That file is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB — paste a YouTube or Vimeo link for anything bigger.');
+          toast('That file is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB — paste a Google Drive or video link for anything bigger.');
           return;
         }
         var fr = new FileReader();
@@ -3187,7 +3395,13 @@
           var path = (kind === 'video' ? 'videos/' : 'images/') + Date.now().toString(36) + '.' + (ext || (isGif ? 'gif' : 'bin'));
           pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
           toast(isGif ? 'GIF added (animation kept). Tap Save to publish it.' : 'Added. Tap Save to publish it.');
-          done(path);
+          if (kind === 'video') {
+            probeVideoAspect(String(fr.result)).then(function (ar) {
+              done(path, ar);
+            });
+          } else {
+            done(path);
+          }
         };
         fr.readAsDataURL(f);
         return;
@@ -3365,23 +3579,40 @@
     body.appendChild(h('div', { class: 'row' },
       sb('Add image', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
       sb('Add GIF', function () { pickMedia('gif', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
-      sb('Add video', function () { pickMedia('video', function (p) { list.push({ src: p }); chg(); renderInspector(); }); })
+      sb('Add video', function () {
+        pickMedia('video', function (p, ar) {
+          var ent = { src: p, type: 'video' };
+          if (ar > 0) ent.aspect = ar;
+          list.push(ent); chg(); renderInspector();
+        });
+      })
     ));
     body.appendChild(h('div', { class: 'row' },
       sb('Reuse a picture / GIF', function () {
         openMediaPicker('image', function (p) { list.push({ src: p }); chg(); renderInspector(); });
       }),
       sb('Reuse a video', function () {
-        openMediaPicker('video', function (p) { list.push({ src: p, type: 'video' }); chg(); renderInspector(); });
+        openMediaPicker('video', function (p) {
+          var ent = { src: p, type: 'video' };
+          list.push(ent);
+          probeVideoAspect(imgSrc(p)).then(function (ar) {
+            if (ar > 0) { ent.aspect = ar; chg(); renderInspector(); }
+          });
+          chg(); renderInspector();
+        });
       })
     ));
     addLinkRow(body, function (url) {
       var entry = { src: url };
       var emb = embedSrc(url);
       if (emb) {
+        entry.type = 'video';
+        entry.url = url;
+        entry.embed = emb;
+        entry.src = emb;
         var ar = extractMediaAspect({ url: url, src: url, embed: emb });
         if (ar > 0) entry.aspect = ar;
-        else resolveEmbedAspectAsync(emb, url).then(function (r) { if (r > 0) { entry.aspect = r; chg(); } });
+        else resolveEmbedAspectAsync(emb, url).then(function (r) { if (r > 0) { entry.aspect = r; chg(); renderInspector(); } });
       }
       list.push(entry); chg(); renderInspector();
     });
@@ -3390,38 +3621,92 @@
     section(body, 'Video by embed link');
     var vin = h('input', {
       type: 'text',
-      placeholder: 'Paste a Vimeo or YouTube link, or the whole embed code',
+      placeholder: 'Google Drive, YouTube, Vimeo, any video link or embed code',
       autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false'
     });
     vin.className = 'inp';
+    var chosenEmbedAR = 0;
     var vmsg = h('p', { class: 'note' });
     var vprev = h('div', { class: 'vid-prev' });
+    function syncPreviewAR(ar) {
+      if (ar > 0) vprev.style.setProperty('--vid-prev-ar', String(ar));
+      else vprev.style.removeProperty('--vid-prev-ar');
+    }
     var seq = 0;
     function checkLink() {
       var raw = vin.value.trim();
       var my = ++seq;
       vmsg.textContent = ''; vmsg.style.color = ''; vprev.textContent = '';
       if (!raw) return;
+      if (isDirectVideoUrl(raw) && !/<(?:iframe|embed)\b/i.test(raw)) {
+        syncPreviewAR(chosenEmbedAR);
+        vmsg.textContent = 'Video ready — press Add video to put it in the gallery';
+        var vidElPrev = videoEl(raw, null, chosenEmbedAR);
+        vidElPrev.addEventListener('loadedmetadata', function () {
+          if (my !== seq || chosenEmbedAR) return;
+          if (vidElPrev.videoWidth > 0 && vidElPrev.videoHeight > 0) {
+            syncPreviewAR(vidElPrev.videoWidth / vidElPrev.videoHeight);
+          }
+        });
+        vprev.appendChild(vidElPrev);
+        return;
+      }
       embedUrl(raw).then(function (res) {
         if (my !== seq) return;
         if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
+        var detectedAR = chosenEmbedAR || parseEmbedDims(raw) || extractMediaAspect({ url: raw, src: raw, embed: res });
+        syncPreviewAR(detectedAR);
         vmsg.textContent = 'Video ready — press Add video to put it in the gallery';
         vprev.appendChild(h('iframe', {
-          src: res,
-          allow: 'autoplay; fullscreen; picture-in-picture',
+          src: formatEmbedIframeSrc(res),
+          allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media',
           allowfullscreen: 'allowfullscreen'
         }));
+        if (!detectedAR) {
+          resolveEmbedAspectAsync(res, raw).then(function (resolvedAR) {
+            if (my !== seq || chosenEmbedAR) return;
+            if (resolvedAR > 0) syncPreviewAR(resolvedAR);
+          });
+        }
       });
     }
     vin.addEventListener('input', checkLink);
+    body.appendChild(aspectChipRow(chosenEmbedAR, function (v) {
+      chosenEmbedAR = v;
+      if (vprev.firstChild) {
+        var firstTag = vprev.firstChild.tagName;
+        if (firstTag === 'VIDEO') {
+          if (v > 0) vprev.firstChild.style.aspectRatio = String(v);
+          else if (vprev.firstChild.videoWidth > 0 && vprev.firstChild.videoHeight > 0) {
+            vprev.firstChild.style.aspectRatio = vprev.firstChild.videoWidth + ' / ' + vprev.firstChild.videoHeight;
+          } else vprev.firstChild.style.removeProperty('aspect-ratio');
+        }
+        syncPreviewAR(v || parseEmbedDims(vin.value.trim()) || 0);
+      }
+    }));
     body.appendChild(h('div', { class: 'row' },
       sb('Add video (embed link)', function () {
         var raw = vin.value.trim();
         if (!raw) { vin.focus(); return; }
+        if (isDirectVideoUrl(raw) && !/<(?:iframe|embed)\b/i.test(raw)) {
+          var vEntry = { type: 'video', src: raw };
+          if (chosenEmbedAR > 0) {
+            vEntry.aspect = chosenEmbedAR;
+            list.push(vEntry);
+            chg(); renderInspector();
+          } else {
+            probeVideoAspect(imgSrc(raw)).then(function (ar) {
+              if (ar > 0) vEntry.aspect = ar;
+              list.push(vEntry);
+              chg(); renderInspector();
+            });
+          }
+          return;
+        }
         embedUrl(raw).then(function (res) {
           if (!res) { vmsg.style.color = '#ff6b6b'; vmsg.textContent = 'This video link is not supported'; return; }
           var entry = { type: 'video', url: raw, embed: res, src: res };
-          var ar = parseEmbedDims(raw) || extractMediaAspect(entry);
+          var ar = chosenEmbedAR || parseEmbedDims(raw) || extractMediaAspect(entry);
           if (ar > 0) {
             entry.aspect = ar;
             list.push(entry);
@@ -4698,25 +4983,80 @@
       return [
         { n: 'Media', f: function (body) {
           section(body, 'Video');
-          body.appendChild(fText('Video link', pr.video, function (v) { pr.video = v; chg(); }, { url: true, ph: 'https://youtu.be/… or a .mp4' }));
+          var prVidSlot = h('div');
+          var prVidPrev = h('div', { class: 'vid-prev' });
+          function renderPrVideoPrev() {
+            prVidPrev.textContent = '';
+            if (!pr.video || badVideoLink(pr.video)) return;
+            var ar = extractMediaAspect({ src: pr.video, aspect: pr.videoAspect });
+            if (ar > 0) prVidPrev.style.setProperty('--vid-prev-ar', String(ar));
+            else prVidPrev.style.removeProperty('--vid-prev-ar');
+            var emb = !isDirectVideoUrl(pr.video) ? embedSrc(pr.video, true) : '';
+            if (emb) {
+              prVidPrev.appendChild(h('iframe', {
+                src: formatEmbedIframeSrc(emb),
+                allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media',
+                allowfullscreen: 'allowfullscreen'
+              }));
+            } else {
+              prVidPrev.appendChild(videoEl(pr.video, pr.image, pr.videoAspect));
+            }
+          }
+          function syncPrVidSlot() {
+            prVidSlot.textContent = '';
+            if (badVideoLink(pr.video)) {
+              prVidSlot.appendChild(h('p', { class: 'note', style: 'color:#ff6b6b', text: 'This video link is not supported. Paste a valid embed link, iframe code, or direct .mp4/.webm file.' }));
+            }
+            if (pr.video) {
+              prVidSlot.appendChild(aspectChipRow(pr.videoAspect, function (v) {
+                if (v > 0) pr.videoAspect = v;
+                else delete pr.videoAspect;
+                chg();
+                renderPrVideoPrev();
+              }));
+              renderPrVideoPrev();
+              prVidSlot.appendChild(prVidPrev);
+              prVidSlot.appendChild(sb('Remove the video', function () { pr.video = ''; delete pr.videoAspect; chg(); renderInspector(); }));
+            }
+          }
+          body.appendChild(fText('Video link', pr.video, function (v) {
+            pr.video = v;
+            if (!v) delete pr.videoAspect;
+            else {
+              var dims = parseEmbedDims(v);
+              if (dims > 0) pr.videoAspect = dims;
+            }
+            chg();
+            syncPrVidSlot();
+          }, { url: true, ph: 'Google Drive, YouTube, embed code, or .mp4' }));
           body.appendChild(sb('Choose video file', function () {
-            pickVideo(function (p) { pr.video = p; chg(); renderInspector(); });
+            pickVideo(function (p, ar) {
+              pr.video = p;
+              if (ar > 0) pr.videoAspect = ar;
+              else delete pr.videoAspect;
+              chg(); renderInspector();
+            });
           }, 'primary'));
           body.appendChild(sb('Reuse a video from the site', function () {
-            openMediaPicker('video', function (p) { pr.video = p; chg(); renderInspector(); });
+            openMediaPicker('video', function (p) {
+              pr.video = p;
+              delete pr.videoAspect;
+              probeVideoAspect(imgSrc(p)).then(function (ar) {
+                if (ar > 0) { pr.videoAspect = ar; chg(); renderInspector(); }
+              });
+              chg(); renderInspector();
+            });
           }));
-          body.appendChild(h('p', { class: 'note', text: 'A YouTube or Vimeo link is embedded and keeps the repository small. A video file is uploaded like a picture, up to ' + VIDEO_MAX_MB + ' MB.' }));
-          if (badVideoLink(pr.video)) {
-            body.appendChild(h('p', { class: 'note', style: 'color:#ff6b6b', text: 'This video link is not supported. Paste a Vimeo/YouTube page link, an embed code, or a direct .mp4 file.' }));
-          }
-          if (pr.video) body.appendChild(sb('Remove the video', function () { pr.video = ''; chg(); renderInspector(); }));
+          body.appendChild(h('p', { class: 'note', text: 'Paste a Google Drive, YouTube, Vimeo, or any embed link/code, or upload a video file up to ' + VIDEO_MAX_MB + ' MB (1:1 and custom dimensions are preserved automatically).' }));
+          syncPrVidSlot();
+          body.appendChild(prVidSlot);
           section(body, 'Picture');
           body.appendChild(fPicture('project', function () { return pr.image; }, function (p) { pr.image = p; }, 'Shown when there is no video, and used as the poster before a video plays.'));
 
           section(body, 'Description');
           body.appendChild(fArea('Description', pr.description, function (v) { pr.description = v; chg(); }, 5));
 
-          galleryEditor(body, pr, 'Images, GIFs, videos and links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.');
+          galleryEditor(body, pr, 'Images, GIFs, videos and embed links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.');
         } },
         { n: 'Text', f: function (body) {
           section(body, 'Text');
@@ -5549,7 +5889,9 @@
         var path = 'videos/' + Date.now().toString(36) + '.' + ext;
         pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
         toast('Video added. Tap Save to publish it.');
-        done(path);
+        probeVideoAspect(String(fr.result)).then(function (ar) {
+          done(path, ar);
+        });
       };
       fr.readAsDataURL(f);
     });
