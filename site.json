@@ -458,8 +458,20 @@
           }
         ],
         "colors": {
-          "title": "#8b0100"
-        }
+          "title": "#8b0100",
+          "closeBg": "#8b0100",
+          "closeBorder": "",
+          "nextBg": "#8b0100",
+          "arrowBg": "#181818",
+          "cardBg": "",
+          "cardBorder": "",
+          "cardTitleFg": "",
+          "closeFg": "#0e0e0e",
+          "nextFg": "#0e0e0e",
+          "nextBorder": "",
+          "arrowFg": ""
+        },
+        "description": "Coffee Depresso is your only way to think about your life how joyful it is how people around you love you how they will be so sad if you suddenly disappear! -with high quality coffee and 100% pure depression you're guaranteed to leave early."
       },
       {
         "id": "9bo870",
