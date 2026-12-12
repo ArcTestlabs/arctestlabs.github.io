@@ -350,7 +350,7 @@
         "image": "images/project-mx2paro7.jpg",
         "video": "",
         "title": "Credit is art",
-        "meta": "2026 · Uncredited collab",
+        "meta": "3d · Uncredited collab",
         "url": "",
         "media": [
           {
@@ -400,7 +400,7 @@
         "image": "images/project-mx495hq4.jpg",
         "video": "",
         "title": "Prismarine",
-        "meta": "2026 · Arc story",
+        "meta": "3D · Arc story",
         "url": "",
         "media": [
           {
@@ -437,12 +437,23 @@
       },
       {
         "id": "tkeedl",
-        "image": "images/project-mx2qs5b9.jpg",
+        "image": "images/project-mxklni63.jpg",
         "video": "",
-        "title": "New project",
-        "meta": "",
+        "title": "Coffee depresso",
+        "meta": "3D · Double shot",
         "url": "",
-        "media": []
+        "media": [
+          {
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Non%20emotonal.mp4",
+            "aspect": 1
+          },
+          {
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Aeop.mp4"
+          }
+        ],
+        "colors": {
+          "title": "#8b0100"
+        }
       },
       {
         "id": "9bo870",
