@@ -242,7 +242,7 @@
   },
   "workPage": {
     "kicker": "Testlabs Work",
-    "title": "Selected work",
+    "title": "Our work",
     "intro": "",
     "bg": "",
     "fg": "#d9d9d9",
@@ -276,7 +276,8 @@
     "cta": {
       "label": "",
       "url": ""
-    }
+    },
+    "showFooter": false
   },
   "shop": {
     "kicker": "",
@@ -350,7 +351,7 @@
         "image": "images/project-mx2paro7.jpg",
         "video": "",
         "title": "Credit is art",
-        "meta": "3d · Uncredited collab",
+        "meta": "3d · psd · Uncredited collab",
         "url": "",
         "media": [
           {
@@ -448,7 +449,12 @@
             "aspect": 1
           },
           {
-            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Aeop.mp4"
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Aeop.mp4",
+            "aspect": 1
+          },
+          {
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Finaleeeeeeeee.mp4",
+            "aspect": 1
           }
         ],
         "colors": {
