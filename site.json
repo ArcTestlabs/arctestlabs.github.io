@@ -404,10 +404,7 @@
         "url": "",
         "media": [
           {
-            "type": "video",
-            "url": "<iframe src=\"https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview\" width=\"2048\" height=\"2048\"></iframe>",
-            "embed": "https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview",
-            "src": "https://drive.google.com/file/d/19JEcojBmu3PFmN86jUpjpoGDbh4V1svV/preview",
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Must%20be%20anotha%20one.mp4",
             "aspect": 1
           },
           {
