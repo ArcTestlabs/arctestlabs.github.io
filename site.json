@@ -361,7 +361,7 @@
             "src": "images/card-mx3vcmsl.jpg"
           }
         ],
-        "description": "\"Sometimes the ego takes the throne and the greedy pulse of human nature starves for more than it was ever owed. Yet when the smoke clears, you are still only mortal you cannot conjure gold from illusions nor carve real worth out of hollow air, no matter how recklessly you trespass beyond your true limits.\"",
+        "description": "People will take your work, wear your effort, and call it theirs. Greed always starves for more than it was ever owed yet when the smoke clears, a stolen name carries zero weight. You can't conjure real worth out of hollow air.",
         "colors": {
           "border": "",
           "dotFg": "#df3649",
@@ -376,7 +376,8 @@
           "nextBg": "#2b2b2b",
           "closeFg": "",
           "title": "#df3649"
-        }
+        },
+        "buttons": []
       },
       {
         "id": "1c3l20",
