@@ -2123,15 +2123,226 @@
     syncShopPreviewBtns();
   }
 
+  function collectShopItemOptions() {
+    var out = [];
+    function scanPage(pg, pageId, fallbackTitle) {
+      if (!pg || !Array.isArray(pg.items)) return;
+      var pgTitle = (pg.title || '').trim() || fallbackTitle;
+      pg.items.forEach(function (it, idx) {
+        if (!it) return;
+        var itemId = it.id || ('idx-' + idx);
+        out.push({
+          key: pageId + '::' + itemId,
+          pageId: pageId,
+          itemId: it.id || '',
+          itemIndex: idx,
+          label: pgTitle + ' — ' + ((it.title || '').trim() || ('Item ' + (idx + 1)))
+        });
+      });
+    }
+    scanPage(S && S.shop, 'shop', 'The Shop');
+    (Array.isArray(S && S.customPages) ? S.customPages : []).forEach(function (pg, idx) {
+      if (pg && pg.id) scanPage(pg, pg.id, 'Page ' + (idx + 2));
+    });
+    return out;
+  }
+
+  function resolveShopItemTarget(b) {
+    if (!b || typeof b !== 'object') return null;
+    var key = String(b.shopItemKey || '').trim();
+    var pageId = String(b.shopPageId || '').trim();
+    var itemId = String(b.shopItemId || '').trim();
+    var rawUrl = String(b.url || '').trim();
+    if (!itemId && /^#shop-item:([a-z0-9_-]+)/i.test(rawUrl)) {
+      itemId = rawUrl.replace(/^#shop-item:/i, '').trim();
+      pageId = pageId || 'shop';
+    }
+    if (key && key.indexOf('::') > 0) {
+      var parts = key.split('::');
+      if (!pageId) pageId = parts[0];
+      if (!itemId) itemId = parts[1];
+    }
+    var pages = [{ id: 'shop', cfg: (S && S.shop) || DEFAULT.shop }].concat(
+      (Array.isArray(S && S.customPages) ? S.customPages : []).map(function (pg) { return { id: pg.id, cfg: pg }; })
+    );
+    var ordered = pageId
+      ? pages.filter(function (p) { return p.id === pageId; }).concat(pages.filter(function (p) { return p.id !== pageId; }))
+      : pages;
+
+    for (var i = 0; i < ordered.length; i++) {
+      var pg = ordered[i].cfg;
+      var items = (pg && Array.isArray(pg.items)) ? pg.items : [];
+      if (!items.length) continue;
+      if (itemId) {
+        for (var j = 0; j < items.length; j++) {
+          if (items[j] && items[j].id === itemId) return { pageId: ordered[i].id, pageCfg: pg, item: items[j] };
+        }
+        var idxM = itemId.match(/^idx-(\d+)$/);
+        if (idxM && items[Number(idxM[1])]) {
+          return { pageId: ordered[i].id, pageCfg: pg, item: items[Number(idxM[1])] };
+        }
+      }
+    }
+    if (ordered[0] && ordered[0].cfg && Array.isArray(ordered[0].cfg.items) && ordered[0].cfg.items[0]) {
+      return { pageId: ordered[0].id, pageCfg: ordered[0].cfg, item: ordered[0].cfg.items[0] };
+    }
+    return null;
+  }
+
+  function inferActionFromUrl(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return 'link';
+    var low = s.toLowerCase();
+    if (low === '#shop') return 'shop';
+    if (low === '#network') return 'network';
+    if (low === '#work') return 'work';
+    if (low === '#choose' || low === '#home' || low === '#main') return 'choose';
+    if (/^#shop-item:/i.test(s)) return 'shopItem';
+    if (/^#page-[a-z0-9_-]+$/i.test(s)) return 'page';
+    return 'link';
+  }
+
+  function projectButtonsOf(pr) {
+    if (!pr || typeof pr !== 'object') return [];
+    var out = [];
+    var legacyUrl = String(pr.url || '').trim();
+    if (legacyUrl) {
+      var legacyAct = inferActionFromUrl(legacyUrl);
+      var legacyEntry = {
+        id: 'project-url',
+        label: String(pr.urlLabel || '').trim() || 'Visit',
+        action: legacyAct,
+        url: legacyUrl,
+        showOutside: !!pr.urlOutside,
+        outsidePos: pr.urlOutsidePos || 'below-text',
+        modalPos: pr.urlModalPos || 'above-nav',
+        align: pr.urlAlign || 'left',
+        offsetX: Number(pr.urlOffsetX) || 0,
+        offsetY: Number(pr.urlOffsetY) || 0,
+        openTarget: pr.urlOpenTarget || 'newtab',
+        style: pr.urlStyle || 'accent'
+      };
+      if (legacyAct === 'page') legacyEntry.pageId = legacyUrl.slice(1);
+      if (legacyAct === 'shopItem') legacyEntry.shopItemId = legacyUrl.replace(/^#shop-item:/i, '').trim();
+      out.push(legacyEntry);
+    }
+    (Array.isArray(pr.buttons) ? pr.buttons : []).forEach(function (b) {
+      if (!b || typeof b !== 'object') return;
+      var rawAct = b.action || inferActionFromUrl(b.url);
+      var hasUrl = !!String(b.url || '').trim();
+      var hasLbl = !!String(b.label || '').trim();
+      if (rawAct === 'link' && !hasUrl && !hasLbl) return;
+      var copy = {
+        id: b.id || '',
+        label: String(b.label || '').trim() || (rawAct === 'link' ? 'Visit' : 'Open'),
+        action: rawAct,
+        url: String(b.url || '').trim(),
+        pageId: b.pageId || (rawAct === 'page' && /^#page-/i.test(b.url || '') ? String(b.url).slice(1) : ''),
+        shopItemKey: b.shopItemKey || '',
+        shopPageId: b.shopPageId || '',
+        shopItemId: b.shopItemId || '',
+        showOutside: !!b.showOutside,
+        outsidePos: b.outsidePos || 'below-text',
+        modalPos: b.modalPos || 'above-nav',
+        align: b.align || 'left',
+        offsetX: Number(b.offsetX) || 0,
+        offsetY: Number(b.offsetY) || 0,
+        openTarget: b.openTarget || 'newtab',
+        dir: b.dir || '',
+        style: (b.style === 'solid' || b.style === 'outline') ? b.style : 'accent',
+        bg: b.bg || '',
+        fg: b.fg || '',
+        border: b.border || '',
+        cursorOn: !!b.cursorOn,
+        cursorText: b.cursorText || '',
+        cursorStyle: b.cursorStyle || 'invert'
+      };
+      out.push(copy);
+    });
+    return out;
+  }
+
+  function actionButtonHref(b) {
+    if (!b) return '#';
+    var action = b.action || inferActionFromUrl(b.url);
+    if (action === 'shopItem') {
+      var target = resolveShopItemTarget(b);
+      return '#' + ((target && target.pageId) || b.shopPageId || 'shop');
+    }
+    if (action === 'page') {
+      var pid = b.pageId || (S.customPages && S.customPages[0] && S.customPages[0].id);
+      return pid ? ('#' + pid) : '#';
+    }
+    if (action === 'choose') return '#';
+    if (action === 'shop' || action === 'work' || action === 'network') return '#' + action;
+    return safeUrl(b.url || '#');
+  }
+
+  function navigateButtonRedirect(b, opts) {
+    opts = opts || {};
+    var action = (b && b.action) || inferActionFromUrl(b && b.url);
+    var dir = (b && (b.dir || b.anim)) || (S.shop && S.shop.transitionDir) || 'up';
+
+    function runNav() {
+      if (action === 'shopItem') {
+        var target = resolveShopItemTarget(b);
+        if (!target) {
+          if (window.__testlabsGo) window.__testlabsGo('shop', { dir: dir });
+          return;
+        }
+        var curView = window.__testlabsCurrentView ? window.__testlabsCurrentView() : '';
+        var needSlide = curView !== target.pageId;
+        if (window.__testlabsGo) window.__testlabsGo(target.pageId, { dir: dir });
+        if (target.item) {
+          setTimeout(function () {
+            openShopModal(target.item, target.pageCfg);
+          }, needSlide ? 260 : 0);
+        }
+        return;
+      }
+      if (action === 'page') {
+        var pid = (b && b.pageId) || (S.customPages && S.customPages[0] && S.customPages[0].id);
+        if (pid && window.__testlabsGo) window.__testlabsGo(pid, { dir: dir });
+        return;
+      }
+      if (action === 'shop' || action === 'work' || action === 'network' || action === 'choose') {
+        if (window.__testlabsGo) window.__testlabsGo(action, { dir: dir });
+      }
+    }
+
+    if (opts.fromModal) {
+      if (ptInst && ptInst.isOpen()) {
+        ptInst.close().then(function () {
+          openIdx = -1;
+          runNav();
+        });
+        return;
+      }
+      if (openIdx >= 0) {
+        closeDetail();
+        openIdx = -1;
+      }
+    }
+    runNav();
+  }
+
   function wireActionButton(el, b, ctxLD) {
     var LD = ctxLD || S.landing || DEFAULT.landing;
-    var action = b.action || (b.url === '#shop' ? 'shop' : 'link');
+    var action = b.action || (b.url === '#shop' ? 'shop' : inferActionFromUrl(b.url));
     var dir = b.dir || b.anim || (S.shop && S.shop.transitionDir) || 'up';
     if (!editing && ldFlag(LD, 'customCursor', true) && b.cursorOn) {
       el.setAttribute('data-cursor', b.cursorStyle || 'invert');
       el.setAttribute('data-cursor-label', b.cursorText || LD.cursorLabel || 'SHOP');
     }
     if (editing) return;
+
+    if (action === 'shopItem') {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        navigateButtonRedirect(b, { fromModal: false });
+      });
+      return;
+    }
 
     if (action === 'page') {
       el.addEventListener('click', function (e) {
@@ -2374,13 +2585,10 @@
     var LDw = S.landing || DEFAULT.landing;
     (WP.buttons || []).forEach(function (bt, bi) {
       if (!bt || (!bt.label && !editing)) return;
-      var bel = h('a', { class: 'btn' + (bt.style === 'main' ? ' main' : ''), href: safeUrl(bt.url || '#'), text: bt.label || 'Button' });
+      var href = actionButtonHref(bt);
+      var bel = h('a', { class: 'btn' + (bt.style === 'main' ? ' main' : ''), href: href, text: bt.label || 'Button' });
       paintBtn(bel, bt);
-      if (/^https?:/i.test(safeUrl(bt.url || ''))) { bel.target = '_blank'; bel.rel = 'noopener noreferrer'; }
-      if (ldFlag(LDw, 'customCursor', true) && bt.cursorOn) {
-        bel.setAttribute('data-cursor', bt.cursorStyle || 'invert');
-        bel.setAttribute('data-cursor-label', bt.cursorText || LDw.cursorLabel || 'HIRE');
-      }
+      wireActionButton(bel, bt, LDw);
       foot.appendChild(wrap('workBtn', bi, 'Button: ' + short(bt.label, 16), bel));
     });
 
@@ -2870,6 +3078,13 @@
       card.style.borderColor = cardBorder;
       media.style.borderBottomColor = cardBorder;
     }
+    if (hv(pc.actionBg)) {
+      card.style.setProperty('--pt-action-bg', pc.actionBg);
+      if (!hv(pc.actionFg)) card.style.setProperty('--pt-action-fg', onColor(pc.actionBg));
+    }
+    if (hv(pc.actionFg)) card.style.setProperty('--pt-action-fg', pc.actionFg);
+    if (hv(pc.actionBorder)) card.style.setProperty('--pt-action-border', pc.actionBorder);
+
     if (!editing && openIdx === i) card.classList.add('picked');
     card.style.setProperty('--pi', i);
     if (!editing) {
@@ -2877,26 +3092,105 @@
       card.setAttribute('tabindex', '0');
       card.addEventListener('click', function () { openProject(i, card); });
       card.addEventListener('keydown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.project-card-btn')) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProject(i, card); }
       });
       if (openIdx === i) card.classList.add('open');
     }
-    if (it.title || it.meta) {
-      var ttl = h('span', { class: 'project-title' });
-      var titleColor = pc.cardTitleFg || pc.title || pc.titleFg || pc.cardFg;
-      if (hv(titleColor)) ttl.style.color = titleColor;
-      (it.title || '').split('').forEach(function (ch, k) {
-        var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
-        gi.style.setProperty('--i', k);
-        ttl.appendChild(gi);
-      });
+
+    var outBtns = projectButtonsOf(it).filter(function (b) { return !!b.showOutside; });
+    function buildOutsideCardBtn(b) {
+      var LDc = S.landing || DEFAULT.landing;
+      var act = b.action || 'link';
+      var stCls = 'project-card-btn is-' + ((b.style === 'solid' || b.style === 'outline') ? b.style : 'accent');
+      var elBtn;
+      if (act === 'link') {
+        var href = safeUrl(b.url || '#');
+        elBtn = h('a', { class: stCls, href: href, text: b.label || 'Visit' });
+        if (b.openTarget !== 'same' && /^https?:/i.test(href)) {
+          elBtn.target = '_blank';
+          elBtn.rel = 'noopener noreferrer';
+        }
+        elBtn.addEventListener('click', function (e) {
+          if (editing) { e.preventDefault(); return; }
+          e.stopPropagation();
+          if (href === '#') e.preventDefault();
+        });
+      } else {
+        elBtn = h('button', { class: stCls, type: 'button', text: b.label || 'Open' });
+        elBtn.addEventListener('click', function (e) {
+          if (editing) return;
+          e.stopPropagation();
+          navigateButtonRedirect(b, { fromModal: false });
+        });
+      }
+      if (hv(b.bg)) elBtn.style.background = b.bg;
+      if (hv(b.fg)) elBtn.style.color = b.fg;
+      if (hv(b.border)) elBtn.style.borderColor = b.border;
+      var ox = Math.max(-160, Math.min(160, Number(b.offsetX) || 0));
+      var oy = Math.max(-120, Math.min(120, Number(b.offsetY) || 0));
+      if (ox) elBtn.style.setProperty('--btn-ox', ox + 'px');
+      if (oy) elBtn.style.setProperty('--btn-oy', oy + 'px');
+      if (!editing && ldFlag(LDc, 'customCursor', true) && b.cursorOn) {
+        elBtn.setAttribute('data-cursor', b.cursorStyle || 'invert');
+        elBtn.setAttribute('data-cursor-label', b.cursorText || b.label || 'GO');
+      }
+      return elBtn;
+    }
+
+    var outGroups = { 'below-text': [], 'above-text': [], 'beside-text': [], 'on-media-bl': [], 'on-media-br': [] };
+    outBtns.forEach(function (b) {
+      var op = b.outsidePos;
+      if (!Object.prototype.hasOwnProperty.call(outGroups, op)) op = 'below-text';
+      outGroups[op].push(b);
+    });
+    if (outGroups['on-media-bl'].length) {
+      var mBl = h('span', { class: 'project-card-media-btns is-bl' });
+      outGroups['on-media-bl'].forEach(function (b) { mBl.appendChild(buildOutsideCardBtn(b)); });
+      media.appendChild(mBl);
+    }
+    if (outGroups['on-media-br'].length) {
+      var mBr = h('span', { class: 'project-card-media-btns is-br' });
+      outGroups['on-media-br'].forEach(function (b) { mBr.appendChild(buildOutsideCardBtn(b)); });
+      media.appendChild(mBr);
+    }
+
+    var bodyBtnCount = outGroups['above-text'].length + outGroups['beside-text'].length + outGroups['below-text'].length;
+    if (it.title || it.meta || bodyBtnCount) {
+      var ttl = null;
+      if (it.title || it.meta) {
+        ttl = h('span', { class: 'project-title' });
+        var titleColor = pc.cardTitleFg || pc.title || pc.titleFg || pc.cardFg;
+        if (hv(titleColor)) ttl.style.color = titleColor;
+        (it.title || '').split('').forEach(function (ch, k) {
+          var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
+          gi.style.setProperty('--i', k);
+          ttl.appendChild(gi);
+        });
+      }
       var metaEl = null;
       if (it.meta) {
         metaEl = h('span', { class: 'project-meta', text: it.meta });
         var metaColor = pc.cardMetaFg || pc.meta || pc.metaFg;
         if (hv(metaColor)) metaEl.style.color = metaColor;
       }
-      card.appendChild(h('span', { class: 'project-body' }, ttl, metaEl));
+      function makeOutBox(arr, slotName) {
+        if (!arr.length) return null;
+        var box = h('span', { class: 'project-card-btns is-' + slotName });
+        var al = arr[0] && (arr[0].align === 'center' || arr[0].align === 'right') ? arr[0].align : 'left';
+        box.setAttribute('data-align', al);
+        arr.forEach(function (b) { box.appendChild(buildOutsideCardBtn(b)); });
+        return box;
+      }
+      var bodySpan = h('span', {
+        class: 'project-body' + (outGroups['beside-text'].length ? ' has-side-btns' : '')
+      },
+        makeOutBox(outGroups['above-text'], 'above-text'),
+        ttl,
+        metaEl,
+        makeOutBox(outGroups['beside-text'], 'beside-text'),
+        makeOutBox(outGroups['below-text'], 'below-text'));
+      card.appendChild(bodySpan);
     }
     return wrap('project', i, 'Project ' + (i + 1), card);
   }
@@ -2953,6 +3247,13 @@
         videoEmbed: !!topEmb,
         videoAspect: p.video ? extractMediaAspect({ src: p.video, aspect: p.videoAspect }) : 0,
         description: p.description || '',
+        url: p.url || '',
+        urlLabel: p.urlLabel || '',
+        urlModalPos: p.urlModalPos || 'above-nav',
+        urlAlign: p.urlAlign || 'left',
+        urlOffsetX: Number(p.urlOffsetX) || 0,
+        urlOffsetY: Number(p.urlOffsetY) || 0,
+        buttons: projectButtonsOf(p),
         colors: p.colors ? clone(p.colors) : {},
         gallery: (Array.isArray(p.media) ? p.media : []).filter(function (m) {
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
@@ -2997,7 +3298,24 @@
         maxWidth: 760,
         duration: 460,
         /* lets 'Next' find the card for any project, however many there are */
-        cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); }
+        cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); },
+        onAction: function (btn, _proj, ev) {
+          if (editing) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            toast('Click the eye icon to preview, or exit editing to follow buttons.');
+            return false;
+          }
+          var act = (btn && btn.action) || 'link';
+          if (act !== 'link') {
+            navigateButtonRedirect(btn, { fromModal: true });
+            return false;
+          }
+          var safe = safeUrl((btn && btn.url) || '#');
+          if (safe === '#') {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            return false;
+          }
+        }
       });
       if (!ptEventsBound) {
         ptEventsBound = true;
@@ -3146,10 +3464,30 @@
 
     if (it.description) d.appendChild(h('p', { class: 'pdetail-desc', text: it.description }));
 
-    if (it.url) {
-      d.appendChild(h('a', {
-        class: 'btn main pdetail-link', href: safeUrl(it.url), target: '_blank', rel: 'noopener noreferrer', text: 'Visit'
-      }));
+    var detailBtns = projectButtonsOf(it);
+    if (detailBtns.length) {
+      var actsRow = h('div', { class: 'pdetail-actions' });
+      detailBtns.forEach(function (b) {
+        var act = b.action || 'link';
+        var stCls = 'btn pdetail-link' + (b.style === 'accent' ? ' main' : '');
+        var elBtn;
+        if (act === 'link') {
+          var href = safeUrl(b.url || '#');
+          elBtn = h('a', { class: stCls, href: href, text: b.label || 'Visit' });
+          if (b.openTarget !== 'same' && /^https?:/i.test(href)) {
+            elBtn.target = '_blank';
+            elBtn.rel = 'noopener noreferrer';
+          }
+          elBtn.addEventListener('click', function (e) { if (editing || href === '#') e.preventDefault(); });
+        } else {
+          elBtn = h('button', { class: stCls, type: 'button', text: b.label || 'Open', onclick: function () {
+            if (!editing) navigateButtonRedirect(b, { fromModal: true });
+          } });
+        }
+        paintBtn(elBtn, b);
+        actsRow.appendChild(elBtn);
+      });
+      d.appendChild(actsRow);
     }
 
     return d;
@@ -4958,11 +5296,62 @@
     if (t === 'workBtn') {
       var wb = S.workPage.buttons[i];
       if (!wb) return [];
+      var wbAct = wb.action || inferActionFromUrl(wb.url);
       return [
         { n: 'Button', f: function (body) {
           section(body, 'Content');
           body.appendChild(fText('Text on the button', wb.label, function (v) { wb.label = v; chg(); }, { ph: 'Contact me' }));
-          body.appendChild(fText('Link (website, email or phone)', wb.url, function (v) { wb.url = v; chg(); }, { url: true, ph: 'https://…' }));
+          body.appendChild(fSelect('Where it goes', [
+            ['link', 'Website link (external URL)'],
+            ['shopItem', 'Specific Shop item'],
+            ['shop', 'The Shop tab'],
+            ['network', 'Network tab'],
+            ['choose', 'Main screen'],
+            ['page', 'Custom Page']
+          ], wbAct, function (v) {
+            wb.action = v;
+            if (v === 'shopItem' && !wb.shopItemKey) {
+              var opts = collectShopItemOptions();
+              if (opts.length) {
+                wb.shopItemKey = opts[0].key;
+                wb.shopPageId = opts[0].pageId;
+                wb.shopItemId = opts[0].itemId;
+              }
+            }
+            if (v === 'page' && !findCustomPage(wb.pageId) && Array.isArray(S.customPages) && S.customPages.length) {
+              wb.pageId = S.customPages[0].id;
+            }
+            chg(); renderInspector();
+          }));
+          if (wbAct === 'link') {
+            body.appendChild(fText('Link (website, email or phone)', wb.url, function (v) { wb.url = v; chg(); }, { url: true, ph: 'https://…' }));
+            body.appendChild(fSeg('Open link in', [['newtab', 'New tab'], ['same', 'Same tab']], wb.openTarget || 'newtab', function (v) {
+              wb.openTarget = v; chg();
+            }));
+          } else if (wbAct === 'shopItem') {
+            var wbShopOpts = collectShopItemOptions();
+            if (wbShopOpts.length) {
+              var curWbKey = wb.shopItemKey || ((wb.shopPageId || 'shop') + '::' + (wb.shopItemId || ''));
+              if (!wbShopOpts.some(function (o) { return o.key === curWbKey; })) curWbKey = wbShopOpts[0].key;
+              body.appendChild(fSelect('Shop / page item', wbShopOpts.map(function (o) { return [o.key, o.label]; }), curWbKey, function (v) {
+                var picked = wbShopOpts.filter(function (o) { return o.key === v; })[0];
+                wb.shopItemKey = v;
+                if (picked) { wb.shopPageId = picked.pageId; wb.shopItemId = picked.itemId; }
+                chg();
+              }));
+            } else {
+              body.appendChild(h('p', { class: 'note', text: 'No Shop items found yet. Add an item in The Shop first.' }));
+            }
+          } else if (wbAct === 'page') {
+            var wbPgs = Array.isArray(S.customPages) ? S.customPages : [];
+            if (wbPgs.length) {
+              body.appendChild(fSelect('Custom page', wbPgs.map(function (pg) { return [pg.id, pg.title || pg.id]; }), wb.pageId || wbPgs[0].id, function (v) {
+                wb.pageId = v; chg();
+              }));
+            } else {
+              body.appendChild(h('p', { class: 'note', text: 'No custom pages yet — create one with + Page above.' }));
+            }
+          }
           section(body, 'Cursor');
           body.appendChild(fSwitch('Custom cursor on this button', !!wb.cursorOn, function (v) { wb.cursorOn = v; chg(); renderInspector(); }));
           body.appendChild(fText('Cursor text', wb.cursorText, function (v) { wb.cursorText = v; chg(); }, { ph: 'HIRE' }));
@@ -4980,6 +5369,7 @@
     if (t === 'project') {
       var pr = ensureProjects().items[i];
       if (!pr) return [];
+      if (!Array.isArray(pr.buttons)) pr.buttons = [];
       return [
         { n: 'Media', f: function (body) {
           section(body, 'Video');
@@ -5063,7 +5453,186 @@
           body.appendChild(fText('Title (Main text)', pr.title, function (v) { pr.title = v; chg(); }, { ph: 'Project name' }));
           body.appendChild(fText('Small line', pr.meta, function (v) { pr.meta = v; chg(); }, { ph: '2025 · 3D' }));
           body.appendChild(fArea('Description (Body text)', pr.description, function (v) { pr.description = v; chg(); }, 5));
-          body.appendChild(fText('Link (optional)', pr.url, function (v) { pr.url = v; chg(); }, { url: true, ph: 'https://…' }));
+
+          section(body, 'Buttons');
+          var MODAL_POS_OPTS = [
+            ['above-nav', 'Above Close / Next'],
+            ['in-nav-mid', 'Between Close & Next'],
+            ['beside-text', 'Next to text (right side)'],
+            ['above-text', 'Above title (below small line)'],
+            ['top-head', 'Top row (next to small line)'],
+            ['below-nav', 'Below Close / Next']
+          ];
+          var OUTSIDE_POS_OPTS = [
+            ['below-text', 'Below card text'],
+            ['above-text', 'Above card title'],
+            ['beside-text', 'Right of card text'],
+            ['on-media-bl', 'On image (bottom-left)'],
+            ['on-media-br', 'On image (bottom-right)']
+          ];
+
+          body.appendChild(fText('Link (optional)', pr.url, function (v) { pr.url = v; chg(); }, { url: true, ph: 'https://… or #shop' }));
+          body.appendChild(fText('Link button text', pr.urlLabel, function (v) { pr.urlLabel = v; chg(); }, { ph: 'Visit' }));
+          body.appendChild(fSwitch('Show this link on outside card too (off = inside only)', !!pr.urlOutside, function (v) {
+            pr.urlOutside = v; chg(); renderInspector();
+          }));
+          if ((pr.url || '').trim()) {
+            var legacyBox = h('div', { class: 'colorf' });
+            legacyBox.appendChild(h('div', { class: 'chead' }, h('span', { text: 'Link placement' })));
+            legacyBox.appendChild(fSelect('Position (when open)', MODAL_POS_OPTS, pr.urlModalPos || 'above-nav', function (v) {
+              pr.urlModalPos = v;
+              if (v === 'in-nav-mid' && (!pr.urlAlign || pr.urlAlign === 'left')) {
+                pr.urlAlign = 'center';
+                chg(); renderInspector();
+                return;
+              }
+              chg();
+            }));
+            if (pr.urlOutside) {
+              legacyBox.appendChild(fSelect('Outside card position', OUTSIDE_POS_OPTS, pr.urlOutsidePos || 'below-text', function (v) {
+                pr.urlOutsidePos = v; chg();
+              }));
+            }
+            legacyBox.appendChild(fSeg('Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], pr.urlAlign || 'left', function (v) {
+              pr.urlAlign = v; chg();
+            }));
+            legacyBox.appendChild(fRange('Horizontal move (X)', -160, 160, 4, function () { return Number(pr.urlOffsetX) || 0; }, function (v) { pr.urlOffsetX = v; }, 'px'));
+            legacyBox.appendChild(fRange('Vertical move (Y)', -120, 120, 4, function () { return Number(pr.urlOffsetY) || 0; }, function (v) { pr.urlOffsetY = v; }, 'px'));
+            legacyBox.appendChild(sb('Reset move (0, 0)', function () { pr.urlOffsetX = 0; pr.urlOffsetY = 0; chg(); renderInspector(); }));
+            body.appendChild(legacyBox);
+          }
+
+          var shopItemOpts = collectShopItemOptions();
+          if (!pr.buttons.length) {
+            body.appendChild(h('p', { class: 'note', text: 'Add extra project buttons below. Place any button anywhere (between Close & Next, next to text, or custom X/Y), link it anywhere, and toggle inside-only or outside visibility.' }));
+          }
+          pr.buttons.forEach(function (b, k) {
+            var bAct = b.action || inferActionFromUrl(b.url);
+            var box = h('div', { class: 'colorf' });
+            box.appendChild(h('div', { class: 'chead' },
+              h('span', { text: (b.label || ('Button ' + (k + 1))) + (b.showOutside ? ' · Inside & Outside' : ' · Inside only') }),
+              h('div', { class: 'row', style: 'gap:4px' },
+                h('button', { class: 'ib', type: 'button', 'aria-label': 'Move button up', onclick: function () { if (k > 0) { var x = pr.buttons[k - 1]; pr.buttons[k - 1] = pr.buttons[k]; pr.buttons[k] = x; chg(); renderInspector(); } } }, icon('up', 15)),
+                h('button', { class: 'ib', type: 'button', 'aria-label': 'Move button down', onclick: function () { if (k < pr.buttons.length - 1) { var x = pr.buttons[k + 1]; pr.buttons[k + 1] = pr.buttons[k]; pr.buttons[k] = x; chg(); renderInspector(); } } }, icon('down', 15)),
+                h('button', { class: 'ib', type: 'button', 'aria-label': 'Duplicate button', onclick: function () { var c = clone(b); c.id = uid(); pr.buttons.splice(k + 1, 0, c); chg(); renderInspector(); } }, icon('copy', 15)),
+                h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete button', onclick: function () { pr.buttons.splice(k, 1); chg(); renderInspector(); } }, icon('trash', 15))
+              )));
+            box.appendChild(fSwitch('Show on outside card too (off = inside only)', !!b.showOutside, function (v) {
+              b.showOutside = v; chg(); renderInspector();
+            }));
+            box.appendChild(fText('Button text', b.label, function (v) { b.label = v; chg(); }, { ph: 'Open / Buy' }));
+            box.appendChild(fSelect('Where it goes', [
+              ['link', 'Website link (external URL)'],
+              ['shopItem', 'Specific Shop item'],
+              ['shop', 'The Shop tab'],
+              ['network', 'Network tab'],
+              ['choose', 'Main screen'],
+              ['work', 'Work tab'],
+              ['page', 'Custom Page']
+            ], bAct, function (v) {
+              b.action = v;
+              if (v === 'shopItem' && shopItemOpts.length) {
+                var picked0 = shopItemOpts[0];
+                if (!b.shopItemKey) {
+                  b.shopItemKey = picked0.key;
+                  b.shopPageId = picked0.pageId;
+                  b.shopItemId = picked0.itemId;
+                }
+                if (!b.label || b.label === 'Open' || b.label === 'Button') b.label = 'View in Shop';
+              }
+              if (v === 'page' && !findCustomPage(b.pageId) && Array.isArray(S.customPages) && S.customPages.length) {
+                b.pageId = S.customPages[0].id;
+              }
+              chg(); renderInspector();
+            }));
+
+            if (bAct === 'link') {
+              box.appendChild(fText('Link URL', b.url, function (v) { b.url = v; chg(); }, { url: true, ph: 'https://…' }));
+              box.appendChild(fSeg('Open link in', [['newtab', 'New tab'], ['same', 'Same tab']], b.openTarget || 'newtab', function (v) {
+                b.openTarget = v; chg();
+              }));
+            } else if (bAct === 'shopItem') {
+              if (shopItemOpts.length) {
+                var selKey = b.shopItemKey || ((b.shopPageId || 'shop') + '::' + (b.shopItemId || ''));
+                if (!shopItemOpts.some(function (o) { return o.key === selKey; })) {
+                  selKey = shopItemOpts[0].key;
+                  b.shopItemKey = selKey;
+                  b.shopPageId = shopItemOpts[0].pageId;
+                  b.shopItemId = shopItemOpts[0].itemId;
+                }
+                box.appendChild(fSelect('Shop / page item', shopItemOpts.map(function (o) { return [o.key, o.label]; }), selKey, function (v) {
+                  var picked = shopItemOpts.filter(function (o) { return o.key === v; })[0];
+                  b.shopItemKey = v;
+                  if (picked) { b.shopPageId = picked.pageId; b.shopItemId = picked.itemId; }
+                  chg();
+                }));
+              } else {
+                box.appendChild(h('p', { class: 'note', text: 'No Shop items found yet. Add an item in The Shop first.' }));
+              }
+            } else if (bAct === 'page') {
+              var prPgs = Array.isArray(S.customPages) ? S.customPages : [];
+              if (prPgs.length) {
+                box.appendChild(fSelect('Custom page', prPgs.map(function (pg) { return [pg.id, pg.title || pg.id]; }), b.pageId || prPgs[0].id, function (v) {
+                  b.pageId = v; chg();
+                }));
+              } else {
+                box.appendChild(h('p', { class: 'note', text: 'No custom pages yet — create one with + Page above.' }));
+              }
+            }
+
+            box.appendChild(fSelect('Position (when open)', MODAL_POS_OPTS, b.modalPos || 'above-nav', function (v) {
+              b.modalPos = v;
+              if (v === 'in-nav-mid' && (!b.align || b.align === 'left')) {
+                b.align = 'center';
+                chg(); renderInspector();
+                return;
+              }
+              chg();
+            }));
+            if (b.showOutside) {
+              box.appendChild(fSelect('Outside card position', OUTSIDE_POS_OPTS, b.outsidePos || 'below-text', function (v) {
+                b.outsidePos = v; chg();
+              }));
+            }
+            box.appendChild(fSeg('Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], b.align || 'left', function (v) {
+              b.align = v; chg();
+            }));
+            box.appendChild(fRange('Horizontal move (X)', -160, 160, 4, function () { return Number(b.offsetX) || 0; }, function (v) { b.offsetX = v; }, 'px'));
+            box.appendChild(fRange('Vertical move (Y)', -120, 120, 4, function () { return Number(b.offsetY) || 0; }, function (v) { b.offsetY = v; }, 'px'));
+            box.appendChild(sb('Reset move (0, 0)', function () { b.offsetX = 0; b.offsetY = 0; chg(); renderInspector(); }));
+
+            box.appendChild(fSeg('Style', [['accent', 'Accent'], ['solid', 'White'], ['outline', 'Outline']], b.style || 'accent', function (v) {
+              b.style = v; chg();
+            }));
+            box.appendChild(fColor('Fill (optional)', function () { return b.bg; }, function (v) { b.bg = v; }, BTN_SWATCHES));
+            box.appendChild(fColor('Text (optional)', function () { return b.fg; }, function (v) { b.fg = v; }, BTN_SWATCHES));
+            box.appendChild(fColor('Border (optional)', function () { return b.border; }, function (v) { b.border = v; }, BTN_SWATCHES));
+            body.appendChild(box);
+          });
+          body.appendChild(sb('+ Add button', function () {
+            var nextOpt = shopItemOpts[0];
+            pr.buttons.push({
+              id: uid(),
+              label: 'Open',
+              showOutside: false,
+              outsidePos: 'below-text',
+              modalPos: 'above-nav',
+              align: 'left',
+              offsetX: 0,
+              offsetY: 0,
+              action: 'link',
+              url: '',
+              openTarget: 'newtab',
+              shopItemKey: nextOpt ? nextOpt.key : '',
+              shopPageId: nextOpt ? nextOpt.pageId : 'shop',
+              shopItemId: nextOpt ? nextOpt.itemId : '',
+              style: 'accent',
+              bg: '', fg: '', border: ''
+            });
+            chg();
+            renderInspector();
+          }, 'primary'));
+
           arrange(body, ensureProjects().items, i, 'project');
           body.appendChild(h('p', { class: 'note', text: 'Tap the work screen title to change the card width and the screen colours.' }));
         } },
@@ -5104,6 +5673,11 @@
           body.appendChild(fColor('Next — fill', function () { return c.nextBg; }, function (v) { c.nextBg = v; }));
           body.appendChild(fColor('Next — text', function () { return c.nextFg; }, function (v) { c.nextFg = v; }));
           body.appendChild(fColor('Next — border', function () { return c.nextBorder; }, function (v) { c.nextBorder = v; }));
+
+          section(body, 'Project buttons (Action / Link)');
+          body.appendChild(fColor('Button — fill', function () { return c.actionBg; }, function (v) { c.actionBg = v; }, BTN_SWATCHES));
+          body.appendChild(fColor('Button — text', function () { return c.actionFg; }, function (v) { c.actionFg = v; }, BTN_SWATCHES));
+          body.appendChild(fColor('Button — border', function () { return c.actionBorder; }, function (v) { c.actionBorder = v; }, BTN_SWATCHES));
 
           section(body, 'Left & Right media buttons');
           body.appendChild(fSwitch('Customize Left & Right separately', !!c.separateArrows, function (v) {
@@ -5160,6 +5734,7 @@
     }
     body.appendChild(fSelect('Action', [
       ['shop', 'Open Shop'],
+      ['shopItem', 'Open Specific Shop Item'],
       ['page', 'Open Custom Page'],
       ['work', 'Open Work'],
       ['network', 'Open Network'],
@@ -5167,6 +5742,14 @@
       ['link', 'Open Link / Modal']
     ], act, function (v) {
       b.action = v;
+      if (v === 'shopItem' && !b.shopItemKey) {
+        var sOpts = collectShopItemOptions();
+        if (sOpts.length) {
+          b.shopItemKey = sOpts[0].key;
+          b.shopPageId = sOpts[0].pageId;
+          b.shopItemId = sOpts[0].itemId;
+        }
+      }
       if (v === 'page' && !findCustomPage(b.pageId)) {
         if (Array.isArray(S.customPages) && S.customPages.length) b.pageId = S.customPages[0].id;
         else b.pageId = createCustomPage(b.label || 'New Page').id;
@@ -5174,6 +5757,23 @@
       chg();
       renderInspector();
     }));
+
+    if (act === 'shopItem') {
+      section(body, 'Target product');
+      var actShopOpts = collectShopItemOptions();
+      if (actShopOpts.length) {
+        var curActKey = b.shopItemKey || ((b.shopPageId || 'shop') + '::' + (b.shopItemId || ''));
+        if (!actShopOpts.some(function (o) { return o.key === curActKey; })) curActKey = actShopOpts[0].key;
+        body.appendChild(fSelect('Shop / page item', actShopOpts.map(function (o) { return [o.key, o.label]; }), curActKey, function (v) {
+          var picked = actShopOpts.filter(function (o) { return o.key === v; })[0];
+          b.shopItemKey = v;
+          if (picked) { b.shopPageId = picked.pageId; b.shopItemId = picked.itemId; }
+          chg();
+        }));
+      } else {
+        body.appendChild(h('p', { class: 'note', text: 'No Shop items found yet. Add an item in The Shop first.' }));
+      }
+    }
 
     if (act === 'page') {
       section(body, 'Target page');
@@ -5582,11 +6182,21 @@
         inspTabs.appendChild(b);
       });
     }
+    var inspKey = (sel ? (sel.type + ':' + (sel.index || 0) + ':' + (sel.pageId || '')) : 'page') + '|' + active;
+    var keepScroll = inspBody.__inspKey === inspKey;
+    var prevScrollTop = keepScroll ? inspBody.scrollTop : 0;
+    inspBody.__inspKey = inspKey;
     inspBody.textContent = '';
-    inspBody.scrollTop = 0;
     if (pageBtn) pageBtn.classList.toggle('on', !sel);
     syncSwitch();
     if (tabs[active]) tabs[active].f(inspBody);
+    if (window.smoothPage && window.smoothPage.bind) window.smoothPage.bind(inspBody);
+    var targetY = keepScroll ? prevScrollTop : 0;
+    inspBody.scrollTop = targetY;
+    if (inspBody.__lenis) {
+      inspBody.__lenis.resize();
+      inspBody.__lenis.scrollTo(targetY, { immediate: true, force: true });
+    }
   }
 
   /* ---------- pop-up sheets (connection, leave) ---------- */
@@ -5603,6 +6213,7 @@
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
     ui.appendChild(back);
     build(body, close);
+    if (window.smoothPage && window.smoothPage.bind) window.smoothPage.bind(body);
     return close;
   }
 
@@ -6055,6 +6666,7 @@
     insp.appendChild(inspTabs);
     insp.appendChild(inspBody);
     ui.appendChild(insp);
+    if (window.smoothPage && window.smoothPage.bind) window.smoothPage.bind(inspBody);
     if (window.ResizeObserver) {
       var roRaf = 0, lastH = -1;
       ro = new ResizeObserver(function () {

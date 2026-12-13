@@ -408,7 +408,8 @@ html.editing .ld-main { padding-top: 38px; }
 }
 .tabs button.on { color: var(--ui-fg); border-bottom-color: var(--ui-accent); }
 .insp-body {
-  overflow: auto; -webkit-overflow-scrolling: touch;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex; flex-direction: column; gap: 16px;
   padding: 16px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
 }
@@ -581,6 +582,7 @@ ol.note li { margin-bottom: 4px; }
 }
 .sheet-head .x { background: none; border: 0; color: var(--ui-fg); font: 600 1rem var(--ui-font); padding: 8px 4px; cursor: pointer; }
 .sheet-body {
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 14px;
   padding: 16px max(16px, env(safe-area-inset-right, 0px)) 18px max(16px, env(safe-area-inset-left, 0px));
 }
@@ -3220,4 +3222,173 @@ html[data-view="network"] .phone-edit-btn[data-corner="bottom-left"],
 html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
   bottom: calc(70px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ---------- Project card outside buttons & inside preview action buttons ---------- */
+.project-media { position: relative; }
+.project-card-media-btns {
+  position: absolute;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+}
+.project-card-media-btns.is-bl { left: 10px; justify-content: flex-start; }
+.project-card-media-btns.is-br { right: 10px; justify-content: flex-end; }
+
+.project-body.has-side-btns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+}
+.project-body.has-side-btns > .project-title { grid-column: 1; }
+.project-body.has-side-btns > .project-meta { grid-column: 1; }
+.project-body.has-side-btns > .project-card-btns.is-beside-text {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-top: 0;
+  justify-content: flex-end;
+}
+.project-body.has-side-btns > .project-card-btns:not(.is-beside-text) {
+  grid-column: 1 / -1;
+}
+
+.project-card-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.project-card-btns.is-above-text {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+.project-card-btns[data-align="center"] { justify-content: center; }
+.project-card-btns[data-align="right"] { justify-content: flex-end; }
+
+.project-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-caption, inherit);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transform: translate(var(--btn-ox, 0px), var(--btn-oy, 0px));
+  transition: transform .12s ease, opacity .15s ease, background .15s ease, color .15s ease;
+}
+.project-card-btn.is-accent {
+  background: var(--pt-action-bg, var(--accent, #df3649));
+  color: var(--pt-action-fg, #ffffff);
+  border-color: var(--pt-action-border, var(--pt-action-bg, var(--accent, #df3649)));
+}
+.project-card-btn.is-solid {
+  background: var(--pt-action-bg, var(--fg, #d9d9d9));
+  color: var(--pt-action-fg, var(--bg, #0e0e0e));
+  border-color: var(--pt-action-border, var(--pt-action-bg, var(--fg, #d9d9d9)));
+}
+.project-card-btn.is-outline {
+  background: var(--pt-action-bg, transparent);
+  color: var(--pt-action-fg, inherit);
+  border-color: var(--pt-action-border, currentColor);
+}
+.project-card-btn:hover { opacity: .88; }
+.project-card-btn:active {
+  transform: translate(calc(var(--btn-ox, 0px) + 2px), calc(var(--btn-oy, 0px) + 2px));
+}
+.project-card-btn:focus-visible { outline: 2px dashed currentColor; outline-offset: 3px; }
+
+.pv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 22px;
+}
+.pv-actions[data-align="center"] { justify-content: center; }
+.pv-actions[data-align="right"] { justify-content: flex-end; }
+.pv-actions.is-above-text { margin: 10px 0 6px; }
+.pv-actions.is-below-nav { margin: 16px 0 0; }
+.pv-actions.is-top-head { margin: 0 12px 0 auto; align-self: center; }
+.pv-actions.is-in-nav-mid { margin: 0 auto; align-self: center; }
+.pv-actions.is-in-nav-mid[data-align="left"] { margin: 0 auto 0 0; }
+.pv-actions.is-in-nav-mid[data-align="right"] { margin: 0 0 0 auto; }
+
+@media (min-width: 560px) {
+  .pv-body.has-side-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 20px;
+    align-items: start;
+  }
+  .pv-body.has-side-actions > .pv-head,
+  .pv-body.has-side-actions > .pv-actions:not(.is-beside-text),
+  .pv-body.has-side-actions > .pv-facts,
+  .pv-body.has-side-actions > .pv-nav {
+    grid-column: 1 / -1;
+  }
+  .pv-body.has-side-actions > .pv-title,
+  .pv-body.has-side-actions > .pv-desc {
+    grid-column: 1;
+  }
+  .pv-body.has-side-actions > .pv-actions.is-beside-text {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin: 2px 0 0;
+    justify-content: flex-end;
+    align-self: start;
+    max-width: 240px;
+  }
+  .pv-body.has-side-actions > .pv-actions.is-above-text ~ .pv-actions.is-beside-text {
+    grid-row: 3 / span 2;
+  }
+}
+
+.pv-nav { align-items: center; }
+.pv-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font-size: 16px;
+  padding: 8px 16px;
+  transform: translate(var(--btn-ox, 0px), var(--btn-oy, 0px));
+}
+.pv-actions.is-top-head .pv-action-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  box-shadow: 3px 3px 0 var(--pt-btn-sh, #000);
+}
+.pv-action-btn.is-accent {
+  background: var(--pt-action-bg, var(--accent, #df3649));
+  color: var(--pt-action-fg, #ffffff);
+  border-color: var(--pt-action-border, #000000);
+}
+.pv-action-btn.is-solid {
+  background: var(--pt-action-bg, #ffffff);
+  color: var(--pt-action-fg, #000000);
+  border-color: var(--pt-action-border, #000000);
+}
+.pv-action-btn.is-outline {
+  background: var(--pt-action-bg, transparent);
+  color: var(--pt-action-fg, var(--pt-title-color, var(--pt-ink, #ffffff)));
+  border-color: var(--pt-action-border, var(--pt-line, var(--pt-ink, #ffffff)));
+}
+.pdetail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+
 
