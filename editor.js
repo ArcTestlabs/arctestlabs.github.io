@@ -2217,6 +2217,7 @@
         outsidePos: pr.urlOutsidePos || 'below-text',
         modalPos: pr.urlModalPos || 'above-nav',
         align: pr.urlAlign || 'left',
+        scale: Math.max(50, Math.min(200, Number(pr.urlScale) || 100)),
         offsetX: Number(pr.urlOffsetX) || 0,
         offsetY: Number(pr.urlOffsetY) || 0,
         openTarget: pr.urlOpenTarget || 'newtab',
@@ -2245,6 +2246,7 @@
         outsidePos: b.outsidePos || 'below-text',
         modalPos: b.modalPos || 'above-nav',
         align: b.align || 'left',
+        scale: Math.max(50, Math.min(200, Number(b.scale) || 100)),
         offsetX: Number(b.offsetX) || 0,
         offsetY: Number(b.offsetY) || 0,
         openTarget: b.openTarget || 'newtab',
@@ -3129,6 +3131,8 @@
       if (hv(b.border)) elBtn.style.borderColor = b.border;
       var ox = Math.max(-160, Math.min(160, Number(b.offsetX) || 0));
       var oy = Math.max(-120, Math.min(120, Number(b.offsetY) || 0));
+      var scPct = Math.max(50, Math.min(200, Number(b.scale) || 100));
+      if (scPct !== 100) elBtn.style.setProperty('--btn-scale', String(scPct / 100));
       if (ox) elBtn.style.setProperty('--btn-ox', ox + 'px');
       if (oy) elBtn.style.setProperty('--btn-oy', oy + 'px');
       if (!editing && ldFlag(LDc, 'customCursor', true) && b.cursorOn) {
@@ -3251,6 +3255,7 @@
         urlLabel: p.urlLabel || '',
         urlModalPos: p.urlModalPos || 'above-nav',
         urlAlign: p.urlAlign || 'left',
+        urlScale: Math.max(50, Math.min(200, Number(p.urlScale) || 100)),
         urlOffsetX: Number(p.urlOffsetX) || 0,
         urlOffsetY: Number(p.urlOffsetY) || 0,
         buttons: projectButtonsOf(p),
@@ -5496,9 +5501,13 @@
             legacyBox.appendChild(fSeg('Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], pr.urlAlign || 'left', function (v) {
               pr.urlAlign = v; chg();
             }));
+            legacyBox.appendChild(fRange('Button scale', 50, 200, 5, function () { return Math.max(50, Math.min(200, Number(pr.urlScale) || 100)); }, function (v) { pr.urlScale = v; }, '%'));
             legacyBox.appendChild(fRange('Horizontal move (X)', -160, 160, 4, function () { return Number(pr.urlOffsetX) || 0; }, function (v) { pr.urlOffsetX = v; }, 'px'));
             legacyBox.appendChild(fRange('Vertical move (Y)', -120, 120, 4, function () { return Number(pr.urlOffsetY) || 0; }, function (v) { pr.urlOffsetY = v; }, 'px'));
-            legacyBox.appendChild(sb('Reset move (0, 0)', function () { pr.urlOffsetX = 0; pr.urlOffsetY = 0; chg(); renderInspector(); }));
+            legacyBox.appendChild(h('div', { class: 'row' },
+              sb('Reset scale (100%)', function () { pr.urlScale = 100; chg(); renderInspector(); }),
+              sb('Reset move (0, 0)', function () { pr.urlOffsetX = 0; pr.urlOffsetY = 0; chg(); renderInspector(); })
+            ));
             body.appendChild(legacyBox);
           }
 
@@ -5597,9 +5606,13 @@
             box.appendChild(fSeg('Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], b.align || 'left', function (v) {
               b.align = v; chg();
             }));
+            box.appendChild(fRange('Button scale', 50, 200, 5, function () { return Math.max(50, Math.min(200, Number(b.scale) || 100)); }, function (v) { b.scale = v; }, '%'));
             box.appendChild(fRange('Horizontal move (X)', -160, 160, 4, function () { return Number(b.offsetX) || 0; }, function (v) { b.offsetX = v; }, 'px'));
             box.appendChild(fRange('Vertical move (Y)', -120, 120, 4, function () { return Number(b.offsetY) || 0; }, function (v) { b.offsetY = v; }, 'px'));
-            box.appendChild(sb('Reset move (0, 0)', function () { b.offsetX = 0; b.offsetY = 0; chg(); renderInspector(); }));
+            box.appendChild(h('div', { class: 'row' },
+              sb('Reset scale (100%)', function () { b.scale = 100; chg(); renderInspector(); }),
+              sb('Reset move (0, 0)', function () { b.offsetX = 0; b.offsetY = 0; chg(); renderInspector(); })
+            ));
 
             box.appendChild(fSeg('Style', [['accent', 'Accent'], ['solid', 'White'], ['outline', 'Outline']], b.style || 'accent', function (v) {
               b.style = v; chg();
@@ -5618,6 +5631,7 @@
               outsidePos: 'below-text',
               modalPos: 'above-nav',
               align: 'left',
+              scale: 100,
               offsetX: 0,
               offsetY: 0,
               action: 'link',

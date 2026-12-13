@@ -2532,8 +2532,8 @@ html.editing .gtick { display: none !important; }
 .pv-shot img { display: block; width: 100%; height: auto; }
 .pv-shot.ph img { display: block; width: 100%; height: auto; }
 .pv-shot figcaption { padding: 8px 10px; border-top: 2px solid var(--pt-line, var(--pt-ink)); font-family: var(--pt-cap); font-size: 10px; letter-spacing: .14em; color: var(--pt-meta-color, #bdbdbd); text-transform: uppercase; }
-.pv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; }
-.pv-btn { font: inherit; font-size: 20px; text-transform: uppercase; cursor: pointer; color: #000; background: #fff; border: 2px solid #000; padding: 8px 16px; box-shadow: 6px 6px 0 var(--pt-btn-sh, #000); }
+.pv-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.pv-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 20px; line-height: 1.5; text-transform: uppercase; cursor: pointer; color: #000; background: #fff; border: 2px solid #000; padding: 8px 16px; box-shadow: 6px 6px 0 var(--pt-btn-sh, #000); }
 .pv-btn.pv-close {
   color: var(--pt-close-fg, #000);
   background: var(--pt-close-bg, #fff);
@@ -3272,13 +3272,13 @@ html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 6px 12px;
+  min-height: calc(32px * var(--btn-scale, 1));
+  padding: calc(6px * var(--btn-scale, 1)) calc(12px * var(--btn-scale, 1));
   border: 2px solid currentColor;
   background: transparent;
   color: inherit;
   font-family: var(--font-caption, inherit);
-  font-size: 11px;
+  font-size: calc(11px * var(--btn-scale, 1));
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -3319,7 +3319,7 @@ html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
 .pv-actions.is-above-text { margin: 10px 0 6px; }
 .pv-actions.is-below-nav { margin: 16px 0 0; }
 .pv-actions.is-top-head { margin: 0 12px 0 auto; align-self: center; }
-.pv-actions.is-in-nav-mid { margin: 0 auto; align-self: center; }
+.pv-actions.is-in-nav-mid { margin: 0 auto; align-self: flex-start; }
 .pv-actions.is-in-nav-mid[data-align="left"] { margin: 0 auto 0 0; }
 .pv-actions.is-in-nav-mid[data-align="right"] { margin: 0 0 0 auto; }
 
@@ -3353,19 +3353,23 @@ html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
   }
 }
 
-.pv-nav { align-items: center; }
+.pv-nav { align-items: flex-start; }
 .pv-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  font-size: 16px;
-  padding: 8px 16px;
+  font-size: calc(20px * var(--btn-scale, 1));
+  line-height: 1.5;
+  padding: calc(8px * var(--btn-scale, 1)) calc(16px * var(--btn-scale, 1));
   transform: translate(var(--btn-ox, 0px), var(--btn-oy, 0px));
 }
+.pv-action-btn:active {
+  transform: translate(calc(var(--btn-ox, 0px) + 4px), calc(var(--btn-oy, 0px) + 4px));
+}
 .pv-actions.is-top-head .pv-action-btn {
-  font-size: 12px;
-  padding: 4px 10px;
+  font-size: calc(12px * var(--btn-scale, 1));
+  padding: calc(4px * var(--btn-scale, 1)) calc(10px * var(--btn-scale, 1));
   box-shadow: 3px 3px 0 var(--pt-btn-sh, #000);
 }
 .pv-action-btn.is-accent {
@@ -3388,6 +3392,15 @@ html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .pv-action-btn {
+    font-size: calc(16px * var(--btn-scale, 1));
+    padding: calc(7px * var(--btn-scale, 1)) calc(12px * var(--btn-scale, 1));
+  }
+  .pv-action-btn:active {
+    transform: translate(calc(var(--btn-ox, 0px) + 2px), calc(var(--btn-oy, 0px) + 2px));
+  }
 }
 
 

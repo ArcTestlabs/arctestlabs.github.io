@@ -869,6 +869,7 @@
           style: p.urlStyle || 'accent',
           modalPos: p.urlModalPos || 'above-nav',
           align: p.urlAlign || 'left',
+          scale: (p.urlScale != null && p.urlScale !== '') ? Number(p.urlScale) : 100,
           offsetX: Number(p.urlOffsetX) || 0,
           offsetY: Number(p.urlOffsetY) || 0
         }];
@@ -926,6 +927,8 @@
       }
       var ox = Math.max(-160, Math.min(160, Number(b.offsetX) || 0));
       var oy = Math.max(-120, Math.min(120, Number(b.offsetY) || 0));
+      var scPct = Math.max(50, Math.min(200, Number(b.scale) || 100));
+      if (scPct !== 100) btnEl.style.setProperty('--btn-scale', String(scPct / 100));
       if (ox) btnEl.style.setProperty('--btn-ox', ox + 'px');
       if (oy) btnEl.style.setProperty('--btn-oy', oy + 'px');
       if (b.cursorOn) {
