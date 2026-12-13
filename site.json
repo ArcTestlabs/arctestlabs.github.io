@@ -473,19 +473,20 @@
           "nextFg": "#0e0e0e",
           "nextBorder": "",
           "arrowFg": "",
-          "actionBg": "#004cff",
+          "actionBg": "#003fd1",
           "actionFg": "#0e0e0e",
           "actionBorder": "#0e0e0e",
           "separateArrows": false
         },
         "description": "Coffee Depresso is your only way to think about your life how joyful it is how people around you love you how they will be so sad if you suddenly disappear! ",
         "buttons": [],
-        "urlLabel": "Get Help",
+        "urlLabel": "Need help?",
         "urlOutside": false,
         "urlModalPos": "in-nav-mid",
         "urlAlign": "center",
         "urlOffsetY": 0,
-        "urlOffsetX": 0
+        "urlOffsetX": 0,
+        "urlScale": 100
       },
       {
         "id": "9bo870",
