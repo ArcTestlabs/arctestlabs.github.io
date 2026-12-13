@@ -219,6 +219,44 @@
     return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - 12));
   }
 
+  function computeBodyMaxWidth(vw, maxWidth, borderWidth) {
+    var bw = borderWidth != null ? borderWidth : 4;
+    return Math.max(180, computeFinalWidth(vw, maxWidth) - bw);
+  }
+
+  function parseAspectCss(val) {
+    if (!val) return 0;
+    var s = String(val).trim();
+    if (!s) return 0;
+    if (s.indexOf('/') >= 0) {
+      var parts = s.split('/');
+      var a = parseFloat(parts[0]);
+      var b = parseFloat(parts[1]);
+      return (a > 0 && b > 0) ? (a / b) : 0;
+    }
+    var n = parseFloat(s);
+    return n > 0 ? n : 0;
+  }
+
+  function computeFinalWidthForSlide(params) {
+    var vw = params.vw;
+    var vh = params.vh;
+    var maxWidth = params.maxWidth || 720;
+    var aspect = params.aspect || 0;
+    var m = vw < 560 ? 12 : 24;
+    var baseW = computeFinalWidth(vw, maxWidth);
+    var availW = Math.max(200, vw - m * 2 - 12);
+    var maxH = Math.max(160, vh - m * 2 - 12);
+    if (!(aspect > 1.02) || availW <= baseW) return baseW;
+    var bw = params.borderWidth != null ? params.borderWidth : 4;
+    var bh = params.borderHeight != null ? params.borderHeight : 6;
+    var bodyH = params.bodyHeight != null ? params.bodyHeight : 130;
+    var baseImgH = Math.max(160, baseW - bw);
+    var fitImgH = Math.max(160, maxH - bodyH - bh);
+    var targetImgH = Math.min(baseImgH, fitImgH);
+    return Math.round(Math.max(baseW, Math.min(availW, targetImgH * aspect + bw)));
+  }
+
   function computeBoxGeometry(params) {
     var vw = params.vw;
     var vh = params.vh;
@@ -264,9 +302,13 @@
     var flipTopInset = params.flipTopInset != null ? params.flipTopInset : modalTopInset;
     var modalLeftInset = params.modalLeftInset || 0;
     var flipLeftInset = params.flipLeftInset != null ? params.flipLeftInset : modalLeftInset;
+    var modalBodyLeft = params.modalBodyLeft;
 
     var cardLocalX = cardTextRect.left - cardRect.left;
-    var modalLocalX = modalTextRect.left - modalRect.left + (flipLeftInset - modalLeftInset);
+    var modalPadLeft = modalBodyLeft != null
+      ? (modalTextRect.left - modalBodyLeft)
+      : (modalTextRect.left - modalRect.left - modalLeftInset);
+    var modalLocalX = flipLeftInset + modalPadLeft;
     var scale = modalFontSize > 0 ? cardFontSize / modalFontSize : 1;
 
     var cardGlyphY = (cardTextRect.top + cardGlyphOffset) - (cardRect.top + cardTopInset + cardImgH);
@@ -612,11 +654,86 @@
         vh: vp.vh,
         offsetLeft: vp.offsetLeft,
         offsetTop: vp.offsetTop,
-        maxWidth: cfg.maxWidth,
+        maxWidth: w || cfg.maxWidth,
         naturalHeight: natural
       });
       geom.slideH = slideH;
       return geom;
+    }
+
+    function slideAspectRatio(sl) {
+      if (!sl) return 0;
+      var im = sl.querySelector('img');
+      if (im && im.naturalWidth > 0 && im.naturalHeight > 0) {
+        return im.naturalWidth / im.naturalHeight;
+      }
+      var vid = sl.querySelector('video');
+      if (vid) {
+        if (vid.videoWidth > 0 && vid.videoHeight > 0) return vid.videoWidth / vid.videoHeight;
+        var vr = parseAspectCss(vid.style.aspectRatio);
+        if (vr > 0) return vr;
+      }
+      var emb = sl.querySelector('.pv-embed');
+      if (emb) {
+        var er = parseAspectCss(emb.style.aspectRatio);
+        if (er > 0) return er;
+      }
+      return 0;
+    }
+
+    function measureBodyHeightAtWidth(candW) {
+      var prevNoTrans = pv.classList.contains('pv-no-trans');
+      var prevPvW = pv.style.width;
+      var prevBodyH = body.style.height;
+      if (!prevNoTrans) pv.classList.add('pv-no-trans');
+      pv.style.width = candW + 'px';
+      body.style.height = '';
+      void pv.offsetWidth;
+      var bh = Math.ceil(body.getBoundingClientRect().height || body.offsetHeight || 0);
+      pv.style.width = prevPvW;
+      body.style.height = prevBodyH;
+      if (!prevNoTrans) pv.classList.remove('pv-no-trans');
+      return bh;
+    }
+
+    function syncBodyMaxWidth(vp) {
+      var box = vp || viewportBox();
+      var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
+      var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
+      var bodyMax = computeBodyMaxWidth(box.vw, cfg.maxWidth, bw);
+      pv.style.setProperty('--pt-body-max', bodyMax + 'px');
+      return bodyMax;
+    }
+
+    function targetWidthForSlide(sl, vp) {
+      var aspect = slideAspectRatio(sl);
+      var baseW = computeFinalWidth(vp.vw, cfg.maxWidth);
+      var m = vp.vw < 560 ? 12 : 24;
+      var availW = Math.max(200, vp.vw - m * 2 - 12);
+      if (!(aspect > 1.02) || availW <= baseW) return baseW;
+      var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
+      var imgCs = typeof getComputedStyle === 'function' ? getComputedStyle(imgBox) : null;
+      var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
+      var bhBorder = (parseFloat(pvCs && pvCs.borderTopWidth) || 2) + (parseFloat(pvCs && pvCs.borderBottomWidth) || 2) + (parseFloat(imgCs && imgCs.borderBottomWidth) || 2);
+      var estW = computeFinalWidthForSlide({
+        vw: vp.vw,
+        vh: vp.vh,
+        maxWidth: cfg.maxWidth,
+        aspect: aspect,
+        borderWidth: bw,
+        borderHeight: bhBorder,
+        bodyHeight: 130
+      });
+      var bodyH = measureBodyHeightAtWidth(estW);
+      return computeFinalWidthForSlide({
+        vw: vp.vw,
+        vh: vp.vh,
+        maxWidth: cfg.maxWidth,
+        aspect: aspect,
+        borderWidth: bw,
+        borderHeight: bhBorder,
+        bodyHeight: bodyH
+      });
     }
 
     /* Unified settle function: called ONCE after open's shell width is final,
@@ -629,20 +746,22 @@
 
       settleCalls += 1;
       var vp = viewportBox();
-      var w = computeFinalWidth(vp.vw, cfg.maxWidth);
       var anim = animate !== false && !reduced();
+      syncBodyMaxWidth(vp);
 
-      /* Ensure width is already at final w before measuring slide height */
+      /* Capture current in-flight pixels BEFORE measuring target width so transitions never jump */
+      var curRect = rectOf(pv);
+      var curImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
+
+      var w = targetWidthForSlide(sl, vp);
+
+      /* Measure slide height at final width w */
       if (Math.round(pv.getBoundingClientRect().width) !== w) {
         pv.classList.add('pv-no-trans');
         pv.style.width = w + 'px';
         void pv.offsetWidth;
         pv.classList.remove('pv-no-trans');
       }
-
-      /* Capture current in-flight pixels so mid-transition interrupts never jump */
-      var curRect = rectOf(pv);
-      var curImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
 
       var slideH = slideNaturalHeight(sl, w);
       var to = measureSettledBox(w, slideH);
@@ -1209,6 +1328,7 @@
         : Math.max(0, modalImgRect.left - modalRect.left);
       var flipTopInset = insetInfo && insetInfo.flipTopInset != null ? insetInfo.flipTopInset : modalTopInset;
       var flipLeftInset = insetInfo && insetInfo.flipLeftInset != null ? insetInfo.flipLeftInset : modalLeftInset;
+      var modalBodyLeft = rectOf(body).left;
 
       function firstGlyphTopOffset(node, boxTop) {
         if (!node || typeof document.createRange !== 'function') return 0;
@@ -1261,7 +1381,8 @@
           modalTopInset: modalTopInset,
           flipTopInset: flipTopInset,
           modalLeftInset: modalLeftInset,
-          flipLeftInset: flipLeftInset
+          flipLeftInset: flipLeftInset,
+          modalBodyLeft: modalBodyLeft
         });
 
         /* Lock width (+2px rounding margin) during morph so flex-wrap text never wraps mid-flight */
@@ -1332,9 +1453,10 @@
 
       /* Measure target geometry and modal text positions at final width while hidden from paint */
       var vp = viewportBox();
-      var w = computeFinalWidth(vp.vw, cfg.maxWidth);
       pv.classList.add('on', 'pv-no-trans', 'ui-hidden');
       pv.style.opacity = '0';
+      syncBodyMaxWidth(vp);
+      var w = targetWidthForSlide(slides[index], vp);
       pv.style.left = '0px';
       pv.style.top = '0px';
       pv.style.width = w + 'px';
@@ -1692,6 +1814,7 @@
         sc.style.overflowY = '';
         blankEmbeds();
         clearProjectTheme();
+        pv.style.removeProperty('--pt-body-max');
         pv.setAttribute('aria-hidden', 'true');
 
         animating = false;
@@ -1942,6 +2065,7 @@
       }
 
       pv.setAttribute('aria-label', p.title || 'Project');
+      syncBodyMaxWidth(viewportBox());
       settle(false);
       return true;
     }
@@ -1994,7 +2118,10 @@
     create: create,
     _internal: {
       buildMediaList: buildMediaList,
+      parseAspectCss: parseAspectCss,
       computeFinalWidth: computeFinalWidth,
+      computeBodyMaxWidth: computeBodyMaxWidth,
+      computeFinalWidthForSlide: computeFinalWidthForSlide,
       computeBoxGeometry: computeBoxGeometry,
       computeTextFlip: computeTextFlip,
       elementZoom: elementZoom,

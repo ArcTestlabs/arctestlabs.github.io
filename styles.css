@@ -2499,7 +2499,7 @@ html.editing .gtick { display: none !important; }
 .pv-img { position: relative; background: var(--pt-media-bg, var(--bg, #0e0e0e)); overflow: hidden; border-bottom: 2px solid var(--pt-line, var(--pt-ink)); }
 .pv-img img { display: block; width: 100%; height: auto; max-width: none; }
 .pv-img img[hidden] { display: none; }
-.pv-body { padding: 20px 24px 26px; opacity: 0; transition: opacity .2s linear; }
+.pv-body { width: 100%; max-width: var(--pt-body-max, 100%); margin-inline: auto; padding: 20px 24px 26px; opacity: 0; transition: opacity .2s linear; }
 .pv-body.show { opacity: 1; }
 .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .pv-eyebrow { font-family: var(--pt-cap); font-size: 12px; letter-spacing: .18em; color: var(--pt-meta-color, #bdbdbd); text-transform: uppercase; min-width: 0; }
