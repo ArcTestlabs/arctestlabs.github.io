@@ -7,7 +7,11 @@
 
 <br /><br />
 
-# `T E S T L A B S`
+<a href="https://arctestlabs.github.io" target="_blank">
+  <img src="assets/readme-hero.svg" alt="TESTLABS" width="380" />
+</a>
+
+<br />
 
 **3D Visuals · Interactive Drops · Network Hub — by Arc Testlabs**
 
@@ -39,9 +43,12 @@
 
 > **Zero-build interactive studio website** hosted on GitHub Pages. No bundlers, no framework overhead, no build step — powered by plain HTML, CSS, modular vanilla JS, and `site.json`, with an integrated visual editor that publishes updates straight back to this repository.
 
----
+<br />
 
-## Explore the Site
+<a id="explore-the-site"></a>
+<img src="assets/readme-h-explore.svg" alt="01 — Explore the Site" width="100%" />
+
+<br />
 
 | Section | Direct URL | What's Inside |
 | :--- | :--- | :--- |
@@ -50,11 +57,12 @@
 | **The Shop** | [`arctestlabs.github.io/#shop`](https://arctestlabs.github.io/#shop) | Digital drops and products including [**Prismarine**](https://whop.com/linktr-e070/buy-prismarine/) with multi-slide previews and checkout buttons |
 | **Network** | [`arctestlabs.github.io/#network`](https://arctestlabs.github.io/#network) | Link hub (**X**, **Behance**, **Instagram**, **WhatsApp**) and the swipeable *Work with us!* card deck |
 
----
+<br />
 
 <a id="architecture-highlights"></a>
+<img src="assets/readme-h-architecture.svg" alt="02 — Architecture & Highlights" width="100%" />
 
-## Architecture & Highlights
+<br />
 
 <table>
   <tr>
@@ -87,9 +95,12 @@
   </tr>
 </table>
 
----
+<br />
 
-## Built-In Visual Editor
+<a id="built-in-visual-editor"></a>
+<img src="assets/readme-h-editor.svg" alt="03 — Built-In Visual Editor" width="100%" />
+
+<br />
 
 Testlabs includes a full on-page visual editor so content, layouts, colors, and media can be updated directly in the browser — **completely hidden from regular visitors**.
 
@@ -103,9 +114,12 @@ Testlabs includes a full on-page visual editor so content, layouts, colors, and 
 - **Shop Window Scaling & Links** — Adjust Shop popup scale separately for **Desktop** and **Phone**, style modal colors, and add custom CTA buttons or links.
 - **Custom Access Triggers** — Set your preferred desktop keyboard + mouse shortcut and mobile gesture preset inside **Page Settings → Editor**.
 
----
+<br />
 
-## Owner Playbook
+<a id="owner-playbook"></a>
+<img src="assets/readme-h-playbook.svg" alt="04 — Owner Playbook" width="100%" />
+
+<br />
 
 <details>
 <summary><strong>1. Opening the Editor (Desktop &amp; Mobile Shortcuts)</strong></summary>
@@ -177,9 +191,12 @@ python -m http.server 8000
 
 </details>
 
----
+<br />
 
-## Repository Map
+<a id="repository-map"></a>
+<img src="assets/readme-h-files.svg" alt="05 — Repository Map" width="100%" />
+
+<br />
 
 ```text
 arctestlabs.github.io/
@@ -193,7 +210,7 @@ arctestlabs.github.io/
 ├── editor.js               # On-page visual editor, drag-and-drop uploader & GitHub API sync
 ├── images/                 # Banners, covers, GIFs, and project artwork
 ├── videos/                 # Self-hosted MP4/WebM project reels
-└── assets/                 # Favicons & static branding assets
+└── assets/                 # Favicons, fonts & README vector headings
 ```
 
 ---
