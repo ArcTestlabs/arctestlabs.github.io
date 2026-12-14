@@ -312,21 +312,30 @@
           {
             "id": "7ssic3",
             "label": "Buy prismarine",
-            "url": "https://whop.com/linktr-e070/buy-prismarine/",
+            "url": "",
             "openTarget": "newtab",
-            "style": "solid",
+            "style": "accent",
             "bg": "#df3649",
-            "fg": "#181818",
+            "fg": "#0e0e0e",
             "border": "#d9d9d9"
           }
         ],
-        "links": [],
+        "links": [
+          {
+            "id": "7g6m67",
+            "label": "External link",
+            "url": "",
+            "openTarget": "newtab"
+          }
+        ],
         "modalColors": {},
         "media": [
           {
             "src": "images/card-mxe0w9h4.jpg"
           }
-        ]
+        ],
+        "hidePrimaryBtn": true,
+        "ctaStyle": "accent"
       }
     ],
     "showFooter": false
