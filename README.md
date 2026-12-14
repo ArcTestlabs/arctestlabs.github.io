@@ -1,193 +1,207 @@
-# Testlabs
+<div align="center">
+<a id="top"></a>
 
-One site, three screens: a choose screen, a work showcase, and the link-in-bio
-network page. Square boxes, hard shadows, greyscale only.
+<a href="https://arctestlabs.github.io" target="_blank">
+  <img src="images/banner-mwqf5br8.jpg" alt="Arc Testlabs — Arc Visual" width="100%" />
+</a>
 
-## The three screens
+<br /><br />
 
-| Screen | URL | What it is |
-| --- | --- | --- |
-| Choose | `/` | Two halves, WORK and NETWORK, split by a diagonal seam |
-| Work | `/#work` | Grid of project cards |
-| Network | `/#network` | The link-in-bio page, and the editor |
+# `T E S T L A B S`
 
-They are one page, not three. All three panels sit in a single row —
-**WORK, then CHOOSE, then NETWORK** — and choosing a side slides the row by one
-panel width. The panel order in `index.html` must stay in that order, because
-`router.js` moves them by their position in that row.
+**3D Visuals · Interactive Drops · Network Hub — by Arc Testlabs**
 
-Ways to move: click a half, swipe sideways, press the arrow keys, or use the
-small back button in the bottom-left corner. The URLs are real, so the browser's
-back button works and you can link straight to a screen.
+<p>
+  <a href="https://arctestlabs.github.io"><img src="https://img.shields.io/badge/LIVE_SITE-arctestlabs.github.io-df3649?style=flat-square&labelColor=0e0e0e" alt="Live Site" /></a>
+  <a href="https://arctestlabs.github.io/#work"><img src="https://img.shields.io/badge/WORK-Portfolio-181818?style=flat-square&labelColor=0e0e0e" alt="Work Showcase" /></a>
+  <a href="https://arctestlabs.github.io/#shop"><img src="https://img.shields.io/badge/THE_SHOP-Drops-181818?style=flat-square&labelColor=0e0e0e" alt="The Shop" /></a>
+  <a href="https://arctestlabs.github.io/#network"><img src="https://img.shields.io/badge/NETWORK-Links-181818?style=flat-square&labelColor=0e0e0e" alt="Network Hub" /></a>
+</p>
 
-## Files
+<p>
+  <a href="https://www.behance.net/ArcTestlabs"><img src="https://img.shields.io/badge/Behance-ArcTestlabs-0e0e0e?style=flat-square&logo=behance&logoColor=d9d9d9" alt="Behance" /></a>
+  <a href="https://www.instagram.com/arc.testlabs/"><img src="https://img.shields.io/badge/Instagram-@arc.testlabs-0e0e0e?style=flat-square&logo=instagram&logoColor=d9d9d9" alt="Instagram" /></a>
+  <a href="https://x.com/3dripper"><img src="https://img.shields.io/badge/X-@3dripper-0e0e0e?style=flat-square&logo=x&logoColor=d9d9d9" alt="X" /></a>
+  <a href="https://wa.me/201026885453"><img src="https://img.shields.io/badge/WhatsApp-Hire_%2F_Contact-0e0e0e?style=flat-square&logo=whatsapp&logoColor=df3649" alt="WhatsApp" /></a>
+</p>
 
-| File | What it is | Do you edit it? |
-| --- | --- | --- |
-| `index.html` | The shell: head tags, the three panels, the back button | Rarely |
-| `styles.css` | The whole look, for all three screens | Yes, by hand |
-| `router.js` | Which panel shows, the slide, and the work grid | Sometimes |
-| `editor.js` | Draws the network page and runs the editor | Rarely |
-| `site.json` | Your content, including the work projects | Through the editor |
-| `assets/` | Edit Undo font, favicon | No |
-| `images/` | Your pictures | Add to it |
+<sub>
+  <a href="#explore-the-site">Explore</a> &nbsp;·&nbsp;
+  <a href="#architecture-highlights">Architecture</a> &nbsp;·&nbsp;
+  <a href="#built-in-visual-editor">Visual Editor</a> &nbsp;·&nbsp;
+  <a href="#owner-playbook">Owner Playbook</a> &nbsp;·&nbsp;
+  <a href="#repository-map">Files</a>
+</sub>
 
-Upload all of them to the repository, keeping `assets/` and `images/` as folders.
+</div>
 
-## Editing the choose and work screens
+<br />
 
-**Same as the network page: open the editor, then click the thing you want to
-change.** Anything clickable gets a blue outline and its own panel.
+> **Zero-build interactive studio website** hosted on GitHub Pages. No bundlers, no framework overhead, no build step — powered by plain HTML, CSS, modular vanilla JS, and `site.json`, with an integrated visual editor that publishes updates straight back to this repository.
 
-| Click this | You get |
-| --- | --- |
-| Either half of the choose screen | Label, note, background, text colour, label size |
-| The work screen's small line, title or intro | That screen's words, colours, title size, card width |
-| Any project card | Video, picture, title, small line, link — plus its arrange bar |
+---
 
-A selected card gets the same arrange bar the network buttons have: up, down,
-duplicate, delete. **+ Add project** appends a card.
+## Explore the Site
 
-The editor is no longer a dead end:
+| Section | Direct URL | What's Inside |
+| :--- | :--- | :--- |
+| **Main Stage** | [`arctestlabs.github.io`](https://arctestlabs.github.io) | Entry screen with **Work**, **Network**, and **The Shop** cards, marquee ticker, local clock, and custom cursor |
+| **Work** | [`arctestlabs.github.io/#work`](https://arctestlabs.github.io/#work) | Project showcase featuring *Credit is art*, *Prismarine*, *Coffee depresso*, and interactive media galleries |
+| **The Shop** | [`arctestlabs.github.io/#shop`](https://arctestlabs.github.io/#shop) | Digital drops and products including [**Prismarine**](https://whop.com/linktr-e070/buy-prismarine/) with multi-slide previews and checkout buttons |
+| **Network** | [`arctestlabs.github.io/#network`](https://arctestlabs.github.io/#network) | Link hub (**X**, **Behance**, **Instagram**, **WhatsApp**) and the swipeable *Work with us!* card deck |
 
-- The **back button stays usable**, so you can walk back to the choose screen.
-- **Arrow keys** still move between the three screens while editing.
-- **Open this screen**, in either half's panel, jumps straight to that screen.
-- The inspector no longer covers the page — the stage shrinks to make room.
+---
 
-**Screens** in Page settings remains for the things you cannot click: the shared
-brand line, the seam colour, and the **slide transition** — six presets plus a
-draggable curve graph and a duration slider.
+<a id="architecture-highlights"></a>
 
-The editor toolbar also carries a **Main / Work / Network** switch, so you can
-jump between screens without closing the editor, and the back arrow sits on the
-side you came from (right on the work screen, left on the network screen).
+## Architecture & Highlights
 
-A colour left on **Default** follows the page colours, so "left half darker than
-right" is one override: set the left Background darker, leave the right on
-Default. That is how the shipped copy is set — left `#0e0e0e`, right on Default,
-against a `#181818` page.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Single-Row Directional Stage</h3>
+      <p>
+        Primary screens sit on one continuous strip (<strong>Work ◀ Main ▶ Network</strong>) while sub-pages like <strong>The Shop</strong> and custom pages slide vertically into view. Browser back/forward, swipes, and arrow keys stay synced with URL hashes.
+      </p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>FLIP Project &amp; Shop Modals</h3>
+      <p>
+        Cards expand smoothly from their exact grid position into media modals supporting crisp images, untouched animated GIFs, 1:1 or custom-aspect videos, Google Drive / YouTube / Vimeo embeds, audio players, and downloadable files.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Brutalist Monochrome System</h3>
+      <p>
+        Built around strict tokens: dark neutral base (<code>#0e0e0e</code>), elevated cards (<code>#181818</code>), <code>1px</code> hairlines, hard <code>45°</code> shadows, square <code>0px</code> corners, pixel typography (<code>Edit Undo</code> &amp; <code>Silkscreen</code>), and Testlabs red (<code>#df3649</code>) accents.
+      </p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Zero-Build Static Delivery</h3>
+      <p>
+        No <code>npm install</code>, no compilation pipeline, and no backend server. Everything runs straight from static files in this repository with smooth inertia scrolling via Lenis.
+      </p>
+    </td>
+  </tr>
+</table>
 
-## Videos
+---
 
-A project card shows a video instead of a picture when it has one. Select the
-card → **Media**:
+## Built-In Visual Editor
 
-- **A link** — YouTube or Vimeo. It is embedded and nothing is added to the
-  repository. Best for anything large.
-- **A file** — **Choose video file** uploads it like a picture, up to 20 MB.
+Testlabs includes a full on-page visual editor so content, layouts, colors, and media can be updated directly in the browser — **completely hidden from regular visitors**.
 
-The card's picture is still used as the poster frame before a video plays, so
-give it one for a clean first paint.
+- **Click-to-Edit Everything** — Click any red-outlined card, button, heading, or gallery item to focus-edit only that element.
+- **Quick Live Preview (`Eye` Button)** — Preview what any button, link, or card triggers straight from edit mode without exiting the editor.
+- **Universal Drag-and-Drop Gallery** — Drop single or multiple files of **any type** onto gallery dropzones:
+  - **Images & Vectors:** JPG, PNG, WebP, SVG
+  - **Animated GIFs:** Uploaded untouched so animations keep playing
+  - **Video:** MP4, WebM, MOV (up to `50 MB` direct upload, or paste Google Drive / YouTube / Vimeo links for larger reels)
+  - **Audio & Downloads:** MP3, WAV, ZIP, PDF, `.blend`, and asset packs rendered as playable audio or downloadable file slides
+- **Shop Window Scaling & Links** — Adjust Shop popup scale separately for **Desktop** and **Phone**, style modal colors, and add custom CTA buttons or links.
+- **Custom Access Triggers** — Set your preferred desktop keyboard + mouse shortcut and mobile gesture preset inside **Page Settings → Editor**.
 
-Projects are stored in `site.json` under `projects.items`, but you no longer need
-to touch it by hand.
+---
 
-## Opening a project
+## Owner Playbook
 
-A project card opens to a detail view with its description and a gallery of
-images, GIFs, videos and links. **Work screen settings → Opening a project**
-chooses how it opens:
+<details>
+<summary><strong>1. Opening the Editor (Desktop &amp; Mobile Shortcuts)</strong></summary>
+<br />
 
-| Mode | Behaviour |
-| --- | --- |
-| **Sheet** | Covers the grid, with a close button; back to the grid exactly as it was |
-| **In place** | Grows the card where it sits and pushes the rest of the grid down |
+Open or toggle the editor anytime using your configured shortcut or by visiting `https://arctestlabs.github.io/#edit`:
 
-Gallery items live in the project's **Media → Gallery**: add an image or GIF, add
-a video, or paste a link. Rows can be moved up and down or removed. GIFs and
-videos are uploaded untouched so animation survives; ordinary photos are shrunk
-like other pictures.
+| Device | Current / Default Trigger | Customizable Options (`Page Settings → Editor`) |
+| :--- | :--- | :--- |
+| **Desktop** | **`Ctrl + Shift + E`** *(configured in `site.json`; fallback `Shift + E`)* | Custom keyboard combo (`Alt + E`, `F2`, `` ` ``, etc.) + optional mouse trigger (middle click, mouse side button, Ctrl/Alt/Shift+Click, triple-click) |
+| **Mobile** | **Triple-tap top brand** *(fallback: Long-press corner)* | `Triple-tap brand`, `Long-press corner`, `Three-finger tap`, `Corner edit button`, `5-tap footer`, or `Off` |
 
-## Choose-screen background
+</details>
 
-**Screens → Choose screen background** adds a picture behind both halves. The
-same image is drawn on both, so it lines up across the seam. With a picture set
-the half colours are covered, so use **Dim** to darken it. Leave the picture
-empty for the flat greyscale version.
+<details>
+<summary><strong>2. Publishing Changes Live to GitHub</strong></summary>
+<br />
 
-## Opening the editor
+1. Open the editor (`Ctrl + Shift + E` or `/#edit`).
+2. Make edits, drag-and-drop new media, and preview changes.
+3. Click **Save** (or open **Page Settings → Publish → GitHub connection**).
+4. Enter your GitHub **Username** (`ArcTestlabs`), **Repository** (`arctestlabs.github.io`), and a **Fine-grained Personal Access Token**:
+   - GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained tokens*
+   - Choose **Only select repositories** → `ArcTestlabs/arctestlabs.github.io`
+   - Set permission **Contents: Read and write**
+5. Your token is stored only in your browser's local storage on your device — it is **never** committed into `site.json` or any public file.
+6. Hit **Save** to push `site.json` and any uploaded media; GitHub Pages updates the live site within ~1 minute.
 
-Tap the footer on the network screen **five times**, or open `/#edit`.
+> **Backup tip:** You can export or import a full `site.json` backup anytime from the **Publish** tab.
 
-The editor writes its choices as inline styles on `<html>`, so anything set
-there beats the defaults in `styles.css`. Use **Default** in the editor to undo
-one of its choices and fall back to the stylesheet.
+</details>
 
-## Change the look by hand
+<details>
+<summary><strong>3. Visitor Navigation &amp; Keyboard Controls</strong></summary>
+<br />
 
-All of it is at the top of `styles.css`, in `:root`.
+| Input | Action |
+| :--- | :--- |
+| `←` / `→` Arrow keys | Slide horizontally between **Work**, **Main**, and **Network** |
+| Horizontal swipe (touch) | Switch between primary panels |
+| `Esc` | Close an open project or shop modal |
+| `←` / `→` inside a modal | Step through gallery media slides |
+| Back button | Return cleanly to the main stage |
 
-| Variable | Controls | Default |
-| --- | --- | --- |
-| `--sh` | Shadow distance, right and down | `6px` |
-| `--shade` | Shadow colour — also the choose-screen seam | `#d4d4d4` |
-| `--lift` | How far a button rises before it is pressed | `2px` |
-| `--col` | Column width on the network screen | `560px` |
-| `--gap` | Space between blocks | `24px` |
-| `--bg` | Page background, all three screens | `#f2f2f2` |
-| `--card` | Buttons and cards | `#ffffff` |
-| `--line` | Hairlines and borders | `#d9d9d9` |
-| `--fg` | Body text | `#111111` |
-| `--muted` | Secondary text | `#707070` |
-| `--ph` | Empty picture area | `#e2e2e2` |
-| `--font` | Everything except headings | system UI |
-| `--font-head` | Name, work title, choose labels | follows `--font` |
+</details>
 
-Dark mode repeats the same names further down, one step darker. Change both
-blocks (`@media (prefers-color-scheme: dark)` and `:root[data-theme="dark"]`)
-or dark mode will drift out of step.
+<details>
+<summary><strong>4. CSS Design Tokens (`styles.css`) &amp; Local Preview</strong></summary>
+<br />
 
-The choose screen lives under `/* ---------- the choose screen ---------- */`.
-The diagonal seam is the gap between the two clipped halves, and it takes
-`--shade`. The halves are full-screen layers clipped with `clip-path`; the
-percentages there are of the whole screen, which is why both use full-width
-padding instead of a two-column grid.
+Core visual tokens live at the top of `styles.css` (and can also be overridden visually from the editor):
 
-## The rules
+| Token | Default | Role |
+| :--- | :--- | :--- |
+| `--bg` | `#0e0e0e` | Stage background |
+| `--card` | `#181818` | Card &amp; button surfaces |
+| `--fg` / `--line` | `#d9d9d9` | Primary text &amp; `1px` borders |
+| `--muted` | `#a6a6a6` | Secondary labels &amp; captions |
+| `--accent` | `#df3649` | Brand highlight &amp; primary actions |
+| `--sh` | `6px` | Hard `45°` box shadow offset |
+| `--col` | `560px` | Centered column width |
 
-These are the identity, not preferences:
+**Preview locally in one command** (`fetch('site.json')` requires a local HTTP server rather than `file://`):
 
-- Greyscale only — black, white, greys. Solid fills, no gradients.
-- Square corners. `border-radius` stays `0`.
-- One hard shadow, 45° down-right, never blurred.
-- Blue `#3b82f6` belongs to the editor and must never appear on the page.
-
-The press is what makes the shadow feel physical: a button rises `--lift` on
-hover, then drops by `--sh` when clicked and lands exactly on its own shadow, so
-the shadow disappears at the moment it bottoms out. Change `--sh` and the press
-follows.
-
-## Publishing
-
-**Save** in the editor writes `site.json` (and any new pictures) into the
-repository through the GitHub API. GitHub Pages shows it about a minute later.
-The access token lives in `localStorage` on the device that entered it — never
-in these files.
-
-Connect once from **Page settings → Publish → GitHub connection**. The token
-needs *Contents: Read and write* on that repository and nothing else.
-
-**Download backup** and **Load a backup** work without GitHub at all.
-
-### Testing locally
-
-Opening `index.html` straight from disk shows fallback content — a browser
-blocks a local file from reading `site.json`, so the page falls back to its
-built-in defaults. To see the real thing locally, serve the folder over HTTP:
-
-```
+```bash
 python -m http.server 8000
+# Open http://localhost:8000
 ```
 
-then open `http://127.0.0.1:8000/`.
+</details>
 
-## Keyboard
+---
 
-| Keys | Does |
-| --- | --- |
-| `←` `→` | Move between the three screens |
-| `Ctrl`/`Cmd` + `S` | Save and publish, in the editor |
-| `Ctrl`/`Cmd` + `Z` | Undo, in the editor |
-| `Ctrl`/`Cmd` + `Shift` + `Z` | Redo, in the editor |
-| `Esc` | Close a pop-up, then deselect |
+## Repository Map
+
+```text
+arctestlabs.github.io/
+├── index.html              # Single-page stage shell (Work, Choose, Network, Shop)
+├── styles.css              # Design tokens, brutalist layout, modals, and editor chrome
+├── site.json               # Live site content, colors, buttons, projects, shop & shortcuts
+├── router.js               # Hash routing, horizontal/sub-page transitions & swipe/key nav
+├── project-transition.js   # FLIP card-to-modal engine, embeds, video, audio & file slides
+├── smooth-scroll.js        # Lenis inertia scrolling bound to active view containers
+├── editor-trigger.js       # Desktop keyboard/mouse & mobile gesture rules to open editor
+├── editor.js               # On-page visual editor, drag-and-drop uploader & GitHub API sync
+├── images/                 # Banners, covers, GIFs, and project artwork
+├── videos/                 # Self-hosted MP4/WebM project reels
+└── assets/                 # Favicons & static branding assets
+```
+
+---
+
+<div align="center">
+
+**© 2025 Arc testlabs** &nbsp;·&nbsp; Fast, raw, zero-build.
+
+<a href="https://arctestlabs.github.io">Visit Live Site ↗</a> &nbsp;·&nbsp; <a href="#top">Back to Top ↑</a>
+
+</div>
