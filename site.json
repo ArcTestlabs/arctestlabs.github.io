@@ -435,6 +435,33 @@
           "title": "#e18cd0",
           "desc": "#d9d9d9",
           "meta": "#d9d9d9"
+        },
+        "buttons": []
+      },
+      {
+        "id": "9bo870",
+        "image": "images/project-mxlzfpkz.jpg",
+        "video": "",
+        "title": "Cmf Buds 2 pro",
+        "meta": "3d · Prototype",
+        "url": "",
+        "media": [
+          {
+            "src": "images/card-mxlzgxqw.jpg"
+          },
+          {
+            "src": "images/gal-mxmsnb8s.jpg",
+            "name": "2ND.png"
+          },
+          {
+            "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Cmf%202%20pro%20trail.mp4"
+          }
+        ],
+        "buttons": [],
+        "urlLabel": "",
+        "urlOutside": false,
+        "colors": {
+          "title": "#ff5300"
         }
       },
       {
@@ -488,20 +515,6 @@
         "urlOffsetY": 0,
         "urlOffsetX": 0,
         "urlScale": 100
-      },
-      {
-        "id": "9bo870",
-        "image": "images/project-mxlzfpkz.jpg",
-        "video": "",
-        "title": "IM tired of this im gonna sleep.",
-        "meta": "",
-        "url": "",
-        "media": [
-          {
-            "src": "images/card-mxlzgxqw.jpg"
-          }
-        ],
-        "buttons": []
       }
     ],
     "openStyle": "sheet"
