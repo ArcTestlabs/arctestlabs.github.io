@@ -347,57 +347,6 @@
   "projects": {
     "items": [
       {
-        "id": "vxsdby",
-        "image": "images/project-mx2paro7.jpg",
-        "video": "",
-        "title": "Credit is art",
-        "meta": "3d · psd · Uncredited collab",
-        "url": "",
-        "media": [
-          {
-            "src": "images/card-mx3vbxjk.jpg"
-          },
-          {
-            "src": "images/card-mx3vcmsl.jpg"
-          }
-        ],
-        "description": "People will take your work, wear your effort, and call it theirs. Greed always starves for more than it was ever owed yet when the smoke clears, a stolen name carries zero weight. You can't conjure real worth out of hollow air.",
-        "colors": {
-          "border": "",
-          "dotFg": "#df3649",
-          "closeBg": "#2b2b2b",
-          "arrowBg": "#9d2a35",
-          "arrowFg": "",
-          "arrowBorder": "",
-          "cardBorder": "",
-          "descFg": "",
-          "metaFg": "",
-          "titleFg": "#df3649",
-          "nextBg": "#2b2b2b",
-          "closeFg": "",
-          "title": "#df3649"
-        },
-        "buttons": []
-      },
-      {
-        "id": "1c3l20",
-        "image": "images/project-mx2oxbst.jpg",
-        "video": "",
-        "title": "New project",
-        "meta": "67",
-        "url": "",
-        "media": []
-      },
-      {
-        "id": "0ldbbk",
-        "image": "images/project-mx2qqm2e.jpg",
-        "video": "",
-        "title": "New project",
-        "meta": "",
-        "url": "",
-        "media": []
-      },
-      {
         "id": "jftbkx",
         "image": "images/project-mx495hq4.jpg",
         "video": "",
@@ -515,6 +464,39 @@
         "urlOffsetY": 0,
         "urlOffsetX": 0,
         "urlScale": 100
+      },
+      {
+        "id": "vxsdby",
+        "image": "images/project-mx2paro7.jpg",
+        "video": "",
+        "title": "Credit is art",
+        "meta": "3d · psd · Uncredited collab",
+        "url": "",
+        "media": [
+          {
+            "src": "images/card-mx3vbxjk.jpg"
+          },
+          {
+            "src": "images/card-mx3vcmsl.jpg"
+          }
+        ],
+        "description": "People will take your work, wear your effort, and call it theirs. Greed always starves for more than it was ever owed yet when the smoke clears, a stolen name carries zero weight. You can't conjure real worth out of hollow air.",
+        "colors": {
+          "border": "",
+          "dotFg": "#df3649",
+          "closeBg": "#2b2b2b",
+          "arrowBg": "#9d2a35",
+          "arrowFg": "",
+          "arrowBorder": "",
+          "cardBorder": "",
+          "descFg": "",
+          "metaFg": "",
+          "titleFg": "#df3649",
+          "nextBg": "#2b2b2b",
+          "closeFg": "",
+          "title": "#df3649"
+        },
+        "buttons": []
       }
     ],
     "openStyle": "sheet"
