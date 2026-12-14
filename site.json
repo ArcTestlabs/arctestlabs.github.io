@@ -312,7 +312,7 @@
           {
             "id": "7ssic3",
             "label": "Buy prismarine",
-            "url": "",
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "openTarget": "newtab",
             "style": "accent",
             "bg": "#df3649",
@@ -323,8 +323,8 @@
         "links": [
           {
             "id": "7g6m67",
-            "label": "External link",
-            "url": "",
+            "label": "Dont click this",
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "openTarget": "newtab"
           }
         ],
@@ -332,6 +332,13 @@
         "media": [
           {
             "src": "images/card-mxe0w9h4.jpg"
+          },
+          {
+            "src": "images/gal-mxmxl6gn.jpg",
+            "name": "images (6).jpg"
+          },
+          {
+            "src": "images/project-mx2qs5b9.jpg"
           }
         ],
         "hidePrimaryBtn": true,
