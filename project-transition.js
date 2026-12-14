@@ -80,7 +80,17 @@
     }
     ((p && p.gallery) || []).forEach(function (g) {
       if (!g || !g.src || known(g.src)) return;
-      out.push({ src: g.src, video: !!g.video, embed: !!g.embed, aspect: g.aspect || 0 });
+      out.push({
+        src: g.src,
+        video: !!g.video,
+        embed: !!g.embed,
+        file: !!g.file,
+        audio: !!g.audio,
+        name: g.name || '',
+        size: Number(g.size) || 0,
+        ext: g.ext || '',
+        aspect: g.aspect || 0
+      });
     });
     return out;
   }
@@ -462,7 +472,7 @@
     }
 
     function slideMedia(sl) {
-      return sl ? sl.querySelector('.pv-embed, video, img') : null;
+      return sl ? sl.querySelector('.pv-embed, video, img, .pv-file') : null;
     }
 
     function projectRatio() {
@@ -482,6 +492,14 @@
         if (!w || w.style.aspectRatio) continue;
         w.style.aspectRatio = String(r || 16 / 9);
       }
+    }
+
+    function formatSlideFileSize(bytes) {
+      var n = Number(bytes);
+      if (!(n > 0) || !isFinite(n)) return '';
+      if (n < 1024) return Math.round(n) + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+      return (n / 1048576).toFixed(1) + ' MB';
     }
 
     function buildSlides(list) {
@@ -516,6 +534,29 @@
             if (slides[index] === sl && isOpen && !animating) settle(true);
           });
           sl.appendChild(v);
+        } else if (item.file || item.audio) {
+          var fc = el('div', 'pv-file');
+          var fallbackName = (String(item.src || '').split('/').pop() || 'file').split('?')[0];
+          var fileName = item.name || fallbackName;
+          var extText = (item.ext || (fileName.indexOf('.') > 0 ? fileName.split('.').pop() : '') || (item.audio ? 'AUDIO' : 'FILE')).toUpperCase();
+          fc.appendChild(el('span', 'pv-file-badge', extText));
+          fc.appendChild(el('p', 'pv-file-name', fileName));
+          var szText = formatSlideFileSize(item.size);
+          if (szText) fc.appendChild(el('p', 'pv-file-meta', szText));
+          if (item.audio && item.src) {
+            var au = el('audio');
+            au.controls = true;
+            au.preload = 'metadata';
+            au.src = item.src;
+            fc.appendChild(au);
+          }
+          if (item.src) {
+            var dl = el('a', 'btn pv-file-dl', 'Download');
+            dl.href = item.src;
+            dl.setAttribute('download', fileName);
+            fc.appendChild(dl);
+          }
+          sl.appendChild(fc);
         } else if (item.src) {
           var im = el('img');
           im.src = item.src;

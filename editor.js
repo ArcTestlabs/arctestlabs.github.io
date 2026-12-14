@@ -26,7 +26,60 @@
        Configurable desktop (keyboard & mouse) and phone presets in Editor settings,
        or open index.html#edit.
   ------------------------------------------------------------------ */
-  var ET = window.TestlabsEditorTrigger;
+  var ET = (typeof window !== 'undefined' && window.TestlabsEditorTrigger) || null;
+
+  function extensionOfFile(name) {
+    var base = String(name || '').split('/').pop().split('\\').pop();
+    var dot = base.lastIndexOf('.');
+    if (dot <= 0 || dot === base.length - 1) return '';
+    return base.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+  }
+
+  function sanitizeDropBaseName(name) {
+    var base = String(name || 'file').split('/').pop().split('\\').pop();
+    var dot = base.lastIndexOf('.');
+    var stem = dot > 0 ? base.slice(0, dot) : base;
+    var clean = stem.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36);
+    return clean || 'file';
+  }
+
+  function formatFileSize(bytes) {
+    var n = Number(bytes);
+    if (!(n > 0) || !isFinite(n)) return '';
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function classifyDroppedFile(fileName, mimeType) {
+    var ext = extensionOfFile(fileName);
+    var mime = String(mimeType || '').toLowerCase().split(';')[0].trim();
+    if (ext === 'gif' || mime === 'image/gif') return { kind: 'gif', ext: ext || 'gif' };
+    if (ext === 'svg' || mime === 'image/svg+xml') return { kind: 'svg', ext: 'svg' };
+    if (/^(png|jpe?g|webp|avif|bmp|ico|jfif|heic|heif|tiff?)$/.test(ext) || (/^image\//.test(mime) && mime !== 'image/svg+xml')) {
+      return { kind: 'image', ext: ext || 'png' };
+    }
+    if (/^(mp4|webm|mov|m4v|ogv|mkv|avi)$/.test(ext) || /^video\//.test(mime)) {
+      return { kind: 'video', ext: ext || 'mp4' };
+    }
+    if (/^(mp3|wav|ogg|flac|m4a|aac|opus|aiff|weba)$/.test(ext) || /^audio\//.test(mime)) {
+      return { kind: 'audio', ext: ext || 'mp3' };
+    }
+    return { kind: 'file', ext: ext || 'bin' };
+  }
+
+  if (typeof document === 'undefined') {
+    if (typeof module === 'object' && module.exports) {
+      module.exports = {
+        extensionOfFile: extensionOfFile,
+        sanitizeDropBaseName: sanitizeDropBaseName,
+        formatFileSize: formatFileSize,
+        classifyDroppedFile: classifyDroppedFile
+      };
+    }
+    return;
+  }
+
   var DEFAULT = {
     v: 3,
     name: 'Testlabs',
@@ -1881,6 +1934,19 @@
           vidEl.addEventListener('loadedmetadata', fitVid);
           fitTasks.push(fitVid);
           sl.appendChild(vidEl);
+        } else if (isGalleryFileEntry(m) || isGalleryAudioEntry(m)) {
+          var isAud = isGalleryAudioEntry(m);
+          var fName = m.name || (String(m.src || '').split('/').pop() || 'file').split('?')[0];
+          var fExt = (m.ext || extensionOfFile(fName) || (isAud ? 'AUDIO' : 'FILE')).toUpperCase();
+          var fSize = formatFileSize(m.size);
+          var fBox = h('div', { class: 'shop-modal-file' },
+            h('span', { class: 'shop-modal-file-badge', text: fExt }),
+            h('p', { class: 'shop-modal-file-name', text: fName }),
+            fSize ? h('p', { class: 'shop-modal-file-meta', text: fSize }) : null,
+            isAud ? h('audio', { controls: 'controls', preload: 'metadata', src: imgSrc(m.src) }) : null,
+            h('a', { class: 'shop-btn shop-modal-file-dl', href: imgSrc(m.src), download: fName, text: 'Download' })
+          );
+          sl.appendChild(fBox);
         } else {
           var imEl = imgEl(m.src);
           var fitImg = function () {
@@ -3209,15 +3275,34 @@
     return pr.media;
   }
 
+  function isGalleryAudioEntry(m) {
+    if (!m) return false;
+    if (m.type === 'audio') return true;
+    var s = String(m.src || '').trim();
+    return /\.(mp3|wav|ogg|flac|m4a|aac|opus|aiff|weba)(\?|#|$)/i.test(s);
+  }
+
+  function isGalleryFileEntry(m) {
+    if (!m) return false;
+    if (m.type === 'file') return true;
+    if (m.type === 'video' || m.type === 'audio' || m.embed) return false;
+    var s = String(m.src || '').trim();
+    if (!s) return false;
+    if (isDirectImageUrl(s) || isDirectVideoUrl(s) || embedSrc(s)) return false;
+    if (/^files\//i.test(s)) return true;
+    if (!/^https?:/i.test(s)) return true;
+    return /\.(pdf|zip|rar|7z|tar|gz|blend|fbx|obj|glb|gltf|psd|ai|txt|md|json|csv|exe|dmg|ttf|otf|woff2?)(\?|#|$)/i.test(s);
+  }
+
   /* The first still picture in a gallery, used as a card cover when the card
-     has no picture of its own. Videos and embeds are skipped. */
+     has no picture of its own. Videos, audio, files and embeds are skipped. */
   function firstPicture(owner) {
     var list = (owner && Array.isArray(owner.media)) ? owner.media : [];
     for (var k = 0; k < list.length; k++) {
       var m = list[k];
       if (!m || !m.src) continue;
       if (m.embed || m.type === 'video' || embedSrc(m.src)) continue;
-      if (isDirectVideoUrl(m.src)) continue;
+      if (isDirectVideoUrl(m.src) || isGalleryFileEntry(m) || isGalleryAudioEntry(m)) continue;
       return m.src;
     }
     return '';
@@ -3264,7 +3349,11 @@
           return m && (m.src || (m.type === 'video' && (m.embed || m.url)));
         }).map(function (m) {
           var isVidFile = isDirectVideoUrl(m.src);
-          var gEmb = !isVidFile ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src || m.url || '', m.type === 'video')) : '';
+          var isAudio = !isVidFile && isGalleryAudioEntry(m);
+          var isFile = !isVidFile && !isAudio && isGalleryFileEntry(m);
+          var gEmb = (!isVidFile && !isAudio && !isFile)
+            ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src || m.url || '', m.type === 'video'))
+            : '';
           var isEmbed = !!gEmb;
           var ar = extractMediaAspect(m);
           return {
@@ -3272,7 +3361,12 @@
             caption: m.caption || '',
             embed: isEmbed,
             aspect: Number(ar) > 0 ? Number(ar) : 0,
-            video: !isEmbed && (m.type === 'video' || isVidFile)
+            video: !isEmbed && !isAudio && !isFile && (m.type === 'video' || isVidFile),
+            audio: isAudio,
+            file: isFile,
+            name: m.name || '',
+            size: Number(m.size) || 0,
+            ext: m.ext || ''
           };
         })
       };
@@ -3433,13 +3527,28 @@
     if (!m || !m.src) return null;
     var fig = h('figure', { class: 'pmedia' });
     var isVidFile = isDirectVideoUrl(m.src);
-    var mEmb = !isVidFile ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src, m.type === 'video')) : '';
+    var isAudio = !isVidFile && isGalleryAudioEntry(m);
+    var isFile = !isVidFile && !isAudio && isGalleryFileEntry(m);
+    var mEmb = (!isVidFile && !isAudio && !isFile)
+      ? ((m.embed && safeEmbedHttpUrl(m.embed)) || embedSrc(m.src, m.type === 'video'))
+      : '';
     if (mEmb) {
       fig.appendChild(vidBox(mEmb, extractMediaAspect(m)));
-    } else if (badVideoLink(m.src)) {
+    } else if (!isAudio && !isFile && badVideoLink(m.src)) {
       fig.appendChild(h('p', { class: 'vid-bad', text: 'This video link is not supported' }));
     } else if (m.type === 'video' || isVidFile) {
       fig.appendChild(videoEl(m.src, null, extractMediaAspect(m)));
+    } else if (isAudio || isFile) {
+      var fName = m.name || (String(m.src || '').split('/').pop() || 'file').split('?')[0];
+      var fExt = (m.ext || extensionOfFile(fName) || (isAudio ? 'AUDIO' : 'FILE')).toUpperCase();
+      var fSize = formatFileSize(m.size);
+      fig.appendChild(h('div', { class: 'pv-file' },
+        h('span', { class: 'pv-file-badge', text: fExt }),
+        h('p', { class: 'pv-file-name', text: fName }),
+        fSize ? h('p', { class: 'pv-file-meta', text: fSize }) : null,
+        isAudio ? h('audio', { controls: 'controls', preload: 'metadata', src: imgSrc(m.src) }) : null,
+        h('a', { class: 'btn pv-file-dl', href: imgSrc(m.src), download: fName, text: 'Download' })
+      ));
     } else {
       fig.appendChild(imgEl(m.src));
     }
@@ -3659,16 +3768,26 @@
   function mediaRow(list, m, k) {
     var row = h('div', { class: 'mrow' });
     var th = h('span', { class: 'mthumb' });
-    var isVid = m.type === 'video' || !!m.embed || isDirectVideoUrl(m.src) || !!embedSrc(m.src);
+    var isAudio = isGalleryAudioEntry(m);
+    var isFile = !isAudio && isGalleryFileEntry(m);
+    var isVid = !isAudio && !isFile && (m.type === 'video' || !!m.embed || isDirectVideoUrl(m.src) || !!embedSrc(m.src));
     if (isVid) {
       th.appendChild(h('span', { text: 'VID' }));
+    } else if (isAudio) {
+      th.appendChild(h('span', { text: 'AUD' }));
+    } else if (isFile) {
+      var badge = (m.ext || extensionOfFile(m.name || m.src) || 'FILE').toUpperCase().slice(0, 5);
+      th.appendChild(h('span', { text: badge }));
     } else {
       var im = h('img', { src: imgSrc(m.src), alt: '' });
       im.addEventListener('error', function () { im.remove(); });
       th.appendChild(im);
     }
     row.appendChild(th);
-    row.appendChild(h('span', { class: 'mname', text: short((m.src || '').split('/').pop() || m.src, 24) }));
+    var displayName = m.name || ((m.src || '').split('/').pop() || m.src);
+    var sizeText = (isFile || isAudio) && m.size ? formatFileSize(m.size) : '';
+    row.appendChild(h('span', { class: 'mname', text: displayName, title: displayName }));
+    if (sizeText) row.appendChild(h('span', { class: 'msize', text: sizeText }));
     if (isVid) {
       row.appendChild(h('button', {
         class: 'ib mrow-ar',
@@ -3736,7 +3855,7 @@
         fr.onerror = function () { toast('I could not open that file.'); };
         fr.onload = function () {
           var path = (kind === 'video' ? 'videos/' : 'images/') + Date.now().toString(36) + '.' + (ext || (isGif ? 'gif' : 'bin'));
-          pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
+          pending[path] = { b64: String(fr.result).split(',')[1] || '', url: fr.result };
           toast(isGif ? 'GIF added (animation kept). Tap Save to publish it.' : 'Added. Tap Save to publish it.');
           if (kind === 'video') {
             probeVideoAspect(String(fr.result)).then(function (ar) {
@@ -3756,13 +3875,152 @@
     inp.click();
   }
 
+  function storeRawDroppedFile(f, dir, ext, typeName, done) {
+    if (f.size > VIDEO_MAX) {
+      toast((f.name || 'That file') + ' is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB.');
+      done(null);
+      return;
+    }
+    var fr = new FileReader();
+    fr.onerror = function () {
+      toast('Could not read ' + (f.name || 'that file') + '.');
+      done(null);
+    };
+    fr.onload = function () {
+      var salt = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      var stem = sanitizeDropBaseName(f.name);
+      var cleanExt = ext ? ('.' + ext) : '';
+      var path = dir + '/' + stem + '-' + salt + cleanExt;
+      var dataUrl = String(fr.result || '');
+      pending[path] = { b64: dataUrl.split(',')[1] || '', url: dataUrl };
+      if (typeName === 'video') {
+        probeVideoAspect(dataUrl).then(function (ar) {
+          var vEnt = { src: path, type: 'video', name: f.name || stem + cleanExt, size: f.size };
+          if (ar > 0) vEnt.aspect = ar;
+          done(vEnt);
+        });
+      } else if (typeName === 'audio') {
+        done({ src: path, type: 'audio', name: f.name || stem + cleanExt, size: f.size, ext: (ext || 'AUD').toUpperCase(), mime: f.type || '' });
+      } else if (typeName === 'svg' || typeName === 'gif') {
+        done({ src: path, name: f.name || stem + cleanExt });
+      } else {
+        done({ src: path, type: 'file', name: f.name || stem + cleanExt, size: f.size, ext: (ext || 'FILE').toUpperCase(), mime: f.type || '' });
+      }
+    };
+    fr.readAsDataURL(f);
+  }
+
+  function ingestGalleryFile(f, done) {
+    if (!f) { done(null); return; }
+    var info = classifyDroppedFile(f.name, f.type);
+    if (info.kind === 'gif') {
+      storeRawDroppedFile(f, 'images', 'gif', 'gif', done);
+      return;
+    }
+    if (info.kind === 'svg') {
+      storeRawDroppedFile(f, 'images', 'svg', 'svg', done);
+      return;
+    }
+    if (info.kind === 'video') {
+      storeRawDroppedFile(f, 'videos', info.ext || 'mp4', 'video', done);
+      return;
+    }
+    if (info.kind === 'audio') {
+      storeRawDroppedFile(f, 'files', info.ext || 'mp3', 'audio', done);
+      return;
+    }
+    if (info.kind === 'image') {
+      readPicture(f, 'gal', function (path) {
+        done({ src: path, name: f.name || '' });
+      }, function () {
+        /* Browser could not decode exotic image format on canvas; keep original file safely. */
+        storeRawDroppedFile(f, 'files', info.ext || 'bin', 'file', done);
+      });
+      return;
+    }
+    storeRawDroppedFile(f, 'files', info.ext || 'bin', 'file', done);
+  }
+
+  function ingestGalleryFiles(files, list, onState, onFinish) {
+    var arr = Array.prototype.slice.call(files || []).filter(Boolean);
+    if (!arr.length) return;
+    if (onState) onState(true, arr.length);
+    var idx = 0, added = 0;
+    function next() {
+      if (idx >= arr.length) {
+        if (onState) onState(false, added);
+        if (added > 0) {
+          toast(added === 1 ? 'File added. Tap Save to publish it.' : (added + ' files added. Tap Save to publish them.'));
+          if (onFinish) onFinish(added);
+        }
+        return;
+      }
+      var f = arr[idx++];
+      ingestGalleryFile(f, function (entry) {
+        if (entry && entry.src) {
+          list.push(entry);
+          added++;
+        }
+        next();
+      });
+    }
+    next();
+  }
+
+  function attachDropTarget(targetEl, highlightEl, onFiles) {
+    if (!targetEl) return;
+    var depth = 0;
+    function hasFiles(ev) {
+      var dt = ev && ev.dataTransfer;
+      if (!dt) return false;
+      if (dt.files && dt.files.length) return true;
+      var types = dt.types;
+      if (!types) return false;
+      for (var i = 0; i < types.length; i++) {
+        if (types[i] === 'Files') return true;
+      }
+      return false;
+    }
+    targetEl.addEventListener('dragenter', function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      depth++;
+      if (highlightEl) highlightEl.classList.add('over');
+    });
+    targetEl.addEventListener('dragover', function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+      if (highlightEl && !highlightEl.classList.contains('over')) highlightEl.classList.add('over');
+    });
+    targetEl.addEventListener('dragleave', function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      depth = Math.max(0, depth - 1);
+      if (depth === 0 && highlightEl) highlightEl.classList.remove('over');
+    });
+    targetEl.addEventListener('drop', function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      depth = 0;
+      if (highlightEl) highlightEl.classList.remove('over');
+      var files = ev.dataTransfer && ev.dataTransfer.files;
+      if (files && files.length) onFiles(files);
+    });
+  }
+
   /* ---------- reusing media that is already on the site or in GitHub ---------- */
   function siteMediaList(extraList) {
     var out = [], seen = {};
     function add(src) {
       if (!src || typeof src !== 'string') return;
       var s = src.trim();
-      if (!s || /^(data:|blob:)/i.test(s)) return;
+      if (!s || /^(data:|blob:)/i.test(s) || /^files\//i.test(s)) return;
+      if (isGalleryFileEntry({ src: s }) || isGalleryAudioEntry({ src: s })) return;
       if (seen[s]) return;
       seen[s] = 1;
       var video = embedSrc(s) ? true : /\.(mp4|webm|ogv|mov|m4v)(\?|#|$)/i.test(s);
@@ -3915,10 +4173,54 @@
   /* One gallery editor shared by work projects and shop / custom-page cards. */
   function galleryEditor(body, owner, note) {
     section(body, 'Gallery');
-    body.appendChild(h('p', { class: 'note', text: note || 'Images, GIFs, videos and links, shown after the card preview image. GIFs are uploaded untouched so they keep moving.' }));
+    body.appendChild(h('p', { class: 'note', text: note || 'Drop any files here or use the buttons below. Images, GIFs, videos, audio, ZIP, PDF and other files stay in order when opened.' }));
     var list = ensureMedia(owner);
-    if (!list.length) body.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
-    list.forEach(function (m, k) { body.appendChild(mediaRow(list, m, k)); });
+    var galList = h('div', { class: 'gal-list' });
+    if (!list.length) galList.appendChild(h('p', { class: 'note', text: 'Nothing in the gallery yet.' }));
+    list.forEach(function (m, k) { galList.appendChild(mediaRow(list, m, k)); });
+
+    var dzTitle = h('span', { class: 'dropzone-title', text: 'Drop any files here' });
+    var dzSub = h('span', { class: 'dropzone-sub', text: 'Click or drag images, GIFs, videos, audio, ZIP, PDF, 3D or any file type' });
+    var dzBtn = h('button', {
+      class: 'dropzone',
+      type: 'button',
+      'aria-label': 'Drop any files here or click to browse all file types'
+    }, dzTitle, dzSub);
+
+    function handleGalleryFiles(files) {
+      ingestGalleryFiles(files, list, function (busyDrop, count) {
+        dzBtn.classList.toggle('busy', !!busyDrop);
+        if (busyDrop) {
+          dzTitle.textContent = count > 1 ? ('Reading ' + count + ' files…') : 'Reading file…';
+        } else {
+          dzTitle.textContent = 'Drop any files here';
+        }
+      }, function () {
+        chg();
+        renderInspector();
+      });
+    }
+
+    dzBtn.addEventListener('click', function () {
+      if (pickInput && pickInput.parentNode) pickInput.remove();
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.multiple = true;
+      inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+      inp.addEventListener('change', function () {
+        var files = inp.files;
+        setTimeout(function () { if (inp.parentNode) inp.remove(); }, 0);
+        if (files && files.length) handleGalleryFiles(files);
+      });
+      pickInput = inp;
+      document.body.appendChild(inp);
+      inp.click();
+    });
+
+    attachDropTarget(dzBtn, dzBtn, handleGalleryFiles);
+    attachDropTarget(galList, galList, handleGalleryFiles);
+    galList.appendChild(dzBtn);
+    body.appendChild(galList);
     body.appendChild(h('div', { class: 'row' },
       sb('Add image', function () { pickMedia('image', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
       sb('Add GIF', function () { pickMedia('gif', function (p) { list.push({ src: p }); chg(); renderInspector(); }); }),
@@ -4530,6 +4832,20 @@
       openMediaPicker('image', function (p) { set(p); paint(); chg(); });
     });
     rm = sb('Remove', function () { set(''); paint(); chg(); });
+    attachDropTarget(thumb, thumb, function (files) {
+      var f = files && files[0];
+      if (!f) return;
+      var info = classifyDroppedFile(f.name, f.type);
+      if (info.kind === 'gif' || info.kind === 'image') {
+        readPicture(f, kind, function (p) { set(p); paint(); chg(); });
+      } else if (info.kind === 'svg') {
+        storeRawDroppedFile(f, 'images', 'svg', 'svg', function (ent) {
+          if (ent && ent.src) { set(ent.src); paint(); chg(); }
+        });
+      } else {
+        toast('Cover boxes take images or GIFs — drop other file types in Gallery.');
+      }
+    });
     box.appendChild(thumb);
     box.appendChild(h('div', { class: 'row' }, choose, reuse, rm));
     if (hint) box.appendChild(h('p', { class: 'note', text: hint }));
@@ -4821,8 +5137,8 @@
       } },
       { n: 'Media', f: function (body) {
         appendPreviewToggle(body);
-        body.appendChild(h('p', { class: 'note', text: 'Pictures, animated GIFs and videos for this product popup. The Cover opens first, followed by everything you add here.' }));
-        galleryEditor(body, sit, 'Add photos, animated GIFs, MP4 videos, or YouTube/Vimeo links. GIFs upload untouched so animation plays cleanly.');
+        body.appendChild(h('p', { class: 'note', text: 'Photos, GIFs, videos, and downloadable files for this popup. The Cover opens first, followed by everything you add here.' }));
+        galleryEditor(body, sit, 'Drop any file type below or add media & links. GIFs upload untouched so animation plays cleanly.');
       } },
       { n: 'Buttons', f: function (body) {
         appendPreviewToggle(body);
@@ -5451,7 +5767,7 @@
           section(body, 'Description');
           body.appendChild(fArea('Description', pr.description, function (v) { pr.description = v; chg(); }, 5));
 
-          galleryEditor(body, pr, 'Images, GIFs, videos and embed links, shown in this order when the project is open. GIFs are uploaded untouched so they keep moving.');
+          galleryEditor(body, pr, 'Drop any file type below (images, GIFs, videos, audio, ZIP, PDF, 3D, etc.) or add links. Shown in this order when opened.');
         } },
         { n: 'Text', f: function (body) {
           section(body, 'Text');
@@ -6524,18 +6840,21 @@
     document.body.appendChild(inp);
     inp.click();
   }
-  function readPicture(f, kind, done) {
+  function readPicture(f, kind, done, onFail) {
     var extRaw = (f && f.name ? f.name.split('.').pop() : '').toLowerCase();
     if (extRaw === 'gif' || (f && f.type === 'image/gif')) {
       if (f.size > VIDEO_MAX) {
         toast('That GIF is ' + Math.round(f.size / 1048576) + ' MB. The limit is ' + VIDEO_MAX_MB + ' MB.');
+        if (onFail) onFail();
         return;
       }
       var gifFr = new FileReader();
-      gifFr.onerror = function () { toast('I could not open that GIF.'); };
+      gifFr.onerror = function () {
+        if (onFail) onFail(); else toast('I could not open that GIF.');
+      };
       gifFr.onload = function () {
         var gifPath = 'images/' + kind + '-' + Date.now().toString(36) + '.gif';
-        pending[gifPath] = { b64: String(gifFr.result).split(',')[1], url: gifFr.result };
+        pending[gifPath] = { b64: String(gifFr.result).split(',')[1] || '', url: gifFr.result };
         toast('GIF added (animation kept). Tap Save to publish it.');
         done(gifPath);
       };
@@ -6544,7 +6863,9 @@
     }
     toast('Reading picture…');
     var fr = new FileReader();
-    fr.onerror = function () { toast('I could not open that file. Try another picture.'); };
+    fr.onerror = function () {
+      if (onFail) onFail(); else toast('I could not open that file. Try another picture.');
+    };
     fr.onload = function () {
       var img = new Image();
       img.onload = function () {
@@ -6585,10 +6906,12 @@
           toast('Picture added. Tap Save to publish it.');
           done(path);
         } catch (err) {
-          toast('I could not process that picture. Try a JPG or PNG.');
+          if (onFail) onFail(); else toast('I could not process that picture. Try a JPG or PNG.');
         }
       };
-      img.onerror = function () { toast('That picture type can’t be read here. Use a JPG, PNG or WebP.'); };
+      img.onerror = function () {
+        if (onFail) onFail(); else toast('That picture type can’t be read here. Use a JPG, PNG or WebP.');
+      };
       img.src = fr.result;
     };
     fr.readAsDataURL(f);
@@ -6679,6 +7002,8 @@
     insp.appendChild(screenswEl);
     insp.appendChild(inspTabs);
     insp.appendChild(inspBody);
+    insp.addEventListener('dragover', function (e) { e.preventDefault(); });
+    insp.addEventListener('drop', function (e) { e.preventDefault(); });
     ui.appendChild(insp);
     if (window.smoothPage && window.smoothPage.bind) window.smoothPage.bind(inspBody);
     if (window.ResizeObserver) {
