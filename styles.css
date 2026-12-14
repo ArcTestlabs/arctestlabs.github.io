@@ -105,6 +105,22 @@ body {
   font-synthesis: none;
   overflow-x: hidden;
 }
+body.preload,
+body.preload *,
+body.preload *::before,
+body.preload *::after {
+  transition: none !important;
+}
+html.boot .ld-card,
+html.boot .work-head,
+html.boot .projects .project,
+html.boot .ld-run,
+body.preload .ld-card,
+body.preload .work-head,
+body.preload .projects .project,
+body.preload .ld-run {
+  animation: none !important;
+}
 img { max-width: 100%; }
 /* Selecting text flips to the page's own ink instead of a browser blue. */
 ::selection { background: var(--fg); color: var(--bg); }

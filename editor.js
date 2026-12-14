@@ -68,13 +68,63 @@
     return { kind: 'file', ext: ext || 'bin' };
   }
 
+  var FONT_FAMILY_NAMES = {
+    tiny5: 'Tiny5',
+    dmmono: 'DM Mono',
+    editundo: 'Edit Undo',
+    inter: 'Inter',
+    grotesk: 'Space Grotesk',
+    spacemono: 'Space Mono',
+    playfair: 'Playfair Display',
+    dmserif: 'DM Serif Display',
+    bebas: 'Bebas Neue',
+    silkscreen: 'Silkscreen',
+    custom: 'My Custom Font'
+  };
+
+  function buildFontReadyDescriptors(cfg) {
+    var seen = {};
+    var out = [];
+    function add(family, weight) {
+      var clean = String(family || '').replace(/["']/g, '').trim();
+      if (!clean || /^system|^sans|^monospace$/i.test(clean)) return;
+      var resolved = FONT_FAMILY_NAMES[clean] || clean;
+      var spec = (weight || '400') + ' 16px "' + resolved + '"';
+      if (!seen[spec]) { seen[spec] = 1; out.push(spec); }
+    }
+    add('Silkscreen', '400');
+    add('Silkscreen', '700');
+    add('Edit Undo', '400');
+    if (cfg && typeof cfg === 'object') {
+      var L = cfg.layout || {};
+      add(L.headFont, '400');
+      add(L.bodyFont, '400');
+      var LD = cfg.landing || {};
+      if (LD.cursorFont) add(LD.cursorFont, '400');
+      if (LD.fonts) {
+        add(LD.fonts.main, '400');
+        add(LD.fonts.caption, '400');
+        add(LD.fonts.caption, '700');
+      }
+      if (cfg.shop && cfg.shop.font) add(cfg.shop.font, '400');
+      if (Array.isArray(cfg.customPages)) {
+        cfg.customPages.forEach(function (pg) {
+          if (pg && pg.font) add(pg.font, '400');
+        });
+      }
+      if (cfg.fontFile) add('My Custom Font', '400');
+    }
+    return out;
+  }
+
   if (typeof document === 'undefined') {
     if (typeof module === 'object' && module.exports) {
       module.exports = {
         extensionOfFile: extensionOfFile,
         sanitizeDropBaseName: sanitizeDropBaseName,
         formatFileSize: formatFileSize,
-        classifyDroppedFile: classifyDroppedFile
+        classifyDroppedFile: classifyDroppedFile,
+        buildFontReadyDescriptors: buildFontReadyDescriptors
       };
     }
     return;
@@ -2552,10 +2602,17 @@
     LD = LD || S.landing || DEFAULT.landing;
     var pxs = Math.max(10, Math.min(200, Number(LD.tickerSpeed) || 64));
     run.style.animationDirection = ldFlag(LD, 'tickerReverse', false) ? 'reverse' : 'normal';
-    requestAnimationFrame(function () {
+    function measure() {
+      if (!run.isConnected) return;
       var w = run.scrollWidth / 2;
       run.style.animationDuration = (w > 0 ? Math.max(8, w / pxs) : 28) + 's';
-    });
+    }
+    requestAnimationFrame(measure);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        if (run.isConnected) requestAnimationFrame(measure);
+      }).catch(function () {});
+    }
   }
   function syncTicker() {
     var LD = S.landing || DEFAULT.landing;
@@ -2647,8 +2704,8 @@
     if (!items.length && !editing) {
       box.appendChild(h('p', { class: 'projects-empty', text: 'No projects yet.' }));
     }
-    if (!document.documentElement.classList.contains('wk-done')) {
-      setTimeout(function () { document.documentElement.classList.add('wk-done'); }, 1400);
+    if (bootRevealed && !document.documentElement.classList.contains('wk-done')) {
+      scheduleWorkDone();
     }
     var LDw = S.landing || DEFAULT.landing;
     (WP.buttons || []).forEach(function (bt, bi) {
@@ -7316,6 +7373,37 @@
   }
 
   /* ---------- start ---------- */
+  var bootRevealed = false;
+  var workDoneScheduled = false;
+
+  function scheduleWorkDone() {
+    if (workDoneScheduled || document.documentElement.classList.contains('wk-done')) return;
+    workDoneScheduled = true;
+    setTimeout(function () {
+      document.documentElement.classList.add('wk-done');
+    }, 1400);
+  }
+
+  function waitForFontsReady(cfg, maxWaitMs) {
+    if (!document.fonts || !document.fonts.ready) return Promise.resolve();
+    var cap = Math.max(300, Number(maxWaitMs) || 2200);
+    var descriptors = buildFontReadyDescriptors(cfg);
+    var loads = descriptors.map(function (desc) {
+      try {
+        return typeof document.fonts.load === 'function'
+          ? document.fonts.load(desc).catch(function () {})
+          : Promise.resolve();
+      } catch (e) {
+        return Promise.resolve();
+      }
+    });
+    var readyPromise = Promise.all(loads).then(function () {
+      return document.fonts.ready;
+    }).catch(function () {});
+    var timeout = new Promise(function (res) { setTimeout(res, cap); });
+    return Promise.race([readyPromise, timeout]);
+  }
+
   function loadPublic() {
     var timeout = new Promise(function (res) { setTimeout(function () { res(null); }, 2500); });
     var req = fetch('site.json?v=' + Date.now(), { cache: 'no-store' })
@@ -7323,11 +7411,33 @@
       .catch(function () { return null; });
     return Promise.race([req, timeout]);
   }
+
+  function lockAllViewPositions() {
+    var current = window.__testlabsCurrentView ? window.__testlabsCurrentView() : 'choose';
+    if (window.__testlabsLockInitialPositions) {
+      window.__testlabsLockInitialPositions(current);
+    } else if (window.__testlabsPlace) {
+      window.__testlabsPlace(current, { prevView: 'choose', instant: true });
+    }
+    if (window.smoothPage && window.smoothPage.refresh) {
+      window.smoothPage.refresh();
+    }
+  }
+
   function revealBoot() {
-    /* two frames: the first painted frame is already the real page */
+    if (bootRevealed) return;
+    bootRevealed = true;
+    lockAllViewPositions();
+    var stageEl = document.getElementById('stage');
+    if (stageEl) void stageEl.offsetHeight;
+    /* Two frames: lock final positions with .preload active, then release transitions & reveal together. */
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
+        if (document.body) document.body.classList.remove('preload');
+        if (window.__testlabsUnlockBoot) window.__testlabsUnlockBoot();
+        else if (stageEl) stageEl.classList.remove('no-anim');
         document.documentElement.classList.remove('boot');
+        scheduleWorkDone();
       });
     });
   }
@@ -7340,10 +7450,33 @@
     var storedAcc = loadStoredAccess();
     if (storedAcc) S.editorAccess = storedAcc;
     saved = JSON.stringify(S);
+    applyLayout();
+    return waitForFontsReady(S, 2200);
+  }).then(function () {
+    if (location.hash === '#edit') {
+      editing = true;
+      sel = null;
+      histInit();
+      showChrome();
+    }
     render();
+    if (editing) {
+      renderInspector();
+      var cfg = getCfg();
+      if (cfg && cfg.token && cfg.owner && cfg.repo) {
+        freshFromGitHub(cfg).then(function (d) {
+          if (d && editing && !isDirty()) {
+            S = merge(DEFAULT, d);
+            var storedAcc2 = loadStoredAccess();
+            if (storedAcc2 && !d.editorAccess) S.editorAccess = storedAcc2;
+            saved = JSON.stringify(S);
+            histInit(); render(); renderInspector(); updateBar();
+          }
+        });
+      }
+    }
     app.classList.remove('loading');
     revealBoot();
-    if (location.hash === '#edit') enterEdit();
   });
   /* ---------- restored: motion helpers, Overall and Motion tabs ---------- */
   var EASE_PRESETS = [

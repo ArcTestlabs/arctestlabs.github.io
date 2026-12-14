@@ -105,6 +105,12 @@
   }
 
   bindViews();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      bindViews();
+      refreshAll();
+    }).catch(function () {});
+  }
 
   /* Auto-bind dynamically mounted editor panels & sheet dialogs under #ui. */
   var uiHost = document.getElementById('ui');

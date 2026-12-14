@@ -30,10 +30,26 @@
       html.boot { background: #0e0e0e; }
       html.boot body { opacity: 0; }
       body { transition: opacity .18s linear; }
+      body.preload,
+      body.preload *,
+      body.preload *::before,
+      body.preload *::after {
+        transition: none !important;
+      }
+      html.boot .ld-card,
+      html.boot .work-head,
+      html.boot .projects .project,
+      html.boot .ld-run,
+      body.preload .ld-card,
+      body.preload .work-head,
+      body.preload .projects .project,
+      body.preload .ld-run {
+        animation: none !important;
+      }
     </style>
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
+  <body class="preload">
     <div id="stage" class="no-anim">
       <section id="view-work" class="view view-work" aria-label="Work">
         <button class="to-choose" type="button" data-back-to-choose aria-label="Back to the choose screen">
