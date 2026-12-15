@@ -105,7 +105,7 @@
     "scaleTablet": 100,
     "scaleDesk": 150,
     "transitionStyle": "apple",
-    "phoneProjectAnim": "morph",
+    "phoneProjectAnim": "scale",
     "slideEase": "cubic-bezier(0.75,0,0.25,1)",
     "slideDur": 520,
     "slideMode": "slide",
