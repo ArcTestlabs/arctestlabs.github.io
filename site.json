@@ -21,7 +21,10 @@
       "url": "https://x.com/3dripper",
       "style": "normal",
       "bg": "",
-      "fg": ""
+      "fg": "",
+      "cursorOn": false,
+      "cursorStyle": "accent",
+      "cursorText": ""
     },
     {
       "id": "b2",
@@ -64,7 +67,7 @@
     }
   ],
   "work": {
-    "title": "",
+    "title": "Work with us",
     "sub": "",
     "items": [
       {
