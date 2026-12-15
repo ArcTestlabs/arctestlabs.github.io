@@ -13,9 +13,11 @@
 
   var EASE_MS = 400;
   var EASE_CURVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  var APPLE_CURVE = 'cubic-bezier(0.32, 0.72, 0, 1)';
   var SETTLE_MS = 440;
   var SETTLE_CURVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
   var SETTLE_TRANS = SETTLE_MS + 'ms ' + SETTLE_CURVE;
+  var PHONE_PROJECT_ANIMS = ['scale', 'sheet', 'fade', 'quick', 'morph'];
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -225,8 +227,10 @@
   }
 
   function computeFinalWidth(vw, maxWidth) {
-    var m = vw < 560 ? 12 : 24;
-    return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - 12));
+    var isMob = vw <= 760;
+    var m = vw < 560 ? 10 : 24;
+    var sh = isMob ? 6 : 12;
+    return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - sh));
   }
 
   function computeBodyMaxWidth(vw, maxWidth, borderWidth) {
@@ -253,10 +257,12 @@
     var vh = params.vh;
     var maxWidth = params.maxWidth || 720;
     var aspect = params.aspect || 0;
-    var m = vw < 560 ? 12 : 24;
+    var isMob = vw <= 760;
+    var m = vw < 560 ? 10 : 24;
+    var sh = isMob ? 6 : 12;
     var baseW = computeFinalWidth(vw, maxWidth);
-    var availW = Math.max(200, vw - m * 2 - 12);
-    var maxH = Math.max(160, vh - m * 2 - 12);
+    var availW = Math.max(200, vw - m * 2 - sh);
+    var maxH = Math.max(160, vh - m * 2 - sh);
     if (!(aspect > 1.02) || availW <= baseW) return baseW;
     var bw = params.borderWidth != null ? params.borderWidth : 4;
     var bh = params.borderHeight != null ? params.borderHeight : 6;
@@ -270,14 +276,16 @@
   function computeBoxGeometry(params) {
     var vw = params.vw;
     var vh = params.vh;
-    var m = vw < 560 ? 12 : 24;
+    var isMob = vw <= 760;
+    var m = vw < 560 ? 10 : 24;
+    var sh = isMob ? 6 : 12;
     var w = computeFinalWidth(vw, params.maxWidth);
-    var maxH = Math.max(160, vh - m * 2 - 12);
+    var maxH = Math.max(160, vh - m * 2 - sh);
     var naturalH = Math.ceil(params.naturalHeight || 0);
     var h = Math.min(naturalH, maxH);
     return {
-      left: Math.round((params.offsetLeft || 0) + (vw - w - 12) / 2),
-      top: Math.round((params.offsetTop || 0) + (vh - h - 12) / 2),
+      left: Math.round((params.offsetLeft || 0) + (vw - w - sh) / 2),
+      top: Math.round((params.offsetTop || 0) + (vh - h - sh) / 2),
       width: w,
       height: h,
       maxH: maxH,
@@ -332,6 +340,78 @@
     };
   }
 
+  function normalizeMotionStyle(v) {
+    return String(v || '').toLowerCase() === 'normal' ? 'normal' : 'apple';
+  }
+
+  function normalizePhoneProjectAnim(v) {
+    var s = String(v || '').toLowerCase();
+    return PHONE_PROJECT_ANIMS.indexOf(s) >= 0 ? s : 'scale';
+  }
+
+  function resolveTransitionConfig(params) {
+    params = params || {};
+    var vw = params.vw != null ? Number(params.vw) : (typeof window !== 'undefined' ? window.innerWidth : 1024);
+    var isMob = vw <= 760;
+    var motionStyle = normalizeMotionStyle(params.motionStyle);
+    var phoneAnim = normalizePhoneProjectAnim(params.phoneAnim);
+    var dir = params.direction === 'close' ? 'close' : 'open';
+    var apple = motionStyle === 'apple';
+    var easing = apple ? APPLE_CURVE : (isMob ? 'cubic-bezier(0.22, 1, 0.36, 1)' : EASE_CURVE);
+    var baseDur = Number(params.baseDuration) || EASE_MS;
+
+    if (!isMob) {
+      return {
+        isMob: false,
+        motionStyle: motionStyle,
+        phoneAnim: phoneAnim,
+        mode: 'morph',
+        useHeroMorph: true,
+        easing: easing,
+        duration: apple ? (dir === 'close' ? 380 : 440) : baseDur
+      };
+    }
+
+    if (phoneAnim === 'morph') {
+      return {
+        isMob: true,
+        motionStyle: motionStyle,
+        phoneAnim: phoneAnim,
+        mode: 'morph',
+        useHeroMorph: true,
+        easing: easing,
+        duration: apple ? (dir === 'close' ? 320 : 380) : (dir === 'close' ? Math.min(baseDur, 310) : Math.min(baseDur, 340))
+      };
+    }
+
+    var mobDur = 280;
+    if (phoneAnim === 'scale') mobDur = dir === 'close' ? 240 : 280;
+    else if (phoneAnim === 'sheet') mobDur = dir === 'close' ? 280 : 340;
+    else if (phoneAnim === 'fade') mobDur = dir === 'close' ? 200 : 240;
+    else if (phoneAnim === 'quick') mobDur = dir === 'close' ? 140 : 170;
+
+    return {
+      isMob: true,
+      motionStyle: motionStyle,
+      phoneAnim: phoneAnim,
+      mode: phoneAnim,
+      useHeroMorph: false,
+      easing: easing,
+      duration: mobDur
+    };
+  }
+
+  function scaleShadowCss(shadowCss, scale) {
+    var s = String(shadowCss || '').trim();
+    if (!s || s === 'none') return s;
+    var z = Number(scale);
+    if (!(z > 0) || Math.abs(z - 1) < 0.005) return s;
+    return s.replace(/(-?\d+(?:\.\d+)?)px/g, function (_m, num) {
+      var val = Math.round(parseFloat(num) * z * 100) / 100;
+      return val + 'px';
+    });
+  }
+
   function create(opts) {
     opts = opts || {};
     var cfg = {
@@ -341,6 +421,10 @@
       onBack: opts.onBack || null,
       onChange: opts.onChange || null,
       onAction: opts.onAction || null,
+      getMotionStyle: typeof opts.getMotionStyle === 'function' ? opts.getMotionStyle : null,
+      getPhoneAnim: typeof opts.getPhoneAnim === 'function' ? opts.getPhoneAnim : null,
+      motionStyle: opts.motionStyle || 'apple',
+      phoneAnim: opts.phoneAnim || 'scale',
       maxWidth: opts.maxWidth || 720,
       duration: opts.duration || EASE_MS
     };
@@ -399,14 +483,16 @@
     imgBox.appendChild(prevBtn);
     imgBox.appendChild(nextBtn);
 
+    var bottom = el('div', 'pv-bottom');
     var body = el('div', 'pv-body');
     var ring = el('div', 'pv-ring');
     ring.setAttribute('aria-hidden', 'true');
     var divider = el('div', 'pv-divider');
     divider.setAttribute('aria-hidden', 'true');
     imgBox.appendChild(divider);
+    bottom.appendChild(body);
     sc.appendChild(imgBox);
-    sc.appendChild(body);
+    sc.appendChild(bottom);
     pv.appendChild(sc);
     pv.appendChild(ring);
     cfg.root.appendChild(dim);
@@ -450,6 +536,31 @@
     }
 
     function dur(ms) { return reduced() ? 0 : ms; }
+
+    function currentMotionStyle() {
+      var raw = cfg.getMotionStyle ? cfg.getMotionStyle() : (document.documentElement.getAttribute('data-motion') || cfg.motionStyle);
+      return normalizeMotionStyle(raw);
+    }
+
+    function currentPhoneAnim() {
+      var raw = cfg.getPhoneAnim ? cfg.getPhoneAnim() : (document.documentElement.getAttribute('data-phone-anim') || cfg.phoneAnim);
+      return normalizePhoneProjectAnim(raw);
+    }
+
+    function morphTiming(direction) {
+      var vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+      var resolved = resolveTransitionConfig({
+        vw: vw,
+        motionStyle: currentMotionStyle(),
+        phoneAnim: currentPhoneAnim(),
+        direction: direction,
+        baseDuration: cfg.duration
+      });
+      if (reduced()) {
+        resolved.duration = 0;
+      }
+      return resolved;
+    }
 
     function emit(name, extra) {
       var i = cur ? cur.i : -1;
@@ -749,8 +860,10 @@
     function targetWidthForSlide(sl, vp) {
       var aspect = slideAspectRatio(sl);
       var baseW = computeFinalWidth(vp.vw, cfg.maxWidth);
-      var m = vp.vw < 560 ? 12 : 24;
-      var availW = Math.max(200, vp.vw - m * 2 - 12);
+      var isMob = vp.vw <= 760;
+      var m = vp.vw < 560 ? 10 : 24;
+      var sh = isMob ? 6 : 12;
+      var availW = Math.max(200, vp.vw - m * 2 - sh);
       if (!(aspect > 1.02) || availW <= baseW) return baseW;
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var imgCs = typeof getComputedStyle === 'function' ? getComputedStyle(imgBox) : null;
@@ -834,11 +947,13 @@
       void pv.offsetWidth;
       pv.classList.remove('pv-no-trans');
 
+      var settleEase = currentMotionStyle() === 'apple' ? APPLE_CURVE : SETTLE_CURVE;
+      var settleRule = SETTLE_MS + 'ms ' + settleEase;
       pv.classList.add('pv-settling');
       pv.style.transition =
-        'top ' + SETTLE_TRANS + ', left ' + SETTLE_TRANS +
-        ', width ' + SETTLE_TRANS + ', height ' + SETTLE_TRANS;
-      imgBox.style.transition = 'height ' + SETTLE_TRANS;
+        'top ' + settleRule + ', left ' + settleRule +
+        ', width ' + settleRule + ', height ' + settleRule;
+      imgBox.style.transition = 'height ' + settleRule;
       sc.style.overflowY = to.scrollable ? 'auto' : 'hidden';
 
       pv.style.left = to.left + 'px';
@@ -848,6 +963,7 @@
       if (slideH > 0) imgBox.style.height = slideH + 'px';
 
       settleTimer = setTimeout(clearSettleTransition, SETTLE_MS + 60);
+      fitSingleLineEyebrow();
       emit('pt:settle', { animate: true, target: to });
       return to;
     }
@@ -927,56 +1043,59 @@
         track.style.transform = 'translateX(' + endPct + '%)';
         void track.offsetWidth;
         track.style.transition = '';
-      } else if (wrappingLeft) {
-        slides[n - 1].style.order = '-1';
-        startPct = -100;
-        endPct = 0;
-        track.style.transform = 'translateX(' + (-100 * i) + '%)';
-        var waLeft = track.animate(
-          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
-          { duration: SETTLE_MS, easing: SETTLE_CURVE, fill: 'forwards' }
-        );
-        trackAnim = waLeft;
-        if (waLeft && waLeft.finished) {
-          waLeft.finished.then(function () {
-            if (trackAnim !== waLeft) return;
-            trackAnim = null;
-            resetTrackOrder();
-            track.style.transform = 'translateX(' + (-100 * i) + '%)';
-            try { waLeft.cancel(); } catch (x) {}
-          }).catch(function () {});
-        }
-      } else if (wrappingRight) {
-        slides[0].style.order = String(n);
-        startPct = -100 * Math.max(0, n - 2);
-        endPct = -100 * (n - 1);
-        track.style.transform = 'translateX(' + (-100 * i) + '%)';
-        var waRight = track.animate(
-          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
-          { duration: SETTLE_MS, easing: SETTLE_CURVE, fill: 'forwards' }
-        );
-        trackAnim = waRight;
-        if (waRight && waRight.finished) {
-          waRight.finished.then(function () {
-            if (trackAnim !== waRight) return;
-            trackAnim = null;
-            resetTrackOrder();
-            track.style.transform = 'translateX(' + (-100 * i) + '%)';
-            try { waRight.cancel(); } catch (x) {}
-          }).catch(function () {});
-        }
       } else {
-        track.style.transform = 'translateX(' + endPct + '%)';
-        var wa = track.animate(
-          [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
-          { duration: SETTLE_MS, easing: SETTLE_CURVE }
-        );
-        trackAnim = wa;
-        if (wa && wa.finished) {
-          wa.finished.then(function () {
-            if (trackAnim !== wa) return;
-            trackAnim = null;
-          }).catch(function () {});
+        var trackEase = currentMotionStyle() === 'apple' ? APPLE_CURVE : SETTLE_CURVE;
+        if (wrappingLeft) {
+          slides[n - 1].style.order = '-1';
+          startPct = -100;
+          endPct = 0;
+          track.style.transform = 'translateX(' + (-100 * i) + '%)';
+          var waLeft = track.animate(
+            [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+            { duration: SETTLE_MS, easing: trackEase, fill: 'forwards' }
+          );
+          trackAnim = waLeft;
+          if (waLeft && waLeft.finished) {
+            waLeft.finished.then(function () {
+              if (trackAnim !== waLeft) return;
+              trackAnim = null;
+              resetTrackOrder();
+              track.style.transform = 'translateX(' + (-100 * i) + '%)';
+              try { waLeft.cancel(); } catch (x) {}
+            }).catch(function () {});
+          }
+        } else if (wrappingRight) {
+          slides[0].style.order = String(n);
+          startPct = -100 * Math.max(0, n - 2);
+          endPct = -100 * (n - 1);
+          track.style.transform = 'translateX(' + (-100 * i) + '%)';
+          var waRight = track.animate(
+            [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+            { duration: SETTLE_MS, easing: trackEase, fill: 'forwards' }
+          );
+          trackAnim = waRight;
+          if (waRight && waRight.finished) {
+            waRight.finished.then(function () {
+              if (trackAnim !== waRight) return;
+              trackAnim = null;
+              resetTrackOrder();
+              track.style.transform = 'translateX(' + (-100 * i) + '%)';
+              try { waRight.cancel(); } catch (x) {}
+            }).catch(function () {});
+          }
+        } else {
+          track.style.transform = 'translateX(' + endPct + '%)';
+          var wa = track.animate(
+            [{ transform: 'translateX(' + startPct + '%)' }, { transform: 'translateX(' + endPct + '%)' }],
+            { duration: SETTLE_MS, easing: trackEase }
+          );
+          trackAnim = wa;
+          if (wa && wa.finished) {
+            wa.finished.then(function () {
+              if (trackAnim !== wa) return;
+              trackAnim = null;
+            }).catch(function () {});
+          }
         }
       }
 
@@ -1320,17 +1439,51 @@
       };
     }
 
+    function buildCardFooterClone(card, cardZoom) {
+      if (!card) return null;
+      var cardBody = card.querySelector('.project-body');
+      if (!cardBody) return null;
+      var z = (cardZoom && Math.abs(cardZoom - 1) > 0.005) ? cardZoom : 1;
+      var clone = cardBody.cloneNode(true);
+      var wrap = el('div', 'pv-card-footer');
+      wrap.setAttribute('aria-hidden', 'true');
+      var cw = cardBody.offsetWidth || Math.round(cardBody.getBoundingClientRect().width / z);
+      if (cw > 0) wrap.style.width = cw + 'px';
+      if (z !== 1) wrap.style.zoom = String(z);
+      var cardCs = getComputedStyle(card);
+      if (cardCs && cardCs.color) wrap.style.color = cardCs.color;
+      wrap.appendChild(clone);
+      return wrap;
+    }
+
+    function fitSingleLineEyebrow() {
+      var ey = body.querySelector('.pv-eyebrow');
+      if (!ey) return;
+      ey.style.fontSize = '';
+      ey.style.letterSpacing = '';
+      var vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+      if (vw > 760) return;
+      var fs = parseFloat(getComputedStyle(ey).fontSize) || 10.5;
+      var ls = 0.10;
+      while (ey.scrollWidth > ey.clientWidth + 1 && fs > 7.5) {
+        fs = Math.max(7.5, fs - 0.5);
+        ls = Math.max(0.03, ls - 0.015);
+        ey.style.fontSize = fs + 'px';
+        ey.style.letterSpacing = ls.toFixed(3) + 'em';
+      }
+    }
+
     function secondaryBodyNodes() {
       var out = [];
       for (var k = 0; k < body.children.length; k++) {
         var ch = body.children[k];
-        if (ch.classList.contains('pv-title')) continue;
+        if (ch.classList.contains('pv-title') || ch.classList.contains('pv-meta-ghost')) continue;
         out.push(ch);
       }
       return out;
     }
 
-    function animateDim(direction, T) {
+    function animateDim(direction, T, easing) {
       var cs = getComputedStyle(dim);
       var bf = cs.backdropFilter || cs.webkitBackdropFilter || '';
       var hasBlur = bf && bf !== 'none' && bf.indexOf('blur(') !== -1;
@@ -1342,12 +1495,12 @@
       }
       return dim.animate([startKf, endKf], {
         duration: T,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        easing: easing || APPLE_CURVE,
         fill: 'both'
       });
     }
 
-    function buildTextTransfers(card, cardRect, modalRect, cardImgH, modalImgH, T, direction, insetInfo) {
+    function buildTextTransfers(card, cardRect, modalRect, cardImgH, modalImgH, T, direction, insetInfo, easing) {
       var anims = [];
       var lockedNodes = [];
       if (!card || !cardRect || !T) return { anims: anims, lockedNodes: lockedNodes };
@@ -1438,33 +1591,118 @@
         modalNode.style.transformOrigin = 'left top';
 
         var isBelowFold = modalTextRect.top >= (modalRect.top + modalRect.height - 8);
-        var cardCol = getComputedStyle(cardNode).color;
-        var modalCol = getComputedStyle(modalNode).color;
+        var cardCs = getComputedStyle(cardNode);
+        var modalCs = getComputedStyle(modalNode);
+        var cardCol = cardCs.color;
+        var modalCol = modalCs.color;
+        var cardShadow = cardCs.textShadow;
+        var modalShadow = modalCs.textShadow;
         var kfCard = { transform: 'translate(' + flip.dx + 'px, ' + flip.dy + 'px) scale(' + flip.scale + ')' };
         var kfModal = { transform: 'translate(0px, 0px) scale(1)' };
         if (cardCol && modalCol && cardCol !== modalCol) {
           kfCard.color = cardCol;
           kfModal.color = modalCol;
         }
+        if (modalShadow && modalShadow !== 'none' && (!cardShadow || cardShadow === 'none')) {
+          kfCard.textShadow = '0px 0px 0px rgba(0, 0, 0, 0)';
+          kfModal.textShadow = modalShadow;
+        } else if (cardShadow && modalShadow && cardShadow !== modalShadow) {
+          kfCard.textShadow = cardShadow;
+          kfModal.textShadow = modalShadow;
+        }
         if (isBelowFold) {
           kfCard.opacity = 1;
           kfModal.opacity = 0;
         }
         var keyframes = direction === 'open' ? [kfCard, kfModal] : [kfModal, kfCard];
-        anims.push(modalNode.animate(keyframes, { duration: T, easing: EASE_CURVE, fill: 'both' }));
+        anims.push(modalNode.animate(keyframes, { duration: T, easing: easing || EASE_CURVE, fill: 'both' }));
       }
 
-      /* Only transfer the shared main title; eyebrow/description differ and fade cleanly */
+      /* Transfer the main title between exact card and modal screen coordinates */
       queueFlip(cardTitle, modalTitle);
-      return { anims: anims, lockedNodes: lockedNodes };
+
+      /* Transfer card metadata (e.g. "3D · ARC STORY") at its exact card coordinates in the same single animation */
+      var cardMeta = findCardMeta(card);
+      var metaGhost = null;
+      if (cardMeta && String(cardMeta.textContent || '').trim()) {
+        var cardMetaRect = rectOf(cardMeta);
+        if (cardMetaRect.width > 0 && cardMetaRect.height > 0) {
+          var cardMetaCs = getComputedStyle(cardMeta);
+          var cardMetaFs = parseFloat(cardMetaCs.fontSize) || 12;
+          var scaledMetaFs = cardMetaFs * cardZoom;
+          var cardMetaLh = parseFloat(cardMetaCs.lineHeight);
+          metaGhost = el('div', 'pv-meta-ghost', cardMeta.textContent);
+          metaGhost.setAttribute('aria-hidden', 'true');
+          metaGhost.style.fontFamily = cardMetaCs.fontFamily;
+          metaGhost.style.fontWeight = cardMetaCs.fontWeight;
+          metaGhost.style.fontSize = scaledMetaFs + 'px';
+          metaGhost.style.lineHeight = (cardMetaLh > 0) ? (cardMetaLh * cardZoom) + 'px' : cardMetaCs.lineHeight;
+          var cardMetaLs = parseFloat(cardMetaCs.letterSpacing);
+          if (!isNaN(cardMetaLs)) metaGhost.style.letterSpacing = (cardMetaLs * cardZoom) + 'px';
+          metaGhost.style.textTransform = cardMetaCs.textTransform;
+          metaGhost.style.textShadow = cardMetaCs.textShadow;
+          metaGhost.style.color = cardMetaCs.color;
+          metaGhost.style.width = (Math.ceil(cardMetaRect.width) + 2) + 'px';
+          body.appendChild(metaGhost);
+
+          var ghostRect = rectOf(metaGhost);
+          var metaFlip = computeTextFlip({
+            cardRect: cardRect,
+            modalRect: modalRect,
+            cardImgH: cardImgH,
+            modalImgH: modalImgH,
+            cardTextRect: cardMetaRect,
+            modalTextRect: ghostRect,
+            cardZoom: cardZoom,
+            cardFontSize: cardMetaFs,
+            modalFontSize: scaledMetaFs,
+            cardGlyphOffset: firstGlyphTopOffset(cardMeta, cardMetaRect.top),
+            modalGlyphOffset: firstGlyphTopOffset(metaGhost, ghostRect.top),
+            cardTopInset: cardTopInset,
+            modalTopInset: modalTopInset,
+            flipTopInset: flipTopInset,
+            modalLeftInset: modalLeftInset,
+            flipLeftInset: flipLeftInset,
+            modalBodyLeft: modalBodyLeft
+          });
+
+          if (direction === 'open') {
+            anims.push(metaGhost.animate(
+              [
+                { transform: 'translate(' + metaFlip.dx + 'px, ' + metaFlip.dy + 'px)', opacity: 1 },
+                { transform: 'translate(' + metaFlip.dx + 'px, ' + (metaFlip.dy + 8) + 'px)', opacity: 0 }
+              ],
+              { duration: Math.max(120, Math.round(T * 0.42)), easing: 'ease-out', fill: 'both' }
+            ));
+          } else {
+            anims.push(metaGhost.animate(
+              [
+                { transform: 'translate(' + metaFlip.dx + 'px, ' + (metaFlip.dy + 10) + 'px)', opacity: 0 },
+                { transform: 'translate(' + metaFlip.dx + 'px, ' + metaFlip.dy + 'px)', opacity: 1 }
+              ],
+              {
+                duration: Math.max(130, Math.round(T * 0.66)),
+                delay: Math.round(T * 0.14),
+                easing: easing || 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'both'
+              }
+            ));
+          }
+        }
+      }
+
+      return { anims: anims, lockedNodes: lockedNodes, metaGhost: metaGhost };
     }
 
-    function restoreLockedNodes(lockedNodes) {
+    function restoreLockedNodes(lockedNodes, metaGhost) {
       lockedNodes.forEach(function (item) {
         item.node.style.width = item.width;
         item.node.style.maxWidth = item.maxWidth;
         item.node.style.transformOrigin = item.transformOrigin;
       });
+      if (metaGhost && metaGhost.parentNode) {
+        metaGhost.parentNode.removeChild(metaGhost);
+      }
     }
 
     function blurInsidePv() {
@@ -1516,12 +1754,22 @@
       pv.style.height = to.height + 'px';
       if (to.slideH > 0) imgBox.style.height = to.slideH + 'px';
       void pv.offsetWidth;
+      fitSingleLineEyebrow();
+
+      var mt = morphTiming('open');
+      var T = mt.duration;
+      var ease = mt.easing;
+      var useApple = mt.motionStyle === 'apple';
+      var useHero = !!(mt.useHeroMorph && from);
+
+      var finalBodyH = body.offsetHeight;
+      var finalBodyW = Math.ceil(body.getBoundingClientRect().width);
 
       var cardZoom = from ? elementZoom(card) : 1;
       var cardBorders = cardBorderWidths(card, cardZoom);
       var pvCs = getComputedStyle(pv);
       var imgCs = getComputedStyle(imgBox);
-      var fromShadow = card ? getComputedStyle(card).boxShadow : '';
+      var fromShadow = card ? scaleShadowCss(getComputedStyle(card).boxShadow, cardZoom) : '';
       var toShadow = pvCs.boxShadow;
       var fromRadius = card ? getComputedStyle(card).borderRadius : '';
       var toRadius = pvCs.borderRadius;
@@ -1532,55 +1780,81 @@
       var toImgBorderNum = parseFloat(imgCs.borderBottomWidth) || 2;
       var extraInner = from ? Math.max(0, Math.round((toImgBorderNum - cardInnerNum) * 100) / 100) : 0;
 
-      var finalBodyH = body.offsetHeight;
-      var T = dur(cfg.duration);
       var fromImgH = from ? cardImageHeight(card, from) : 0;
-      var openHasRing = !!(from && extraOuter >= 0.25);
+      var openHasRing = !!(useHero && extraOuter >= 0.25);
       var openInset = openHasRing ? (cardOuterNum + extraOuter) : toBorderNum;
-      var textTransfer = buildTextTransfers(card, from, to, fromImgH, to.slideH, T, 'open', {
-        modalTopInset: toBorderNum,
-        modalLeftInset: parseFloat(pvCs.borderLeftWidth) || toBorderNum,
-        flipTopInset: openInset,
-        flipLeftInset: openInset
-      });
-      var hasTextTransfer = textTransfer.anims.length > 0;
 
-      /* Lock body height to its final-width height so copy doesn't reflow during morph */
+      var textTransfer = (!useApple && useHero)
+        ? buildTextTransfers(card, from, to, fromImgH, to.slideH, T, 'open', {
+            modalTopInset: toBorderNum,
+            modalLeftInset: parseFloat(pvCs.borderLeftWidth) || toBorderNum,
+            flipTopInset: openInset,
+            flipLeftInset: openInset
+          }, ease)
+        : { anims: [], lockedNodes: [], metaGhost: null };
+      var hasTextTransfer = textTransfer.anims.length > 0;
+      var footerClone = (useApple && useHero) ? buildCardFooterClone(card, cardZoom) : null;
+
+      /* Lock body dimensions to final-width measurements so copy never reflows during morph */
+      body.style.width = finalBodyW + 'px';
+      body.style.maxWidth = 'none';
       body.style.height = finalBodyH + 'px';
 
       pv.classList.remove('pv-no-trans');
-      pv.classList.add('morphing', 'ui-hidden');
+      if (useHero) {
+        pv.classList.add('morphing', 'ui-hidden');
+        if (useApple) pv.classList.add('opening-apple');
+      } else {
+        pv.classList.remove('ui-hidden');
+        body.classList.add('show');
+      }
       pv.style.opacity = '';
       pv.setAttribute('aria-hidden', 'false');
       dim.classList.add('on', 'pv-anim');
       sc.style.overflowY = 'hidden';
 
-      hideCard(card, true);
+      if (useHero) hideCard(card, true);
       emit('pt:open');
 
-      var openStartKf = from ? rectKf(from) : { opacity: 0, transform: 'scale(0.95)' };
-      var openEndKf = from ? rectKf(to) : { opacity: 1, transform: 'scale(1)' };
-      if (from && fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
-        openStartKf.boxShadow = fromShadow;
-        openEndKf.boxShadow = toShadow;
-      }
-      if (from && fromRadius && toRadius) {
-        openStartKf.borderRadius = fromRadius;
-        openEndKf.borderRadius = toRadius;
+      var openStartKf;
+      var openEndKf;
+      if (useHero) {
+        openStartKf = rectKf(from);
+        openEndKf = rectKf(to);
+        if (fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
+          openStartKf.boxShadow = fromShadow;
+          openEndKf.boxShadow = toShadow;
+        }
+        if (fromRadius && toRadius) {
+          openStartKf.borderRadius = fromRadius;
+          openEndKf.borderRadius = toRadius;
+        }
+      } else if (mt.mode === 'sheet') {
+        openStartKf = { opacity: 0, transform: 'translate3d(0, 36px, 0)' };
+        openEndKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
+      } else if (mt.mode === 'fade') {
+        openStartKf = { opacity: 0 };
+        openEndKf = { opacity: 1 };
+      } else if (mt.mode === 'quick') {
+        openStartKf = { opacity: 0, transform: 'scale(0.97)' };
+        openEndKf = { opacity: 1, transform: 'scale(1)' };
+      } else {
+        /* default phone 'scale' or fallback without card */
+        openStartKf = { opacity: 0, transform: 'scale(0.92)' };
+        openEndKf = { opacity: 1, transform: 'scale(1)' };
       }
 
       var ringAnim = null;
-      if (openHasRing) {
+      if (useHero && openHasRing) {
         pv.style.borderWidth = cardOuterNum + 'px';
-        sc.style.inset = extraOuter + 'px';
         ring.style.borderWidth = extraOuter + 'px';
-        ringAnim = ring.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: EASE_CURVE, fill: 'both' });
+        ringAnim = ring.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T, easing: ease, fill: 'both' });
       } else {
         ring.style.display = 'none';
       }
 
       var divAnim = null;
-      if (from && to.slideH > 0 && extraInner >= 0.25) {
+      if (useHero && to.slideH > 0 && extraInner >= 0.25) {
         imgBox.style.borderBottomWidth = cardInnerNum + 'px';
         imgBox.style.paddingBottom = extraInner + 'px';
         divider.style.height = extraInner + 'px';
@@ -1589,38 +1863,49 @@
             { transform: 'scaleY(0)', opacity: 0 },
             { transform: 'scaleY(1)', opacity: 1 }
           ],
-          { duration: T, easing: EASE_CURVE, fill: 'both' }
+          { duration: T, easing: ease, fill: 'both' }
         );
       } else {
         divider.style.display = 'none';
       }
 
-      var a1 = pv.animate([openStartKf, openEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
-      var aImg = (from && to.slideH > 0)
+      var a1 = pv.animate([openStartKf, openEndKf], { duration: T, easing: ease, fill: 'both' });
+      var aImg = (useHero && to.slideH > 0)
         ? imgBox.animate(
             [{ height: fromImgH + 'px' }, { height: to.slideH + 'px' }],
-            { duration: T, easing: EASE_CURVE, fill: 'both' }
+            { duration: T, easing: ease, fill: 'both' }
           )
         : null;
-      var a2 = animateDim('open', T);
+      var a2 = animateDim('open', T, ease);
 
-      /* Eyebrow, description, facts, buttons simply fade in cleanly without jumping or morphing */
-      var secondary = secondaryBodyNodes();
       var secAnims = [];
-      if (T > 0) {
-        if (!hasTextTransfer) {
+      if (useHero && T > 0) {
+        if (useApple) {
+          body.classList.add('show');
+          if (footerClone) {
+            bottom.appendChild(footerClone);
+            secAnims.push(footerClone.animate(
+              [{ opacity: 1 }, { opacity: 0 }],
+              { duration: Math.min(120, Math.max(80, Math.round(T * 0.28))), easing: 'ease-out', fill: 'both' }
+            ));
+          }
+          secAnims.push(body.animate(
+            [
+              { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+            ],
+            { duration: Math.max(140, Math.round(T * 0.65)), delay: Math.round(T * 0.20), easing: ease, fill: 'both' }
+          ));
+        } else if (!hasTextTransfer) {
           body.classList.remove('show');
         } else {
           body.classList.add('show');
-          secondary.forEach(function (node) {
-            var delay = Math.round(T * 0.34);
-            var durMs = Math.max(120, T - delay);
+          var secDelay = Math.round(T * 0.14);
+          var secDur = Math.max(130, Math.round(T * 0.62));
+          secondaryBodyNodes().forEach(function (node) {
             secAnims.push(node.animate(
-              [
-                { opacity: 0 },
-                { opacity: 1 }
-              ],
-              { duration: durMs, delay: delay, easing: 'ease-out', fill: 'both' }
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: secDur, delay: secDelay, easing: 'ease-out', fill: 'both' }
             ));
           });
         }
@@ -1631,16 +1916,15 @@
       if (ringAnim) activeAnims.push(ringAnim);
       if (divAnim) activeAnims.push(divAnim);
 
-      /* Reveal arrows (and fallback body if no shared text transfer) smoothly midway through morph */
       var reveal = setTimeout(function () {
         if (!isOpen && !busy) return;
         pv.classList.remove('ui-hidden');
         body.classList.add('show');
-      }, Math.round(T * 0.52));
+      }, Math.round(T * 0.46));
 
       await wait(a1);
       clearTimeout(reveal);
-      pv.classList.remove('morphing', 'ui-hidden');
+      pv.classList.remove('morphing', 'opening-apple', 'ui-hidden');
       pv.style.borderWidth = '';
       sc.style.inset = '';
       imgBox.style.borderBottomWidth = '';
@@ -1651,13 +1935,17 @@
       divider.style.height = '';
       activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
       activeAnims = [];
-      restoreLockedNodes(textTransfer.lockedNodes);
+      if (footerClone && footerClone.parentNode) footerClone.parentNode.removeChild(footerClone);
+      restoreLockedNodes(textTransfer.lockedNodes, textTransfer.metaGhost);
 
       dim.classList.remove('pv-anim');
       dim.style.opacity = '1';
 
       body.classList.add('show');
+      body.style.width = '';
+      body.style.maxWidth = '';
       body.style.height = '';
+      fitSingleLineEyebrow();
 
       animating = false;
       busy = false;
@@ -1667,7 +1955,7 @@
       settle(false);
 
       /* Trigger the card-hover letter dance on the opened modal title */
-      playHop();
+      if (useHero) playHop();
       triggerArrowHint();
 
       try {
@@ -1686,7 +1974,8 @@
       clearSettleTransition();
       clearArrowHint();
 
-      if (index !== 0 && !reduced()) {
+      var mtClose = morphTiming('close');
+      if (mtClose.useHeroMorph && index !== 0 && !reduced()) {
         pv.classList.add('closing-media');
         showMedia(0, true);
         return new Promise(function (r) {
@@ -1697,7 +1986,7 @@
         });
       }
 
-      if (index !== 0) {
+      if (mtClose.useHeroMorph && index !== 0) {
         showMedia(0, false);
       }
       return runClose();
@@ -1709,77 +1998,114 @@
       var fromImgH = rectOf(imgBox).height || imgBox.offsetHeight;
       animating = true;
       clearSettleTransition();
-      if (sc.__lenis) {
-        try { sc.__lenis.stop(); sc.__lenis.scrollTo(0, { immediate: true, force: true }); } catch (x) {}
-      }
-      sc.scrollTop = 0;
 
       var card = cur && cur.card;
-      var T = dur(cfg.duration);
+      var mt = morphTiming('close');
+      var T = mt.duration;
+      var ease = mt.easing;
+      var useApple = mt.motionStyle === 'apple';
       var to = card && card.isConnected ? rectOf(card) : null;
-      var toImgH = to ? cardImageHeight(card, to) : 0;
+      var useHero = !!(mt.useHeroMorph && to);
+
+      if (useHero) {
+        if (sc.__lenis) {
+          try { sc.__lenis.stop(); sc.__lenis.scrollTo(0, { immediate: true, force: true }); } catch (x) {}
+        }
+        sc.scrollTop = 0;
+      } else if (sc.__lenis) {
+        try { sc.__lenis.stop(); } catch (x) {}
+      }
+
+      var toImgH = useHero ? cardImageHeight(card, to) : 0;
 
       /* Clear letter-hop/play animations before measuring modal glyph positions */
       pv.classList.remove('closing-media', 'ui-hidden', 'pv-hop', 'pv-play');
 
-      var cardZoom = to ? elementZoom(card) : 1;
+      var cardZoom = useHero ? elementZoom(card) : 1;
       var cardBorders = cardBorderWidths(card, cardZoom);
       var pvCs = getComputedStyle(pv);
       var imgCs = getComputedStyle(imgBox);
       var fromShadow = pvCs.boxShadow;
-      var toShadow = card ? getComputedStyle(card).boxShadow : '';
+      var toShadow = useHero ? scaleShadowCss(getComputedStyle(card).boxShadow, cardZoom) : '';
       var fromRadius = pvCs.borderRadius;
-      var toRadius = card ? getComputedStyle(card).borderRadius : '';
-      var cardImgEl = to ? card.querySelector('.project-media, img, video') : null;
-      var cardTopInset = (to && cardImgEl) ? Math.max(0, rectOf(cardImgEl).top - to.top) : (parseFloat(cardBorders.outer) || 1);
+      var toRadius = useHero ? getComputedStyle(card).borderRadius : '';
+      var cardImgEl = useHero ? card.querySelector('.project-media, img, video') : null;
+      var cardTopInset = (useHero && cardImgEl) ? Math.max(0, rectOf(cardImgEl).top - to.top) : (parseFloat(cardBorders.outer) || 1);
       var cardOuterNum = cardTopInset || (parseFloat(cardBorders.outer) || 1);
       var fromBorderNum = parseFloat(pvCs.borderTopWidth) || 2;
-      var extraOuter = to ? Math.max(0, Math.round((fromBorderNum - cardOuterNum) * 100) / 100) : 0;
+      var extraOuter = useHero ? Math.max(0, Math.round((fromBorderNum - cardOuterNum) * 100) / 100) : 0;
       var cardInnerNum = parseFloat(cardBorders.inner) || 1;
       var fromImgBorderNum = parseFloat(imgCs.borderBottomWidth) || 2;
-      var extraInner = to ? Math.max(0, Math.round((fromImgBorderNum - cardInnerNum) * 100) / 100) : 0;
+      var extraInner = useHero ? Math.max(0, Math.round((fromImgBorderNum - cardInnerNum) * 100) / 100) : 0;
 
-      /* Keep sc flush with card's outer border during close so image/divider/title land at exact card coordinates */
-      var closeTopInset = (to && extraOuter >= 0.25) ? cardOuterNum : fromBorderNum;
-      var textTransfer = buildTextTransfers(card, to, from, toImgH, fromImgH, T, 'close', {
-        cardTopInset: cardTopInset,
-        modalTopInset: fromBorderNum,
-        modalLeftInset: parseFloat(pvCs.borderLeftWidth) || fromBorderNum,
-        flipTopInset: closeTopInset,
-        flipLeftInset: closeTopInset
-      });
+      /* Keep sc flush with card's outer border during close so image/divider/footer land at exact card coordinates */
+      var closeTopInset = (useHero && extraOuter >= 0.25) ? cardOuterNum : fromBorderNum;
+      var textTransfer = (!useApple && useHero)
+        ? buildTextTransfers(card, to, from, toImgH, fromImgH, T, 'close', {
+            cardTopInset: cardTopInset,
+            modalTopInset: fromBorderNum,
+            modalLeftInset: parseFloat(pvCs.borderLeftWidth) || fromBorderNum,
+            flipTopInset: closeTopInset,
+            flipLeftInset: closeTopInset
+          }, ease)
+        : { anims: [], lockedNodes: [], metaGhost: null };
       var hasTextTransfer = textTransfer.anims.length > 0;
+      var footerClone = (useApple && useHero) ? buildCardFooterClone(card, cardZoom) : null;
+      var finalBodyW = Math.ceil(body.getBoundingClientRect().width);
+      var finalBodyH = body.offsetHeight;
 
       pv.classList.add('closing');
-      if (hasTextTransfer) pv.classList.add('closing-text-transfer');
+      if (useApple && useHero) pv.classList.add('closing-apple');
+      else if (hasTextTransfer) pv.classList.add('closing-text-transfer');
+      else if (!useHero) pv.classList.add('closing-overlay');
       sc.style.overflowY = 'hidden';
 
-      /* Preserve body height inside overflow:hidden so title glides cleanly without reflowing */
-      body.style.height = body.offsetHeight + 'px';
-
-      var closeStartKf = to ? rectKf(from) : { opacity: 1, transform: 'scale(1)' };
-      var closeEndKf = to ? rectKf(to) : { opacity: 0, transform: 'scale(0.96)' };
-      if (to && fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
-        closeStartKf.boxShadow = fromShadow;
-        closeEndKf.boxShadow = toShadow;
+      if (useHero) {
+        /* Preserve body dimensions inside overflow:hidden so nothing reflows during close */
+        body.style.width = finalBodyW + 'px';
+        body.style.maxWidth = 'none';
+        body.style.height = finalBodyH + 'px';
       }
-      if (to && fromRadius && toRadius) {
-        closeStartKf.borderRadius = fromRadius;
-        closeEndKf.borderRadius = toRadius;
+
+      var closeStartKf;
+      var closeEndKf;
+      if (useHero) {
+        closeStartKf = rectKf(from);
+        closeEndKf = rectKf(to);
+        if (fromShadow && toShadow && fromShadow !== 'none' && toShadow !== 'none') {
+          closeStartKf.boxShadow = fromShadow;
+          closeEndKf.boxShadow = toShadow;
+        }
+        if (fromRadius && toRadius) {
+          closeStartKf.borderRadius = fromRadius;
+          closeEndKf.borderRadius = toRadius;
+        }
+      } else if (mt.mode === 'sheet') {
+        closeStartKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
+        closeEndKf = { opacity: 0, transform: 'translate3d(0, 32px, 0)' };
+      } else if (mt.mode === 'fade') {
+        closeStartKf = { opacity: 1 };
+        closeEndKf = { opacity: 0 };
+      } else if (mt.mode === 'quick') {
+        closeStartKf = { opacity: 1, transform: 'scale(1)' };
+        closeEndKf = { opacity: 0, transform: 'scale(0.97)' };
+      } else {
+        closeStartKf = { opacity: 1, transform: 'scale(1)' };
+        closeEndKf = { opacity: 0, transform: 'scale(0.92)' };
       }
 
       var ringAnim = null;
-      if (to && extraOuter >= 0.25) {
+      if (useHero && extraOuter >= 0.25) {
         pv.style.borderWidth = cardOuterNum + 'px';
         sc.style.inset = '';
         ring.style.borderWidth = extraOuter + 'px';
-        ringAnim = ring.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: EASE_CURVE, fill: 'both' });
+        ringAnim = ring.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T, easing: ease, fill: 'both' });
       } else {
         ring.style.display = 'none';
       }
 
       var divAnim = null;
-      if (to && fromImgH > 0 && extraInner >= 0.25) {
+      if (useHero && fromImgH > 0 && extraInner >= 0.25) {
         imgBox.style.borderBottomWidth = cardInnerNum + 'px';
         imgBox.style.paddingBottom = '';
         divider.style.height = extraInner + 'px';
@@ -1788,30 +2114,42 @@
             { transform: 'scaleY(1)', opacity: 1 },
             { transform: 'scaleY(0)', opacity: 0 }
           ],
-          { duration: T, easing: EASE_CURVE, fill: 'both' }
+          { duration: T, easing: ease, fill: 'both' }
         );
       } else {
         divider.style.display = 'none';
       }
 
-      var a1 = pv.animate([closeStartKf, closeEndKf], { duration: T, easing: EASE_CURVE, fill: 'both' });
-      var aImg = (to && fromImgH > 0)
-        ? imgBox.animate([{ height: fromImgH + 'px' }, { height: toImgH + 'px' }], { duration: T, easing: EASE_CURVE, fill: 'both' })
+      var a1 = pv.animate([closeStartKf, closeEndKf], { duration: T, easing: ease, fill: 'both' });
+      var aImg = (useHero && fromImgH > 0)
+        ? imgBox.animate([{ height: fromImgH + 'px' }, { height: toImgH + 'px' }], { duration: T, easing: ease, fill: 'both' })
         : null;
-      var a2 = animateDim('close', T);
+      var a2 = animateDim('close', T, ease);
 
       var secAnims = [];
-      if (T > 0 && hasTextTransfer) {
-        /* Fade out eyebrow/description/buttons quickly and cleanly so old modal copy never lingers */
-        secondaryBodyNodes().forEach(function (node) {
-          secAnims.push(node.animate(
-            [
-              { opacity: 1 },
-              { opacity: 0 }
-            ],
-            { duration: Math.max(90, Math.round(T * 0.34)), easing: 'ease-out', fill: 'both' }
+      if (useHero && T > 0) {
+        if (useApple) {
+          secAnims.push(body.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: Math.min(85, Math.max(55, Math.round(T * 0.22))), easing: 'ease-out', fill: 'both' }
           ));
-        });
+          if (footerClone) {
+            bottom.appendChild(footerClone);
+            secAnims.push(footerClone.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: Math.max(110, Math.round(T * 0.46)), delay: Math.round(T * 0.14), easing: ease, fill: 'both' }
+            ));
+          }
+        } else if (hasTextTransfer) {
+          /* Normal mode: fade out eyebrow/description/buttons fast so title glides up cleanly */
+          var secFadeMs = Math.min(95, Math.max(60, Math.round(T * 0.24)));
+          secondaryBodyNodes().forEach(function (node) {
+            secAnims.push(node.animate(
+              [{ opacity: 1 }, { opacity: 0 }],
+              { duration: secFadeMs, easing: 'ease-out', fill: 'both' }
+            ));
+          });
+        }
       }
 
       activeAnims = [a1, a2].concat(textTransfer.anims, secAnims);
@@ -1821,12 +2159,8 @@
 
       return Promise.all([wait(a1), wait(a2), wait(aImg)]).then(function () {
         /* Hide box BEFORE cancelling WAAPI so it never flashes at full size */
-        pv.classList.remove('on', 'closing', 'closing-text-transfer', 'closing-media', 'morphing', 'ui-hidden', 'pv-settling', 'pv-no-trans');
+        pv.classList.remove('on', 'closing', 'closing-apple', 'closing-overlay', 'closing-text-transfer', 'closing-media', 'morphing', 'opening-apple', 'ui-hidden', 'pv-settling', 'pv-no-trans');
         hideCard(card, false);
-        var cardMeta = findCardMeta(card);
-        if (cardMeta && !reduced() && cardMeta.animate) {
-          cardMeta.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
-        }
         dim.classList.remove('on', 'pv-anim');
         dim.style.opacity = '';
 
@@ -1848,8 +2182,11 @@
 
         activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
         activeAnims = [];
-        restoreLockedNodes(textTransfer.lockedNodes);
+        if (footerClone && footerClone.parentNode) footerClone.parentNode.removeChild(footerClone);
+        restoreLockedNodes(textTransfer.lockedNodes, textTransfer.metaGhost);
 
+        body.style.width = '';
+        body.style.maxWidth = '';
         body.style.height = '';
         sc.scrollTop = 0;
         sc.style.overflowY = '';
@@ -1905,6 +2242,7 @@
           body.style.height = '';
           animating = false;
           busy = false;
+          fitSingleLineEyebrow();
           settle(true);
           playIn();
           triggerArrowHint();
@@ -2107,6 +2445,7 @@
 
       pv.setAttribute('aria-label', p.title || 'Project');
       syncBodyMaxWidth(viewportBox());
+      fitSingleLineEyebrow();
       settle(false);
       return true;
     }
@@ -2158,6 +2497,12 @@
   return {
     create: create,
     _internal: {
+      APPLE_CURVE: APPLE_CURVE,
+      PHONE_PROJECT_ANIMS: PHONE_PROJECT_ANIMS,
+      normalizeMotionStyle: normalizeMotionStyle,
+      normalizePhoneProjectAnim: normalizePhoneProjectAnim,
+      resolveTransitionConfig: resolveTransitionConfig,
+      scaleShadowCss: scaleShadowCss,
       buildMediaList: buildMediaList,
       parseAspectCss: parseAspectCss,
       computeFinalWidth: computeFinalWidth,

@@ -100,8 +100,10 @@
     "bodyFont": "editundo",
     "scalePhone": 100,
     "scaleDesk": 150,
-    "slideEase": "cubic-bezier(.75,0,.2,1)",
-    "slideDur": 800,
+    "transitionStyle": "apple",
+    "phoneProjectAnim": "scale",
+    "slideEase": "cubic-bezier(0.32,0.72,0,1)",
+    "slideDur": 520,
     "slideMode": "slide",
     "matchBg": true,
     "backStyle": "pill",
@@ -155,6 +157,7 @@
     "brand": "Testlabs",
     "status": "Open for work",
     "showClock": true,
+    "phonePreset": "center-duo",
     "colors": {
       "bg": "",
       "card": "",
@@ -169,7 +172,7 @@
       {
         "title": "Work",
         "caption": "Projects, breakdowns",
-        "image": "images/landing-mxnc7ewd.png",
+        "image": "",
         "index": "",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -177,7 +180,7 @@
       {
         "title": "Network",
         "caption": "how to reach us",
-        "image": "images/landing-mxnds09o.png",
+        "image": "",
         "index": "02",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -192,7 +195,7 @@
       "textHop": 10,
       "hopStaggerMs": 45,
       "introMs": 900,
-      "slideMs": 800,
+      "slideMs": 520,
       "customCursor": true,
       "ticker": true
     },
@@ -217,7 +220,7 @@
         "fg": "",
         "border": "",
         "image": "",
-        "imageOn": false,
+        "imageOn": true,
         "imageOpacity": 100,
         "cursorOn": true,
         "cursorText": "SHOP",

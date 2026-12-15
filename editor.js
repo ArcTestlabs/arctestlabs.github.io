@@ -117,6 +117,40 @@
     return out;
   }
 
+  var PHONE_LAYOUT_PRESETS = [
+    ['center-duo', 'Duo + Shop Button'],
+    ['center-square', 'Square Duo + Shop Button'],
+    ['center-stack', 'Centered Stack + Shop Button'],
+    ['center-minimal', 'Minimal Centered']
+  ];
+
+  var MOTION_STYLES = [
+    ['apple', 'Apple'],
+    ['normal', 'Normal']
+  ];
+
+  var PHONE_PROJECT_ANIMS = [
+    ['scale', 'Scale & Fade (Recommended)'],
+    ['sheet', 'Slide Up Sheet'],
+    ['fade', 'Soft Fade'],
+    ['quick', 'Quick Pop'],
+    ['morph', 'Hero Morph (Full)']
+  ];
+
+  function ldPhonePreset(LD) {
+    var val = LD && LD.phonePreset ? String(LD.phonePreset) : 'center-duo';
+    return PHONE_LAYOUT_PRESETS.some(function (p) { return p[0] === val; }) ? val : 'center-duo';
+  }
+
+  function normTransitionStyle(v) {
+    return String(v || '').toLowerCase() === 'normal' ? 'normal' : 'apple';
+  }
+
+  function normPhoneProjectAnim(v) {
+    var s = String(v || '').toLowerCase();
+    return PHONE_PROJECT_ANIMS.some(function (p) { return p[0] === s; }) ? s : 'scale';
+  }
+
   if (typeof document === 'undefined') {
     if (typeof module === 'object' && module.exports) {
       module.exports = {
@@ -124,7 +158,13 @@
         sanitizeDropBaseName: sanitizeDropBaseName,
         formatFileSize: formatFileSize,
         classifyDroppedFile: classifyDroppedFile,
-        buildFontReadyDescriptors: buildFontReadyDescriptors
+        buildFontReadyDescriptors: buildFontReadyDescriptors,
+        PHONE_LAYOUT_PRESETS: PHONE_LAYOUT_PRESETS,
+        ldPhonePreset: ldPhonePreset,
+        MOTION_STYLES: MOTION_STYLES,
+        PHONE_PROJECT_ANIMS: PHONE_PROJECT_ANIMS,
+        normTransitionStyle: normTransitionStyle,
+        normPhoneProjectAnim: normPhoneProjectAnim
       };
     }
     return;
@@ -156,7 +196,7 @@
       ],
       cta: { label: "Let's work together", url: 'mailto:you@example.com?subject=Let%27s%20work%20together', bg: '', fg: '' }
     },
-    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, slideEase: 'cubic-bezier(.75,0,.2,1)', slideDur: 800, slideMode: 'slide', matchBg: true, backStyle: 'corner', backLabel: 'Back' },
+    layout: { width: 'medium', shadowPx: 10, theme: 'auto', bannerSize: 100, workSize: 100, logoSize: 96, headFont: 'editundo', bodyFont: 'editundo', scalePhone: 100, scaleDesk: 125, transitionStyle: 'apple', phoneProjectAnim: 'scale', slideEase: 'cubic-bezier(0.32,0.72,0,1)', slideDur: 520, slideMode: 'slide', matchBg: true, backStyle: 'corner', backLabel: 'Back' },
     colors: { bg: '#0e0e0e', card: '', text: '', muted: '', line: '', shadow: '', main: '', mainText: '', head: '', btn: '', btnText: '', placeholder: '' },
     /* The choose screen: two halves, each with its own words, colours and size. */
     choose: {
@@ -175,6 +215,7 @@
       brand: 'Testlabs',
       status: 'Open for work',
       showClock: true,
+      phonePreset: 'center-duo',
       colors: { bg: '', card: '', ink: '', shadow: '' },
       fonts: { main: 'Edit Undo', caption: 'Silkscreen' },
       cards: [
@@ -185,7 +226,7 @@
         hoverGrow: 1.3, hoverShrink: 0.85,
         shadowSize: 12, shadowHover: 18,
         parallax: 16, textHop: 10, hopStaggerMs: 45,
-        introMs: 900, slideMs: 800,
+        introMs: 900, slideMs: 520,
         customCursor: true, ticker: true
       },
       customCursor: true,
@@ -434,6 +475,8 @@
     s = s || {};
     Object.keys(s).forEach(function (k) { if (s[k] !== undefined && s[k] !== null) o[k] = s[k]; });
     o.layout = Object.assign({}, d.layout, s.layout || {});
+    o.layout.transitionStyle = normTransitionStyle(o.layout.transitionStyle);
+    o.layout.phoneProjectAnim = normPhoneProjectAnim(o.layout.phoneProjectAnim);
     var SL = s.layout || {};
     if (SL.shadowPx === undefined && SL.shadow) o.layout.shadowPx = { off: 0, subtle: 6, medium: 10 }[SL.shadow] || 6;
     if (SL.cols === undefined && SL.cards === 'grid') o.layout.cols = 2;
@@ -452,6 +495,9 @@
       o.workPage.buttons = [Object.assign({ id: 'cta1', style: 'main', bg: '', fg: '', cursorOn: true, cursorText: '' }, s.workPage.cta)];
     }
     o.landing = Object.assign({}, d.landing, s.landing || {});
+    if (!PHONE_LAYOUT_PRESETS.some(function (p) { return p[0] === o.landing.phonePreset; })) {
+      o.landing.phonePreset = d.landing.phonePreset || 'center-duo';
+    }
     if (!Array.isArray(o.landing.buttons)) o.landing.buttons = [];
     o.landing.colors = Object.assign({}, d.landing.colors, (s.landing && s.landing.colors) || {});
     o.landing.effects = Object.assign({}, d.landing.effects, (s.landing && s.landing.effects) || {});
@@ -846,8 +892,13 @@
     if (window.__testlabsSetShopDir) {
       window.__testlabsSetShopDir((shopBtn && (shopBtn.dir || shopBtn.anim)) || SH.transitionDir || 'up');
     }
-    root.style.setProperty('--slide-ease', L.slideEase || 'cubic-bezier(.22,.61,.36,1)');
-    var ldDur = (S.landing && S.landing.effects && Number(S.landing.effects.slideMs)) || L.slideDur;
+    var motionStyle = normTransitionStyle(L.transitionStyle);
+    var phoneAnim = normPhoneProjectAnim(L.phoneProjectAnim);
+    root.setAttribute('data-motion', motionStyle);
+    root.setAttribute('data-phone-anim', phoneAnim);
+    root.style.setProperty('--slide-ease', L.slideEase || (motionStyle === 'apple' ? 'cubic-bezier(0.32,0.72,0,1)' : 'cubic-bezier(.75,0,.2,1)'));
+    var slideMsVal = Number(L.slideDur) || (S.landing && S.landing.effects && Number(S.landing.effects.slideMs)) || (motionStyle === 'apple' ? 520 : 800);
+    root.style.setProperty('--slide-dur', (Math.max(50, Math.min(3000, slideMsVal)) / 1000) + 's');
     root.setAttribute('data-slide', L.slideMode || 'slide');
     var backStyle = (L.backStyle === 'pill' || L.backStyle === 'arrow') ? L.backStyle : 'corner';
     root.setAttribute('data-back', backStyle);
@@ -1398,7 +1449,10 @@
     var LE = LD.effects || DEFAULT.landing.effects;
     var showTicker = ldFlag(LD, 'ticker', true);
     var tickerEverywhere = ldFlag(LD, 'tickerEverywhere', false);
-    var box = h('div', { class: 'land' + (showTicker ? '' : ' no-tick') });
+    var box = h('div', {
+      class: 'land' + (showTicker ? '' : ' no-tick'),
+      'data-phone-preset': ldPhonePreset(LD)
+    });
 
     var brandEl = h('span', { class: 'ld-brand', text: LD.brand || 'Testlabs' });
     if (!editing) {
@@ -1501,9 +1555,12 @@
             ? (targetView === 'choose' ? '#' : '#' + targetView)
             : safeUrl(b.url || '#');
 
+          var hasCardImg = !!(b.image && b.imageOn !== false);
           var card = h('a', {
             class: 'ld-card extra ' + (isFullSpan ? 'is-full' : ('is-pair ' + (colIdx === 0 ? 'l' : 'r'))),
             href: href,
+            'data-action': action,
+            'data-has-img': hasCardImg ? '1' : '0',
             'data-text-pos': b.textPos || 'bottom-left',
             'aria-label': (b.label || 'Page') + (b.caption ? ', ' + b.caption : '')
           });
@@ -1512,7 +1569,7 @@
           if (hv(b.fg)) card.style.setProperty('--card-fg', b.fg);
           if (hv(b.border)) card.style.setProperty('--card-border', b.border);
 
-          if (b.image && b.imageOn !== false) {
+          if (hasCardImg) {
             var bOp = Math.max(0, Math.min(100, b.imageOpacity == null ? 100 : Number(b.imageOpacity))) / 100;
             var bUrl = /^https?:|^\//i.test(b.image) ? b.image : imgSrc(b.image);
             var bImg = h('img', { class: 'ld-metal', src: bUrl, alt: '' });
@@ -1526,8 +1583,10 @@
           }
 
           var idxLabel = b.index || ('0' + (posIdx + 1)).slice(-2);
+          var hasIdx = !!String(idxLabel || '').trim();
           var capLabel = b.caption !== undefined ? b.caption : (action === 'shop' ? 'Products, drops' : '');
-          card.appendChild(h('span', { class: 'ld-idx', text: idxLabel }));
+          if (!hasIdx) card.setAttribute('data-no-idx', '1');
+          card.appendChild(h('span', { class: 'ld-idx', text: hasIdx ? idxLabel : '' }));
           card.appendChild(h('span', { class: 'ld-arr', 'aria-hidden': 'true' }, icon('arrow', 24)));
           var ttl = makeHopTitle('span', 'ld-ttl', b.label || 'New Page');
           card.appendChild(h('span', { class: 'ld-bar' }, ttl, capLabel ? h('span', { class: 'ld-cap', text: capLabel }) : null));
@@ -3453,6 +3512,8 @@
       ptInst = window.ProjectTransition.create({
         maxWidth: 760,
         duration: 460,
+        getMotionStyle: function () { return normTransitionStyle(S.layout && S.layout.transitionStyle); },
+        getPhoneAnim: function () { return normPhoneProjectAnim(S.layout && S.layout.phoneProjectAnim); },
         /* lets 'Next' find the card for any project, however many there are */
         cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); },
         onAction: function (btn, _proj, ev) {
@@ -5468,6 +5529,11 @@
           body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
             C.layout = v; chg(); renderInspector();
           }));
+          if ((C.layout || 'cards') === 'cards') {
+            body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(S.landing), function (v) {
+              S.landing.phonePreset = v; chg(); renderInspector();
+            }));
+          }
           section(body, 'Core cards');
           body.appendChild(h('p', { class: 'note', text: 'Click Work or Network directly on the page to edit just that button.' }));
           [0, 1].forEach(function (k) {
@@ -5488,6 +5554,11 @@
           body.appendChild(fText('Brand', L.brand, function (v) { L.brand = v; chg(); }, { ph: 'Testlabs' }));
           body.appendChild(fText('Status line', L.status, function (v) { L.status = v; chg(); }, { ph: 'Open for work' }));
           body.appendChild(fSwitch('Show the clock', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
+          section(body, 'Phone layout');
+          body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(L), function (v) {
+            L.phonePreset = v; chg(); renderInspector();
+          }));
+          body.appendChild(h('p', { class: 'note', text: 'Centered mobile layouts keep Work/Network & the compact Shop button centered in the middle with the ticker pinned at the bottom.' }));
           section(body, 'Cards');
           [0, 1].forEach(function (k) {
             var c = L.cards[k] || {};
@@ -7480,6 +7551,7 @@
   });
   /* ---------- restored: motion helpers, Overall and Motion tabs ---------- */
   var EASE_PRESETS = [
+    ['apple', 'Apple', 'cubic-bezier(0.32,0.72,0,1)'],
     ['linear', 'Linear', 'linear'],
     ['ease', 'Ease', 'ease'],
     ['in', 'In', 'ease-in'],
@@ -7613,6 +7685,39 @@
 
   /* Motion between the three screens. */
   function tabScreens(body) {
+    var curMotion = normTransitionStyle(S.layout && S.layout.transitionStyle);
+    var curPhoneAnim = normPhoneProjectAnim(S.layout && S.layout.phoneProjectAnim);
+    section(body, 'Transition style');
+    body.appendChild(fSeg('Motion style', MOTION_STYLES, curMotion, function (v) {
+      var next = normTransitionStyle(v);
+      S.layout.transitionStyle = next;
+      if (next === 'apple') {
+        if (!S.layout.slideEase || S.layout.slideEase === 'cubic-bezier(.75,0,.2,1)') {
+          S.layout.slideEase = 'cubic-bezier(0.32,0.72,0,1)';
+        }
+        if (!S.layout.slideDur || S.layout.slideDur === 800) {
+          S.layout.slideDur = 520;
+        }
+      } else {
+        if (!S.layout.slideEase || S.layout.slideEase === 'cubic-bezier(0.32,0.72,0,1)') {
+          S.layout.slideEase = 'cubic-bezier(.75,0,.2,1)';
+        }
+        if (!S.layout.slideDur || S.layout.slideDur === 520) {
+          S.layout.slideDur = 800;
+        }
+      }
+      if (S.landing && S.landing.effects) S.landing.effects.slideMs = S.layout.slideDur;
+      chg();
+      renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Apple uses smooth continuous deceleration curves across the site and native card cross-dissolve on Work projects. Switch to Normal at any time to restore the classic feel.' }));
+    section(body, 'Phone');
+    body.appendChild(fSelect('Phone project animation', PHONE_PROJECT_ANIMS, curPhoneAnim, function (v) {
+      S.layout.phoneProjectAnim = normPhoneProjectAnim(v);
+      chg();
+      renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: 'Sets how Work projects open and close on phones (<= 760px), while desktop always keeps the full hero morph.' }));
     section(body, 'Between screens');
     body.appendChild(fSeg('Style', [['slide', 'Slide'], ['fade', 'Fade'], ['zoom', 'Zoom']], S.layout.slideMode || 'slide', function (v) {
       S.layout.slideMode = v;
@@ -7635,7 +7740,10 @@
       }));
     body.appendChild(fBezier());
     body.appendChild(h('p', { class: 'note', text: 'Drag the two dots to shape the curve.' }));
-    body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) { S.layout.slideDur = v; }, ' ms'));
+    body.appendChild(fRange('Duration', 100, 1500, 25, function () { return S.layout.slideDur; }, function (v) {
+      S.layout.slideDur = v;
+      if (S.landing && S.landing.effects) S.landing.effects.slideMs = v;
+    }, ' ms'));
     section(body, 'Reset');
     body.appendChild(sb('Reset the main screen colours', function () {
       ['work', 'network'].forEach(function (k) {
