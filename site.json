@@ -102,7 +102,7 @@
     "scaleDesk": 150,
     "transitionStyle": "apple",
     "phoneProjectAnim": "scale",
-    "slideEase": "cubic-bezier(0.32,0.72,0,1)",
+    "slideEase": "cubic-bezier(0.75,0,0.25,1)",
     "slideDur": 520,
     "slideMode": "slide",
     "matchBg": true,
@@ -142,7 +142,7 @@
       "bg": "#0e0e0e",
       "fg": "",
       "scale": 110,
-      "image": "images/choose-mx2oyy9c.png"
+      "image": ""
     },
     "network": {
       "label": "Network",
@@ -150,11 +150,11 @@
       "bg": "",
       "fg": "",
       "scale": 110,
-      "image": "images/choose-mx2oz8fj.png"
+      "image": ""
     }
   },
   "landing": {
-    "brand": "Testlabs",
+    "brand": "Testlaba",
     "status": "Open for work",
     "showClock": true,
     "phonePreset": "center-duo",
