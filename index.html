@@ -21,11 +21,15 @@
     <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
+    <link rel="preload" href="site.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="assets/edit-undo.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" /></noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" /></noscript>
+    <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
     <style>
       html.boot { background: #0e0e0e; }
       html.boot body { opacity: 0; }
@@ -96,10 +100,10 @@
         This page needs JavaScript to draw itself.
       </p>
     </noscript>
-    <script src="router.js"></script>
-    <script src="project-transition.js"></script>
-    <script src="editor-trigger.js"></script>
-    <script src="editor.js"></script>
-    <script src="smooth-scroll.js"></script>
+    <script defer src="router.js"></script>
+    <script defer src="project-transition.js"></script>
+    <script defer src="editor-trigger.js"></script>
+    <script defer src="editor.js"></script>
+    <script defer src="smooth-scroll.js"></script>
   </body>
 </html>

@@ -97,6 +97,11 @@
     return out;
   }
 
+  function shouldEagerLoadSlide(slideIdx, activeIdx, item) {
+    if (!item || !item.src) return false;
+    return (Number(slideIdx) || 0) === (Number(activeIdx) || 0);
+  }
+
   function normHex(v) {
     var t = String(v == null ? '' : v).trim().toLowerCase();
     if (!t) return '';
@@ -464,12 +469,25 @@
     var index = 0;
     var trackAnim = null;
 
+    function isTouchInteraction() {
+      var docEl = typeof document !== 'undefined' ? document.documentElement : null;
+      if (docEl && docEl.classList) {
+        if (docEl.classList.contains('ptr-touch')) return true;
+        if (docEl.classList.contains('ptr-mouse')) return false;
+      }
+      return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches);
+    }
+
     var prevBtn = el('button', 'pv-arrow pv-prev');
     prevBtn.type = 'button';
     prevBtn.setAttribute('aria-label', 'Previous picture');
     prevBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
     prevBtn.addEventListener('click', function () {
-      if (!animating && !busy) { clearArrowHint(); stepMedia(-1); }
+      if (!animating && !busy) {
+        if (isTouchInteraction()) triggerArrowHint();
+        else clearArrowHint();
+        stepMedia(-1);
+      }
     });
 
     var nextBtn = el('button', 'pv-arrow pv-next');
@@ -477,7 +495,11 @@
     nextBtn.setAttribute('aria-label', 'Next picture');
     nextBtn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
     nextBtn.addEventListener('click', function () {
-      if (!animating && !busy) { clearArrowHint(); stepMedia(1); }
+      if (!animating && !busy) {
+        if (isTouchInteraction()) triggerArrowHint();
+        else clearArrowHint();
+        stepMedia(1);
+      }
     });
 
     imgBox.appendChild(prevBtn);
@@ -613,10 +635,79 @@
       return (n / 1048576).toFixed(1) + ' MB';
     }
 
-    function buildSlides(list) {
+    function ensureSlideLoaded(k) {
+      var sl = slides[k];
+      if (!sl) return;
+      var im = sl.querySelector('img');
+      if (im && !im.getAttribute('src')) {
+        var imgSrc = im.getAttribute('data-src');
+        if (imgSrc) {
+          im.decoding = 'async';
+          im.src = imgSrc;
+          im.removeAttribute('data-src');
+        }
+      }
+      var v = sl.querySelector('video');
+      if (v && !v.getAttribute('src')) {
+        var vSrc = v.getAttribute('data-src');
+        if (vSrc) {
+          v.preload = 'metadata';
+          v.src = vSrc;
+          v.removeAttribute('data-src');
+        }
+      }
+      var au = sl.querySelector('audio');
+      if (au && !au.getAttribute('src')) {
+        var aSrc = au.getAttribute('data-src');
+        if (aSrc) {
+          au.preload = 'metadata';
+          au.src = aSrc;
+          au.removeAttribute('data-src');
+        }
+      }
+    }
+
+    function hydrateAdjacentImages(activeIdx) {
+      if (!slides.length) return;
+      [activeIdx - 1, activeIdx + 1].forEach(function (k) {
+        if (k < 0 || k >= slides.length) return;
+        var sl = slides[k];
+        var im = sl && sl.querySelector('img');
+        if (im && !im.getAttribute('src')) {
+          var src = im.getAttribute('data-src');
+          if (src) {
+            im.decoding = 'async';
+            im.src = src;
+            im.removeAttribute('data-src');
+          }
+        }
+      });
+    }
+
+    function releaseTrackMedia() {
+      for (var k = 0; k < slides.length; k++) {
+        var f = slides[k].querySelector('iframe');
+        if (f) f.setAttribute('src', 'about:blank');
+        var v = slides[k].querySelector('video');
+        if (v) {
+          try { if (!v.paused) v.pause(); } catch (x) {}
+          var vSrc = v.getAttribute('src');
+          if (vSrc) {
+            v.setAttribute('data-src', vSrc);
+            v.removeAttribute('src');
+            try { v.load(); } catch (x) {}
+          }
+        }
+      }
+    }
+
+    function buildSlides(list, activeIdx) {
+      releaseTrackMedia();
       track.textContent = '';
       slides = [];
-      list.forEach(function (item) {
+      var act = activeIdx != null ? activeIdx : 0;
+      list.forEach(function (item, idx) {
+        var eager = shouldEagerLoadSlide(idx, act, item);
         var sl = el('div', 'pv-slide');
         if (item.embed) {
           var wrap = el('div', 'pv-embed');
@@ -633,10 +724,15 @@
         } else if (item.video) {
           var v = el('video', 'pv-video');
           if (item.aspect > 0) v.style.aspectRatio = String(item.aspect);
-          v.src = item.src;
           v.controls = true;
           v.playsInline = true;
-          v.preload = 'metadata';
+          if (eager) {
+            v.preload = 'metadata';
+            v.src = item.src;
+          } else {
+            v.preload = 'none';
+            v.setAttribute('data-src', item.src);
+          }
           v.addEventListener('loadedmetadata', function () {
             if (v.videoWidth > 0 && v.videoHeight > 0) {
               v.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
@@ -657,8 +753,13 @@
           if (item.audio && item.src) {
             var au = el('audio');
             au.controls = true;
-            au.preload = 'metadata';
-            au.src = item.src;
+            if (eager) {
+              au.preload = 'metadata';
+              au.src = item.src;
+            } else {
+              au.preload = 'none';
+              au.setAttribute('data-src', item.src);
+            }
             fc.appendChild(au);
           }
           if (item.src) {
@@ -670,8 +771,14 @@
           sl.appendChild(fc);
         } else if (item.src) {
           var im = el('img');
-          im.src = item.src;
+          im.decoding = 'async';
           im.alt = '';
+          if (eager) {
+            im.fetchPriority = 'high';
+            im.src = item.src;
+          } else {
+            im.setAttribute('data-src', item.src);
+          }
           im.addEventListener('load', function () {
             applyEmbedRatio();
             /* Never settle while a shell animation is in progress or before width is final */
@@ -703,10 +810,7 @@
     }
 
     function blankEmbeds() {
-      for (var k = 0; k < slides.length; k++) {
-        var f = slides[k].querySelector('iframe');
-        if (f) f.setAttribute('src', 'about:blank');
-      }
+      releaseTrackMedia();
     }
 
     function pauseVideos() {
@@ -1035,8 +1139,10 @@
 
       index = i;
       if (cur) cur.mi = i;
+      ensureSlideLoaded(i);
       syncDots();
       activateVideo(i);
+      if (isOpen && !animating) hydrateAdjacentImages(i);
 
       if (!anim || startPct === endPct) {
         track.style.transition = 'none';
@@ -1111,7 +1217,7 @@
       showMedia((index + d + n) % n, true, d);
     }
 
-    /* Swipe left/right on the photo area (phones) */
+    /* Swipe left/right or tap on the photo area (phones/touch) */
     var swX = 0, swY = 0, swOn = false;
     imgBox.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse') return;
@@ -1122,7 +1228,12 @@
       swOn = false;
       var dx = e.clientX - swX, dy = e.clientY - swY;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && !animating && !busy) {
+        triggerArrowHint();
         stepMedia(dx < 0 ? 1 : -1);
+      } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && !animating && !busy) {
+        if (!e.target || !e.target.closest || !e.target.closest('video, iframe, button, a')) {
+          triggerArrowHint();
+        }
       }
     });
 
@@ -1484,16 +1595,9 @@
     }
 
     function animateDim(direction, T, easing) {
-      var cs = getComputedStyle(dim);
-      var bf = cs.backdropFilter || cs.webkitBackdropFilter || '';
-      var hasBlur = bf && bf !== 'none' && bf.indexOf('blur(') !== -1;
-      var startKf = direction === 'open' ? { opacity: 0 } : { opacity: 1 };
-      var endKf = direction === 'open' ? { opacity: 1 } : { opacity: 0 };
-      if (hasBlur) {
-        startKf.backdropFilter = direction === 'open' ? 'blur(0px)' : bf;
-        endKf.backdropFilter = direction === 'open' ? bf : 'blur(0px)';
-      }
-      return dim.animate([startKf, endKf], {
+      var startOp = direction === 'open' ? 0 : 1;
+      var endOp = direction === 'open' ? 1 : 0;
+      return dim.animate([{ opacity: startOp }, { opacity: endOp }], {
         duration: T,
         easing: easing || APPLE_CURVE,
         fill: 'both'
@@ -1953,6 +2057,7 @@
 
       /* Shell width is now final and animation is done: settle ONCE */
       settle(false);
+      hydrateAdjacentImages(index);
 
       /* Trigger the card-hover letter dance on the opened modal title */
       if (useHero) playHop();
@@ -2244,6 +2349,7 @@
           busy = false;
           fitSingleLineEyebrow();
           settle(true);
+          hydrateAdjacentImages(index);
           playIn();
           triggerArrowHint();
           emit('pt:change');
@@ -2407,8 +2513,8 @@
 
       if (mediaChanged) {
         cur.media = nextMedia;
-        buildSlides(cur.media);
         index = Math.max(0, Math.min(cur.media.length - 1, prevIndex));
+        buildSlides(cur.media, index);
         cur.mi = index;
         var head = body.querySelector('.pv-head');
         var oldInd = body.querySelector('.pv-media-ind') || body.querySelector('.pv-dots');
@@ -2504,6 +2610,7 @@
       resolveTransitionConfig: resolveTransitionConfig,
       scaleShadowCss: scaleShadowCss,
       buildMediaList: buildMediaList,
+      shouldEagerLoadSlide: shouldEagerLoadSlide,
       parseAspectCss: parseAspectCss,
       computeFinalWidth: computeFinalWidth,
       computeBodyMaxWidth: computeBodyMaxWidth,

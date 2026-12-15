@@ -235,6 +235,7 @@
   function place(name, opts) {
     if (ORDER.indexOf(name) < 0 && !isSubView(name)) name = 'choose';
     if (isSubView(name) && subPages.indexOf(name) < 0) subPages.push(name);
+    if (window.__testlabsPrepareView) window.__testlabsPrepareView(name);
     opts = opts || {};
     var prev = opts.prevView || activeView;
     var activeSub = isSubView(name) ? name : (isSubView(prev) ? prev : 'shop');
