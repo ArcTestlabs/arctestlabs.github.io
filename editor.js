@@ -1559,7 +1559,8 @@
   /* ---------- the landing screen (Cards layout) ---------- */
   /* Track live mouse vs touch pointer: phones without a mouse stay touch-only,
      while tablets connected to a mouse/trackpad dynamically keep hover, left/right resize, parallax & cursor. */
-  var HAS_FINE_PTR = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+  var HAS_TOUCH_PRIMARY = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+  var HAS_FINE_PTR = !HAS_TOUCH_PRIMARY && !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
   var HAS_ANY_FINE = !!(window.matchMedia && window.matchMedia('(any-pointer: fine), (pointer: fine), (any-hover: hover), (hover: hover)').matches);
   if (HAS_FINE_PTR) {
     root.classList.add('ptr-mouse');
@@ -1582,6 +1583,7 @@
   function canUseHoverPhysics(e) {
     if (e && e.pointerType === 'touch') return false;
     if (e && e.pointerType === 'mouse') return true;
+    if (HAS_TOUCH_PRIMARY) return false;
     if (window.innerWidth <= 760 && !HAS_ANY_FINE) return false;
     return true;
   }
@@ -2497,24 +2499,41 @@
         }
         stage.appendChild(dotsWrap);
 
-        var swX = 0, swY = 0, swOn = false;
+        var swX = 0, swY = 0, swOn = false, lastStageSwipeAt = 0;
+        function finishStageSwipe(dx, dy, targetEl) {
+          if (Date.now() - lastStageSwipeAt < 250) return;
+          if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+            lastStageSwipeAt = Date.now();
+            triggerStageHint();
+            showSlide(idx + (dx < 0 ? 1 : -1));
+          } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14) {
+            if (!targetEl || !targetEl.closest || !targetEl.closest('video, iframe, button, a')) {
+              triggerStageHint();
+            }
+          }
+        }
         stage.addEventListener('pointerdown', function (e) {
           if (e.pointerType === 'mouse') return;
+          if (e.target && e.target.closest && e.target.closest('.shop-modal-arrow, .shop-modal-dots, button, a, video, iframe')) { swOn = false; return; }
           swX = e.clientX; swY = e.clientY; swOn = true;
         });
         stage.addEventListener('pointerup', function (e) {
           if (!swOn) return;
           swOn = false;
-          var dx = e.clientX - swX, dy = e.clientY - swY;
-          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-            triggerStageHint();
-            showSlide(idx + (dx < 0 ? 1 : -1));
-          } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14) {
-            if (!e.target || !e.target.closest || !e.target.closest('video, iframe, button, a')) {
-              triggerStageHint();
-            }
-          }
+          finishStageSwipe(e.clientX - swX, e.clientY - swY, e.target);
         });
+        stage.addEventListener('pointercancel', function () { swOn = false; });
+        stage.addEventListener('touchstart', function (e) {
+          if (!e.touches || e.touches.length !== 1) return;
+          if (e.target && e.target.closest && e.target.closest('.shop-modal-arrow, .shop-modal-dots, button, a, video, iframe')) return;
+          swX = e.touches[0].clientX; swY = e.touches[0].clientY; swOn = true;
+        }, { passive: true });
+        stage.addEventListener('touchend', function (e) {
+          if (!swOn || !e.changedTouches || !e.changedTouches.length) return;
+          swOn = false;
+          var t = e.changedTouches[0];
+          finishStageSwipe(t.clientX - swX, t.clientY - swY, e.target);
+        }, { passive: true });
 
         var onKey = function (e) {
           var tag = (document.activeElement && document.activeElement.tagName) || '';
@@ -3269,6 +3288,7 @@
 
     itemsHost.textContent = '';
     var items = pageCfg.items || [];
+    itemsHost.classList.remove('is-single');
     items.forEach(function (it, k) {
       if (!it) return;
       var card = h('article', { class: 'shop-card' });
@@ -4020,6 +4040,21 @@
     });
     setTimeout(finish, 540);
   }
+
+  function closeAllOverlays(opts) {
+    var immediate = !!(opts && opts.immediate);
+    if (shopModalEl) closeShopModal();
+    Array.prototype.forEach.call(document.querySelectorAll('.sheet-back'), function (el) {
+      if (!editing) el.remove();
+    });
+    if (ptInst && ptInst.isOpen()) {
+      ptInst.close({ immediate: immediate });
+    }
+    closeDetail();
+    openIdx = -1;
+    syncPreviewBtns();
+  }
+  window.__testlabsCloseOverlays = closeAllOverlays;
 
   function mediaEl(m) {
     if (!m || !m.src) return null;
@@ -7935,7 +7970,18 @@
   });
   window.addEventListener('hashchange', function () {
     syncSwitch();
-    if (location.hash === '#edit') enterEdit();
+    if (location.hash === '#edit') {
+      closeAllOverlays({ immediate: true });
+      enterEdit();
+    } else if (!editing) {
+      var parsed = (window.TestlabsRouter && window.TestlabsRouter._internal && window.TestlabsRouter._internal.parseHash)
+        ? window.TestlabsRouter._internal.parseHash(location.hash)
+        : (location.hash ? location.hash.slice(1).toLowerCase() : 'choose');
+      var curView = window.__testlabsCurrentView ? window.__testlabsCurrentView() : '';
+      if (parsed === curView && (shopModalEl || (ptInst && ptInst.isOpen()) || openIdx >= 0)) {
+        closeAllOverlays({ immediate: true });
+      }
+    }
   });
   app.addEventListener('click', function (e) {
     if (editing && !e.target.closest('.blk, .addb, .slidebar')) select(null);

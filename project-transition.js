@@ -231,6 +231,71 @@
     return vars;
   }
 
+  function isLandscapeSplitViewport(vw, vh) {
+    return !!(vw > 0 && vh > 0 && vw > vh && vh <= 520);
+  }
+
+  function shouldSplitLayout(params) {
+    var vw = params.vw;
+    var vh = params.vh;
+    if (isLandscapeSplitViewport(vw, vh)) return true;
+    var aspect = params.aspect || 0;
+    if (!(vw > 760) || !(aspect > 0)) return false;
+    var m = 24;
+    var sh = 12;
+    var maxH = Math.max(160, vh - m * 2 - sh);
+    var bodyH = params.bodyHeight != null ? params.bodyHeight : 210;
+    var bh = params.borderHeight != null ? params.borderHeight : 6;
+    var bw = params.borderWidth != null ? params.borderWidth : 4;
+    var availImgH = Math.max(160, maxH - bodyH - bh);
+    var neededW = availImgH * aspect + bw;
+    return neededW < 410;
+  }
+
+  function computeSplitBoxGeometry(params) {
+    var vw = params.vw;
+    var vh = params.vh;
+    var isMob = vw <= 760;
+    var sh = isMob ? 6 : 12;
+    var aspect = params.aspect || 0;
+    var bw = params.borderWidth != null ? params.borderWidth : 4;
+    var isShortLandscape = isLandscapeSplitViewport(vw, vh);
+    var maxSplitW = isShortLandscape
+      ? Math.max(320, Math.min(860, vw - 24 - sh))
+      : Math.max(560, Math.min(840, vw - 48 - sh));
+    var splitH = isShortLandscape
+      ? Math.max(220, Math.min(440, vh - 20 - sh))
+      : Math.max(360, Math.min(600, vh - 48 - sh));
+    var mediaColW;
+    if (aspect > 0) {
+      var maxMediaW = Math.round(maxSplitW * 0.52);
+      mediaColW = Math.min(maxMediaW, Math.max(160, Math.round((splitH - bw) * aspect)));
+      var exactH = Math.round(mediaColW / aspect) + bw;
+      if (exactH < splitH) {
+        var minPanelH = isShortLandscape ? 250 : 360;
+        if (exactH >= minPanelH) splitH = exactH;
+        else mediaColW = Math.min(maxMediaW, Math.max(160, Math.round((splitH - bw) * aspect)));
+      }
+    } else {
+      mediaColW = Math.round(maxSplitW * 0.48);
+    }
+    var minTextPaneW = isShortLandscape ? 240 : 340;
+    var splitW = Math.min(maxSplitW, Math.max(mediaColW + minTextPaneW, maxSplitW));
+    if (!isShortLandscape && aspect > 0) {
+      splitW = Math.min(maxSplitW, mediaColW + 390);
+    }
+    return {
+      left: Math.round((params.offsetLeft || 0) + (vw - splitW - sh) / 2),
+      top: Math.round((params.offsetTop || 0) + (vh - splitH - sh) / 2),
+      width: splitW,
+      height: splitH,
+      maxH: splitH,
+      mediaColW: mediaColW,
+      scrollable: false,
+      split: true
+    };
+  }
+
   function computeFinalWidth(vw, maxWidth) {
     var isMob = vw <= 760;
     var m = vw < 560 ? 10 : 24;
@@ -257,33 +322,66 @@
     return n > 0 ? n : 0;
   }
 
-  function computeFinalWidthForSlide(params) {
+  function computeConstrainedSlideHeight(params) {
+    var natH = Math.ceil((params && params.naturalHeight) || 0);
+    if (!(natH > 0)) return 0;
     var vw = params.vw;
     var vh = params.vh;
-    var maxWidth = params.maxWidth || 720;
-    var aspect = params.aspect || 0;
+    if (isLandscapeSplitViewport(vw, vh)) return natH;
     var isMob = vw <= 760;
     var m = vw < 560 ? 10 : 24;
     var sh = isMob ? 6 : 12;
+    var maxH = Math.max(160, vh - m * 2 - sh);
+    var ratioCap = Math.round(vh * (isMob ? 0.52 : 0.56));
+    var reserveBody = params.reserveBody != null ? params.reserveBody : (isMob ? 190 : 230);
+    var roomCap = maxH - reserveBody;
+    var cap = Math.max(180, Math.min(ratioCap, Math.max(180, roomCap)));
+    return Math.min(natH, cap);
+  }
+
+  function computeFinalWidthForSlide(params) {
+    var vw = params.vw;
+    var vh = params.vh;
+    var aspect = params.aspect || 0;
+    var maxWidth = params.maxWidth || 720;
+    var isMob = vw <= 760;
+    var m = vw < 560 ? 10 : 24;
+    var sh = isMob ? 6 : 12;
+    var bw = params.borderWidth != null ? params.borderWidth : 4;
+    var bh = params.borderHeight != null ? params.borderHeight : 6;
+    var bodyH = params.bodyHeight != null ? params.bodyHeight : (isMob ? 185 : 195);
+
+    if (shouldSplitLayout({ vw: vw, vh: vh, aspect: aspect, bodyHeight: bodyH, borderWidth: bw, borderHeight: bh })) {
+      return computeSplitBoxGeometry({ vw: vw, vh: vh, aspect: aspect, borderWidth: bw }).width;
+    }
+
     var baseW = computeFinalWidth(vw, maxWidth);
     var availW = Math.max(200, vw - m * 2 - sh);
     var maxH = Math.max(160, vh - m * 2 - sh);
-    if (!(aspect > 1.02) || availW <= baseW) return baseW;
-    var bw = params.borderWidth != null ? params.borderWidth : 4;
-    var bh = params.borderHeight != null ? params.borderHeight : 6;
-    var bodyH = params.bodyHeight != null ? params.bodyHeight : 130;
-    var baseImgH = Math.max(160, baseW - bw);
-    var fitImgH = Math.max(160, maxH - bodyH - bh);
-    var targetImgH = Math.min(baseImgH, fitImgH);
-    return Math.round(Math.max(baseW, Math.min(availW, targetImgH * aspect + bw)));
+    if (!(aspect > 0)) return baseW;
+
+    var availImgH = Math.max(160, maxH - bodyH - bh);
+    var fitW = Math.round(availImgH * aspect + bw);
+
+    if (aspect > 1.02 && availW > baseW) {
+      var baseImgH = Math.max(160, baseW - bw);
+      var targetImgH = Math.min(baseImgH, availImgH);
+      return Math.round(Math.max(baseW, Math.min(availW, targetImgH * aspect + bw)));
+    }
+
+    var minStackedW = isMob ? Math.min(availW, 220) : Math.min(baseW, 410);
+    return Math.max(minStackedW, Math.min(baseW, fitW));
   }
 
   function computeBoxGeometry(params) {
     var vw = params.vw;
     var vh = params.vh;
     var isMob = vw <= 760;
-    var m = vw < 560 ? 10 : 24;
     var sh = isMob ? 6 : 12;
+    if (params.split || isLandscapeSplitViewport(vw, vh)) {
+      return computeSplitBoxGeometry(params);
+    }
+    var m = vw < 560 ? 10 : 24;
     var w = computeFinalWidth(vw, params.maxWidth);
     var maxH = Math.max(160, vh - m * 2 - sh);
     var naturalH = Math.ceil(params.naturalHeight || 0);
@@ -294,7 +392,8 @@
       width: w,
       height: h,
       maxH: maxH,
-      scrollable: naturalH > maxH
+      scrollable: naturalH > maxH,
+      split: false
     };
   }
 
@@ -853,6 +952,12 @@
 
     function slideNaturalHeight(sl, fallbackWidth) {
       if (!sl) return 0;
+      var aspect = slideAspectRatio(sl);
+      var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
+      var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
+      if (aspect > 0 && fallbackWidth > bw) {
+        return Math.round((fallbackWidth - bw) / aspect);
+      }
       var prevAlign = track.style.alignItems;
       var prevSlH = sl.style.height;
       track.style.alignItems = 'flex-start';
@@ -871,7 +976,7 @@
       if (!h) {
         var r = projectRatio();
         if (r > 0) {
-          h = Math.round((imgBox.clientWidth || fallbackWidth) / r);
+          h = Math.round((imgBox.clientWidth || Math.max(80, fallbackWidth - bw)) / r);
         }
       }
       return h;
@@ -879,7 +984,28 @@
 
     /* Measures the exact settled target rect at final width w without disturbing
        running transitions or leaving pv in an auto-sized state. */
-    function measureSettledBox(w, slideH) {
+    function measureSettledBox(w, slideH, splitOpt) {
+      var vp = viewportBox();
+      var aspect = slideAspectRatio(slides[index]);
+      var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
+      var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
+      var splitMode = splitOpt != null ? !!splitOpt : pv.classList.contains('is-split');
+      if (splitMode) {
+        var splitGeom = computeBoxGeometry({
+          vw: vp.vw,
+          vh: vp.vh,
+          offsetLeft: vp.offsetLeft,
+          offsetTop: vp.offsetTop,
+          maxWidth: w || cfg.maxWidth,
+          naturalHeight: 0,
+          aspect: aspect,
+          borderWidth: bw,
+          split: true
+        });
+        splitGeom.slideH = 0;
+        return splitGeom;
+      }
+
       var prevPvW = pv.style.width;
       var prevPvH = pv.style.height;
       var prevImgH = imgBox.style.height;
@@ -904,14 +1030,14 @@
       body.style.height = prevBodyH;
       pv.classList.remove('pv-no-trans');
 
-      var vp = viewportBox();
       var geom = computeBoxGeometry({
         vw: vp.vw,
         vh: vp.vh,
         offsetLeft: vp.offsetLeft,
         offsetTop: vp.offsetTop,
         maxWidth: w || cfg.maxWidth,
-        naturalHeight: natural
+        naturalHeight: natural,
+        split: false
       });
       geom.slideH = slideH;
       return geom;
@@ -952,8 +1078,12 @@
       return bh;
     }
 
-    function syncBodyMaxWidth(vp) {
+    function syncBodyMaxWidth(vp, splitOpt) {
       var box = vp || viewportBox();
+      if (splitOpt) {
+        pv.style.setProperty('--pt-body-max', '100%');
+        return 0;
+      }
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
       var bodyMax = computeBodyMaxWidth(box.vw, cfg.maxWidth, bw);
@@ -961,29 +1091,33 @@
       return bodyMax;
     }
 
-    function targetWidthForSlide(sl, vp) {
+    function layoutConfigForSlide(sl, vp) {
       var aspect = slideAspectRatio(sl);
-      var baseW = computeFinalWidth(vp.vw, cfg.maxWidth);
-      var isMob = vp.vw <= 760;
-      var m = vp.vw < 560 ? 10 : 24;
-      var sh = isMob ? 6 : 12;
-      var availW = Math.max(200, vp.vw - m * 2 - sh);
-      if (!(aspect > 1.02) || availW <= baseW) return baseW;
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var imgCs = typeof getComputedStyle === 'function' ? getComputedStyle(imgBox) : null;
       var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
       var bhBorder = (parseFloat(pvCs && pvCs.borderTopWidth) || 2) + (parseFloat(pvCs && pvCs.borderBottomWidth) || 2) + (parseFloat(imgCs && imgCs.borderBottomWidth) || 2);
-      var estW = computeFinalWidthForSlide({
+      var baseW = computeFinalWidth(vp.vw, cfg.maxWidth);
+      var probeW = vp.vw <= 760 ? baseW : Math.min(baseW, 500);
+      var bodyH = measureBodyHeightAtWidth(probeW);
+      var splitMode = shouldSplitLayout({
         vw: vp.vw,
         vh: vp.vh,
-        maxWidth: cfg.maxWidth,
         aspect: aspect,
+        bodyHeight: bodyH,
         borderWidth: bw,
-        borderHeight: bhBorder,
-        bodyHeight: 130
+        borderHeight: bhBorder
       });
-      var bodyH = measureBodyHeightAtWidth(estW);
-      return computeFinalWidthForSlide({
+      if (splitMode) {
+        var sg = computeSplitBoxGeometry({
+          vw: vp.vw,
+          vh: vp.vh,
+          aspect: aspect,
+          borderWidth: bw
+        });
+        return { split: true, width: sg.width, mediaColW: sg.mediaColW, aspect: aspect };
+      }
+      var estW = computeFinalWidthForSlide({
         vw: vp.vw,
         vh: vp.vh,
         maxWidth: cfg.maxWidth,
@@ -992,6 +1126,29 @@
         borderHeight: bhBorder,
         bodyHeight: bodyH
       });
+      var finalBodyH = Math.round(estW) !== probeW ? measureBodyHeightAtWidth(estW) : bodyH;
+      var w = computeFinalWidthForSlide({
+        vw: vp.vw,
+        vh: vp.vh,
+        maxWidth: cfg.maxWidth,
+        aspect: aspect,
+        borderWidth: bw,
+        borderHeight: bhBorder,
+        bodyHeight: finalBodyH
+      });
+      var splitAfter = shouldSplitLayout({
+        vw: vp.vw,
+        vh: vp.vh,
+        aspect: aspect,
+        bodyHeight: finalBodyH,
+        borderWidth: bw,
+        borderHeight: bhBorder
+      });
+      if (splitAfter) {
+        var sg2 = computeSplitBoxGeometry({ vw: vp.vw, vh: vp.vh, aspect: aspect, borderWidth: bw });
+        return { split: true, width: sg2.width, mediaColW: sg2.mediaColW, aspect: aspect };
+      }
+      return { split: false, width: w, mediaColW: 0, aspect: aspect };
     }
 
     /* Unified settle function: called ONCE after open's shell width is final,
@@ -1004,14 +1161,20 @@
 
       settleCalls += 1;
       var vp = viewportBox();
+      var lc = layoutConfigForSlide(sl, vp);
+      var splitMode = lc.split;
       var anim = animate !== false && !reduced();
-      syncBodyMaxWidth(vp);
 
       /* Capture current in-flight pixels BEFORE measuring target width so transitions never jump */
       var curRect = rectOf(pv);
       var curImgH = Math.round(imgBox.getBoundingClientRect().height) || imgBox.offsetHeight;
 
-      var w = targetWidthForSlide(sl, vp);
+      pv.classList.toggle('is-split', splitMode);
+      if (splitMode && lc.mediaColW > 0) pv.style.setProperty('--pv-split-col', lc.mediaColW + 'px');
+      else pv.style.removeProperty('--pv-split-col');
+      syncBodyMaxWidth(vp, splitMode);
+
+      var w = lc.width;
 
       /* Measure slide height at final width w */
       if (Math.round(pv.getBoundingClientRect().width) !== w) {
@@ -1021,22 +1184,33 @@
         pv.classList.remove('pv-no-trans');
       }
 
-      var slideH = slideNaturalHeight(sl, w);
-      var to = measureSettledBox(w, slideH);
+      var rawSlideH = splitMode ? 0 : slideNaturalHeight(sl, w);
+      var slideH = splitMode ? 0 : rawSlideH;
+      if (!splitMode && !(lc.aspect > 0) && rawSlideH > 0) {
+        slideH = computeConstrainedSlideHeight({ naturalHeight: rawSlideH, vw: vp.vw, vh: vp.vh });
+      }
+      var to = measureSettledBox(w, slideH, splitMode);
+      var splitContain = false;
+      if (splitMode && lc.aspect > 0 && to.mediaColW > 0 && to.height > 4) {
+        var splitColAr = to.mediaColW / Math.max(80, to.height - 4);
+        splitContain = lc.aspect > splitColAr * 1.18;
+      }
+      pv.classList.toggle('pv-split-contain', splitContain);
 
       clearSettleTransition();
 
-      if (!anim) {
+      if (!anim || to.split) {
         pv.classList.add('pv-no-trans');
         pv.style.left = to.left + 'px';
         pv.style.top = to.top + 'px';
         pv.style.width = to.width + 'px';
         pv.style.height = to.height + 'px';
-        if (slideH > 0) imgBox.style.height = slideH + 'px';
+        if (!to.split && slideH > 0) imgBox.style.height = slideH + 'px';
         else imgBox.style.height = '';
-        sc.style.overflowY = to.scrollable ? 'auto' : 'hidden';
+        sc.style.overflowY = to.split ? 'hidden' : (to.scrollable ? 'auto' : 'hidden');
         void pv.offsetWidth;
         pv.classList.remove('pv-no-trans');
+        fitSingleLineEyebrow();
         emit('pt:settle', { animate: false, target: to });
         return to;
       }
@@ -1218,24 +1392,41 @@
     }
 
     /* Swipe left/right or tap on the photo area (phones/touch) */
-    var swX = 0, swY = 0, swOn = false;
+    var swX = 0, swY = 0, swOn = false, lastTouchSwipeAt = 0;
+    function finishImgSwipe(dx, dy, targetEl) {
+      if (Date.now() - lastTouchSwipeAt < 250) return;
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.15 && !animating && !busy) {
+        lastTouchSwipeAt = Date.now();
+        triggerArrowHint();
+        stepMedia(dx < 0 ? 1 : -1);
+      } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && !animating && !busy) {
+        if (!targetEl || !targetEl.closest || !targetEl.closest('video, iframe, button, a')) {
+          triggerArrowHint();
+        }
+      }
+    }
     imgBox.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse') return;
+      if (e.target && e.target.closest && e.target.closest('.pv-arrow, button, a, video, iframe')) { swOn = false; return; }
       swX = e.clientX; swY = e.clientY; swOn = true;
     });
     imgBox.addEventListener('pointerup', function (e) {
       if (!swOn) return;
       swOn = false;
-      var dx = e.clientX - swX, dy = e.clientY - swY;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && !animating && !busy) {
-        triggerArrowHint();
-        stepMedia(dx < 0 ? 1 : -1);
-      } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && !animating && !busy) {
-        if (!e.target || !e.target.closest || !e.target.closest('video, iframe, button, a')) {
-          triggerArrowHint();
-        }
-      }
+      finishImgSwipe(e.clientX - swX, e.clientY - swY, e.target);
     });
+    imgBox.addEventListener('pointercancel', function () { swOn = false; });
+    imgBox.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      if (e.target && e.target.closest && e.target.closest('.pv-arrow, button, a, video, iframe')) return;
+      swX = e.touches[0].clientX; swY = e.touches[0].clientY; swOn = true;
+    }, { passive: true });
+    imgBox.addEventListener('touchend', function (e) {
+      if (!swOn || !e.changedTouches || !e.changedTouches.length) return;
+      swOn = false;
+      var t = e.changedTouches[0];
+      finishImgSwipe(t.clientX - swX, t.clientY - swY, e.target);
+    }, { passive: true });
 
     function safeBtnUrl(u) {
       var s = String(u || '').trim();
@@ -1838,8 +2029,13 @@
       var vp = viewportBox();
       pv.classList.add('on', 'pv-no-trans', 'ui-hidden');
       pv.style.opacity = '0';
-      syncBodyMaxWidth(vp);
-      var w = targetWidthForSlide(slides[index], vp);
+      var lc = layoutConfigForSlide(slides[index], vp);
+      var openSplit = lc.split;
+      pv.classList.toggle('is-split', openSplit);
+      if (openSplit && lc.mediaColW > 0) pv.style.setProperty('--pv-split-col', lc.mediaColW + 'px');
+      else pv.style.removeProperty('--pv-split-col');
+      syncBodyMaxWidth(vp, openSplit);
+      var w = lc.width;
       pv.style.left = '0px';
       pv.style.top = '0px';
       pv.style.width = w + 'px';
@@ -1847,8 +2043,12 @@
       imgBox.style.height = '';
       void pv.offsetWidth;
 
-      var firstSlideH = slideNaturalHeight(slides[index], w);
-      var to = measureSettledBox(w, firstSlideH);
+      var firstRawH = openSplit ? 0 : slideNaturalHeight(slides[index], w);
+      var firstSlideH = openSplit ? 0 : firstRawH;
+      if (!openSplit && !(lc.aspect > 0) && firstRawH > 0) {
+        firstSlideH = computeConstrainedSlideHeight({ naturalHeight: firstRawH, vw: vp.vw, vh: vp.vh });
+      }
+      var to = measureSettledBox(w, firstSlideH, openSplit);
       var from = card && card.isConnected ? rectOf(card) : null;
 
       /* Place pv at exact `to` to measure modal text rects & final body height */
@@ -1856,7 +2056,8 @@
       pv.style.top = to.top + 'px';
       pv.style.width = to.width + 'px';
       pv.style.height = to.height + 'px';
-      if (to.slideH > 0) imgBox.style.height = to.slideH + 'px';
+      if (!to.split && to.slideH > 0) imgBox.style.height = to.slideH + 'px';
+      else imgBox.style.height = '';
       void pv.offsetWidth;
       fitSingleLineEyebrow();
 
@@ -1864,7 +2065,7 @@
       var T = mt.duration;
       var ease = mt.easing;
       var useApple = mt.motionStyle === 'apple';
-      var useHero = !!(mt.useHeroMorph && from);
+      var useHero = !!(mt.useHeroMorph && from && !to.split);
 
       var finalBodyH = body.offsetHeight;
       var finalBodyW = Math.ceil(body.getBoundingClientRect().width);
@@ -2070,7 +2271,59 @@
       return true;
     }
 
-    function close() {
+    function finalizeImmediateClose() {
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+      if (playInTimer) { clearTimeout(playInTimer); playInTimer = null; }
+      if (playHopTimer) { clearTimeout(playHopTimer); playHopTimer = null; }
+      clearSettleTransition();
+      clearArrowHint();
+      stopTrackAnim(0);
+      activeAnims.forEach(function (an) { try { an.cancel(); } catch (x) {} });
+      activeAnims = [];
+      blurInsidePv();
+      pauseVideos();
+      blankEmbeds();
+      pv.classList.remove('on', 'is-split', 'pv-split-contain', 'closing', 'closing-apple', 'closing-overlay', 'closing-text-transfer', 'closing-media', 'morphing', 'opening-apple', 'ui-hidden', 'pv-settling', 'pv-no-trans', 'pv-hop', 'pv-play');
+      if (cur && cur.card) hideCard(cur.card, false);
+      dim.classList.remove('on', 'pv-anim');
+      dim.style.opacity = '';
+      pv.style.left = '';
+      pv.style.top = '';
+      pv.style.width = '';
+      pv.style.height = '';
+      pv.style.borderWidth = '';
+      pv.style.transition = '';
+      sc.style.inset = '';
+      imgBox.style.height = '';
+      imgBox.style.borderBottomWidth = '';
+      imgBox.style.paddingBottom = '';
+      imgBox.style.transition = '';
+      ring.style.display = '';
+      ring.style.borderWidth = '';
+      divider.style.display = '';
+      divider.style.height = '';
+      body.style.width = '';
+      body.style.maxWidth = '';
+      body.style.height = '';
+      sc.scrollTop = 0;
+      sc.style.overflowY = '';
+      clearProjectTheme();
+      pv.style.removeProperty('--pt-body-max');
+      pv.style.removeProperty('--pv-split-col');
+      pv.setAttribute('aria-hidden', 'true');
+      animating = false;
+      busy = false;
+      isOpen = false;
+      cur = null;
+      emit('pt:closed');
+    }
+
+    function close(opts) {
+      if (opts && opts.immediate) {
+        if (!isOpen && !busy && !animating && !pv.classList.contains('on')) return Promise.resolve(false);
+        finalizeImmediateClose();
+        return Promise.resolve(true);
+      }
       if (!isOpen || busy) return Promise.resolve(false);
       busy = true;
       emit('pt:close');
@@ -2080,7 +2333,7 @@
       clearArrowHint();
 
       var mtClose = morphTiming('close');
-      if (mtClose.useHeroMorph && index !== 0 && !reduced()) {
+      if (mtClose.useHeroMorph && !pv.classList.contains('is-split') && index !== 0 && !reduced()) {
         pv.classList.add('closing-media');
         showMedia(0, true);
         return new Promise(function (r) {
@@ -2091,7 +2344,7 @@
         });
       }
 
-      if (mtClose.useHeroMorph && index !== 0) {
+      if (mtClose.useHeroMorph && !pv.classList.contains('is-split') && index !== 0) {
         showMedia(0, false);
       }
       return runClose();
@@ -2110,7 +2363,7 @@
       var ease = mt.easing;
       var useApple = mt.motionStyle === 'apple';
       var to = card && card.isConnected ? rectOf(card) : null;
-      var useHero = !!(mt.useHeroMorph && to);
+      var useHero = !!(mt.useHeroMorph && to && !pv.classList.contains('is-split'));
 
       if (useHero) {
         if (sc.__lenis) {
@@ -2264,7 +2517,7 @@
 
       return Promise.all([wait(a1), wait(a2), wait(aImg)]).then(function () {
         /* Hide box BEFORE cancelling WAAPI so it never flashes at full size */
-        pv.classList.remove('on', 'closing', 'closing-apple', 'closing-overlay', 'closing-text-transfer', 'closing-media', 'morphing', 'opening-apple', 'ui-hidden', 'pv-settling', 'pv-no-trans');
+        pv.classList.remove('on', 'is-split', 'pv-split-contain', 'closing', 'closing-apple', 'closing-overlay', 'closing-text-transfer', 'closing-media', 'morphing', 'opening-apple', 'ui-hidden', 'pv-settling', 'pv-no-trans');
         hideCard(card, false);
         dim.classList.remove('on', 'pv-anim');
         dim.style.opacity = '';
@@ -2298,6 +2551,7 @@
         blankEmbeds();
         clearProjectTheme();
         pv.style.removeProperty('--pt-body-max');
+        pv.style.removeProperty('--pv-split-col');
         pv.setAttribute('aria-hidden', 'true');
 
         animating = false;
@@ -2612,6 +2866,10 @@
       buildMediaList: buildMediaList,
       shouldEagerLoadSlide: shouldEagerLoadSlide,
       parseAspectCss: parseAspectCss,
+      isLandscapeSplitViewport: isLandscapeSplitViewport,
+      shouldSplitLayout: shouldSplitLayout,
+      computeSplitBoxGeometry: computeSplitBoxGeometry,
+      computeConstrainedSlideHeight: computeConstrainedSlideHeight,
       computeFinalWidth: computeFinalWidth,
       computeBodyMaxWidth: computeBodyMaxWidth,
       computeFinalWidthForSlide: computeFinalWidthForSlide,

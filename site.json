@@ -1,7 +1,7 @@
 {
   "v": 3,
   "name": "Testlabs",
-  "bio": "What you do, in one short line.",
+  "bio": "3D direction, visual identity, and digital artifacts by Arc Testlabs.",
   "logo": "",
   "banner": "images/banner-mwqf5br8.jpg",
   "footer": "© 2025 Arc testlabs",
@@ -180,7 +180,7 @@
       {
         "title": "Work",
         "caption": "Projects, breakdowns",
-        "image": "images/landing-mxnc7ewd.png",
+        "image": "images/landing-mxnc7ewd.webp",
         "index": "",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -188,7 +188,7 @@
       {
         "title": "Network",
         "caption": "how to reach us",
-        "image": "images/landing-mxnds09o.png",
+        "image": "images/landing-mxnds09o.webp",
         "index": "02",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -470,21 +470,21 @@
           }
         ],
         "colors": {
-          "title": "#8b0100",
+          "title": "#df3649",
           "closeBg": "#8b0100",
-          "closeBorder": "",
+          "closeBorder": "#d9d9d9",
           "nextBg": "#8b0100",
           "arrowBg": "#181818",
           "cardBg": "",
           "cardBorder": "",
           "cardTitleFg": "",
-          "closeFg": "#0e0e0e",
-          "nextFg": "#0e0e0e",
-          "nextBorder": "",
+          "closeFg": "#d9d9d9",
+          "nextFg": "#d9d9d9",
+          "nextBorder": "#d9d9d9",
           "arrowFg": "",
           "actionBg": "#003fd1",
-          "actionFg": "#0e0e0e",
-          "actionBorder": "#0e0e0e",
+          "actionFg": "#ffffff",
+          "actionBorder": "#d9d9d9",
           "separateArrows": false
         },
         "description": "Coffee Depresso is your only way to think about your life , how joyful it is , how people around you love you , how they will be so sad if you suddenly disappear! ",

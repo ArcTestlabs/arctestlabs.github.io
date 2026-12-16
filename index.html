@@ -12,17 +12,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Testlabs</title>
-    <meta name="description" content="Links and ways to work with me." />
+    <meta name="description" content="3D direction, visual identity, and digital artifacts by Arc Testlabs." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Testlabs" />
-    <meta property="og:description" content="Links and ways to work with me." />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:description" content="3D direction, visual identity, and digital artifacts by Arc Testlabs." />
+    <meta property="og:image" content="images/banner-mwqf5br8.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Testlabs" />
+    <meta name="twitter:description" content="3D direction, visual identity, and digital artifacts by Arc Testlabs." />
+    <meta name="twitter:image" content="images/banner-mwqf5br8.jpg" />
     <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
     <link rel="preload" href="site.json" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="assets/edit-undo.ttf" as="font" type="font/ttf" crossorigin />
+    <script>
+      if (!location.hash || /^#(choose|home|main)?$/i.test(location.hash)) {
+        ['images/landing-mxnc7ewd.webp', 'images/landing-mxnds09o.webp'].forEach(function (src) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = 'image';
+          l.href = src;
+          l.setAttribute('fetchpriority', 'high');
+          document.head.appendChild(l);
+        });
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" media="print" onload="this.media='all'" />
