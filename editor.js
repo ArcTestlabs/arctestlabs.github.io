@@ -82,6 +82,43 @@
     custom: 'My Custom Font'
   };
 
+  var SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif';
+  var FONTS = {
+    sans: { name: 'System', css: SYS },
+    tiny5: { name: 'Tiny5 (pixel)', css: '"Tiny5", ' + SYS },
+    dmmono: { name: 'DM Mono', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace' },
+    editundo: { name: 'Edit Undo (your font)', css: '"Edit Undo", ui-monospace, Menlo, monospace' },
+    inter: { name: 'Inter', css: '"Inter", ' + SYS, g: 'Inter:wght@400;500;600;700' },
+    grotesk: { name: 'Space Grotesk', css: '"Space Grotesk", ' + SYS, g: 'Space+Grotesk:wght@400;500;600;700' },
+    spacemono: { name: 'Space Mono', css: '"Space Mono", ui-monospace, Menlo, Consolas, monospace', g: 'Space+Mono:wght@400;700' },
+    playfair: { name: 'Playfair Display', css: '"Playfair Display", Georgia, serif', g: 'Playfair+Display:wght@400;600;700' },
+    dmserif: { name: 'DM Serif Display', css: '"DM Serif Display", Georgia, serif', g: 'DM+Serif+Display' },
+    bebas: { name: 'Bebas Neue', css: '"Bebas Neue", Impact, "Arial Narrow", sans-serif', g: 'Bebas+Neue' },
+    silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', g: 'Silkscreen:wght@400;700' },
+    custom: { name: 'My own font', css: '"My Custom Font", ' + SYS }
+  };
+  var FONT_ORDER = ['sans', 'tiny5', 'dmmono', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen', 'custom'];
+
+  function resolveLandingCaptionFontKey(val) {
+    var raw = String(val || '').trim();
+    if (!raw) return 'silkscreen';
+    var low = raw.toLowerCase();
+    if (FONTS[low]) return low;
+    var keys = Object.keys(FONT_FAMILY_NAMES);
+    for (var i = 0; i < keys.length; i++) {
+      if (String(FONT_FAMILY_NAMES[keys[i]]).toLowerCase() === low) return keys[i];
+    }
+    if (low === 'system') return 'sans';
+    return '';
+  }
+
+  function resolveLandingCaptionFontCss(val) {
+    var key = resolveLandingCaptionFontKey(val);
+    if (key && FONTS[key]) return FONTS[key].css;
+    var clean = String(val || '').replace(/["']/g, '').trim();
+    return clean ? ('"' + clean + '", "Edit Undo", monospace') : FONTS.silkscreen.css;
+  }
+
   function buildFontReadyDescriptors(cfg) {
     var seen = {};
     var out = [];
@@ -151,6 +188,23 @@
     return PHONE_PROJECT_ANIMS.some(function (p) { return p[0] === s; }) ? s : 'scale';
   }
 
+  function clampNum(v, dflt, min, max) {
+    if (v === '' || v === null || v === undefined) return dflt;
+    var n = Number(v);
+    if (!isFinite(n)) return dflt;
+    if (min != null && n < min) n = min;
+    if (max != null && n > max) n = max;
+    return n;
+  }
+
+  function formatGlobalTime(date) {
+    var d = date instanceof Date ? date : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    var hh = ('0' + d.getUTCHours()).slice(-2);
+    var mm = ('0' + d.getUTCMinutes()).slice(-2);
+    return hh + ':' + mm + ' UTC';
+  }
+
   function clampScalePct(v, minP, maxP, dflt) {
     var n = Number(v);
     if (!isFinite(n) || n <= 0) n = dflt != null ? dflt : 100;
@@ -198,13 +252,17 @@
         formatFileSize: formatFileSize,
         classifyDroppedFile: classifyDroppedFile,
         buildFontReadyDescriptors: buildFontReadyDescriptors,
+        clampNum: clampNum,
+        formatGlobalTime: formatGlobalTime,
         PHONE_LAYOUT_PRESETS: PHONE_LAYOUT_PRESETS,
         ldPhonePreset: ldPhonePreset,
         MOTION_STYLES: MOTION_STYLES,
         PHONE_PROJECT_ANIMS: PHONE_PROJECT_ANIMS,
         normTransitionStyle: normTransitionStyle,
         normPhoneProjectAnim: normPhoneProjectAnim,
-        resolvePageScaleVariables: resolvePageScaleVariables
+        resolvePageScaleVariables: resolvePageScaleVariables,
+        resolveLandingCaptionFontKey: resolveLandingCaptionFontKey,
+        resolveLandingCaptionFontCss: resolveLandingCaptionFontCss
       };
     }
     return;
@@ -219,6 +277,7 @@
     footer: '© 2026 Your Name',
     show: { banner: true, logo: false, name: true, bio: true },
     fontFile: '',
+    fontFileName: '',
     buttons: [
       { id: 'b1', type: 'work', label: 'Work with me', url: '', style: 'main', bg: '', fg: '' },
       { id: 'b2', type: 'link', label: 'Portfolio', url: '#', style: 'normal', bg: '', fg: '' },
@@ -274,7 +333,7 @@
       },
       customCursor: true,
       cursorLabel: 'HIRE',
-      cursorFont: 'sans',
+      cursorFont: 'editundo',
       buttons: [
         {
           id: 'shop-entry',
@@ -373,27 +432,12 @@
     ['X', 'https://x.com/'], ['LinkedIn', 'https://linkedin.com/in/'], ['Behance', 'https://behance.net/'],
     ['WhatsApp', 'https://wa.me/'], ['Email', 'mailto:you@example.com']
   ];
-  var SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif';
-  var FONTS = {
-    sans: { name: 'System', css: SYS },
-    tiny5: { name: 'Tiny5 (pixel)', css: '"Tiny5", ' + SYS },
-    dmmono: { name: 'DM Mono', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace' },
-    editundo: { name: 'Edit Undo (your font)', css: '"Edit Undo", ui-monospace, Menlo, monospace' },
-    inter: { name: 'Inter', css: '"Inter", ' + SYS, g: 'Inter:wght@400;500;600;700' },
-    grotesk: { name: 'Space Grotesk', css: '"Space Grotesk", ' + SYS, g: 'Space+Grotesk:wght@400;500;600;700' },
-    spacemono: { name: 'Space Mono', css: '"Space Mono", ui-monospace, Menlo, Consolas, monospace', g: 'Space+Mono:wght@400;700' },
-    playfair: { name: 'Playfair Display', css: '"Playfair Display", Georgia, serif', g: 'Playfair+Display:wght@400;600;700' },
-    dmserif: { name: 'DM Serif Display', css: '"DM Serif Display", Georgia, serif', g: 'DM+Serif+Display' },
-    bebas: { name: 'Bebas Neue', css: '"Bebas Neue", Impact, "Arial Narrow", sans-serif', g: 'Bebas+Neue' },
-    silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', g: 'Silkscreen:wght@400;700' },
-    custom: { name: 'My own font', css: '"My Custom Font", ' + SYS }
-  };
-  var FONT_ORDER = ['sans', 'tiny5', 'dmmono', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen', 'custom'];
   var CURSOR_FONTS = {
     sans: { name: 'Clean Sans (sharp)', css: SYS, size: '12px', weight: '700', track: '.06em' },
     dmmono: { name: 'DM Mono (crisp)', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace', size: '12px', weight: '500', track: '.05em' },
     silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', size: '12px', weight: '700', track: '.04em' },
-    editundo: { name: 'Edit Undo', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '15px', weight: '400', track: '.02em' }
+    editundo: { name: 'Edit Undo', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '15px', weight: '400', track: '.02em' },
+    custom: { name: 'My own font', css: '"My Custom Font", ' + SYS, size: '12px', weight: '500', track: '.05em' }
   };
   var ICONS = {
     up: '<path d="M5 15l7-7 7 7"/>',
@@ -936,8 +980,8 @@
       else root.style.removeProperty(pair[1]);
     });
     setv('--choose-hover', CH.hover);
-    root.style.setProperty('--choose-hover-strength', String(Math.max(0, Math.min(0.4, (Number(CH.hoverStrength) || 0) / 100))));
-    root.style.setProperty('--choose-dim', String(Math.max(0, Math.min(0.8, (Number(CH.dim) || 0) / 100))));
+    root.style.setProperty('--choose-hover-strength', String(clampNum(CH.hoverStrength, 0, 0, 40) / 100));
+    root.style.setProperty('--choose-dim', String(clampNum(CH.dim, 0, 0, 80) / 100));
 
     /* the landing screen takes all of its numbers from here */
     var LD = S.landing || DEFAULT.landing;
@@ -950,22 +994,23 @@
     var LF = LD.fonts || DEFAULT.landing.fonts;
     if (LF.main) root.style.setProperty('--ld-font-main', '"' + LF.main + '", monospace');
     else root.style.removeProperty('--ld-font-main');
-    if (LF.caption) root.style.setProperty('--ld-font-caption', '"' + LF.caption + '", "Edit Undo", monospace');
-    else root.style.removeProperty('--ld-font-caption');
-    var CF = CURSOR_FONTS[LD.cursorFont || 'editundo'] || CURSOR_FONTS.sans;
+    root.style.setProperty('--ld-font-caption', resolveLandingCaptionFontCss(LF.caption));
+    var curFontKey = LD.cursorFont || 'editundo';
+    if (curFontKey === 'custom' && !S.fontFile) curFontKey = 'editundo';
+    var CF = CURSOR_FONTS[curFontKey] || CURSOR_FONTS.sans;
     root.style.setProperty('--cur-font', CF.css);
     root.style.setProperty('--cur-size', CF.size);
     root.style.setProperty('--cur-weight', CF.weight);
     root.style.setProperty('--cur-track', CF.track);
-    if (LE.slideMs) root.style.setProperty('--slide-dur', (Math.max(50, Math.min(3000, Number(LE.slideMs))) / 1000) + 's');
-    root.style.setProperty('--ld-grow-fr', Math.max(1, Math.min(3, Number(LE.hoverGrow) || 1.3)) + 'fr');
-    root.style.setProperty('--ld-shrink-fr', Math.max(0.3, Math.min(1, Number(LE.hoverShrink) || 0.85)) + 'fr');
-    root.style.setProperty('--ld-shadow', Math.max(0, Math.min(60, Number(LE.shadowSize) || 12)) + 'px');
-    root.style.setProperty('--ld-shadow-hover', Math.max(0, Math.min(80, Number(LE.shadowHover) || 18)) + 'px');
-    root.style.setProperty('--ld-parallax', Math.max(0, Math.min(60, Number(LE.parallax) || 16)) + 'px');
-    root.style.setProperty('--ld-hop', Math.max(0, Math.min(40, Number(LE.textHop) || 10)) + 'px');
-    root.style.setProperty('--ld-stagger', Math.max(0, Math.min(200, Number(LE.hopStaggerMs) || 45)) + 'ms');
-    root.style.setProperty('--ld-intro', (Math.max(0, Math.min(3000, Number(LE.introMs) || 900)) / 1000) + 's');
+    if (LE.slideMs) root.style.setProperty('--slide-dur', (clampNum(LE.slideMs, 520, 50, 3000) / 1000) + 's');
+    root.style.setProperty('--ld-grow-fr', clampNum(LE.hoverGrow, 1.3, 1, 3) + 'fr');
+    root.style.setProperty('--ld-shrink-fr', clampNum(LE.hoverShrink, 0.85, 0.3, 1) + 'fr');
+    root.style.setProperty('--ld-shadow', clampNum(LE.shadowSize, 12, 0, 60) + 'px');
+    root.style.setProperty('--ld-shadow-hover', clampNum(LE.shadowHover, 18, 0, 80) + 'px');
+    root.style.setProperty('--ld-parallax', clampNum(LE.parallax, 16, 0, 60) + 'px');
+    root.style.setProperty('--ld-hop', clampNum(LE.textHop, 10, 0, 40) + 'px');
+    root.style.setProperty('--ld-stagger', clampNum(LE.hopStaggerMs, 45, 0, 200) + 'ms');
+    root.style.setProperty('--ld-intro', (clampNum(LE.introMs, 900, 0, 3000) / 1000) + 's');
     if (L.matchBg !== false) {
       root.style.removeProperty('--choose-page-bg');
       setv('--work-bg', C.bg);
@@ -973,13 +1018,13 @@
       setv('--choose-page-bg', CH.bg);
       setv('--work-bg', WP.bg);
     }
-    root.style.setProperty('--work-dim', String(Math.max(0, Math.min(0.9, (Number(WP.dim) || 0) / 100))));
-    root.style.setProperty('--work-blur', Math.max(0, Math.min(30, Number(WP.blur) || 0)) + 'px');
+    root.style.setProperty('--work-dim', String(clampNum(WP.dim, 0, 0, 90) / 100));
+    root.style.setProperty('--work-blur', clampNum(WP.blur, 0, 0, 30) + 'px');
     var WH = WP.hop || DEFAULT.workPage.hop;
-    root.style.setProperty('--wk-hop', Math.max(0, Math.min(40, Number(WH.amount) || 0)) + 'px');
-    root.style.setProperty('--wk-stagger', Math.max(0, Math.min(200, Number(WH.staggerMs) || 0)) + 'ms');
-    root.style.setProperty('--wk-dur', (Math.max(50, Math.min(2000, Number(WH.durationMs) || 500)) / 1000) + 's');
-    root.style.setProperty('--wk-steps', String(Math.max(1, Math.min(9, Number(WH.steps) || 3))));
+    root.style.setProperty('--wk-hop', clampNum(WH.amount, 0, 0, 40) + 'px');
+    root.style.setProperty('--wk-stagger', clampNum(WH.staggerMs, 0, 0, 200) + 'ms');
+    root.style.setProperty('--wk-dur', (clampNum(WH.durationMs, 500, 50, 2000) / 1000) + 's');
+    root.style.setProperty('--wk-steps', String(clampNum(WH.steps, 3, 1, 9)));
     setv('--work-fg', WP.fg);
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
@@ -1099,6 +1144,8 @@
       want[L.headFont] = 1;
       want[L.bodyFont] = 1;
       if (S.landing && S.landing.cursorFont) want[S.landing.cursorFont] = 1;
+      var ldCapKey = resolveLandingCaptionFontKey(S.landing && S.landing.fonts && S.landing.fonts.caption);
+      if (ldCapKey) want[ldCapKey] = 1;
       if (S.shop && S.shop.font) want[S.shop.font] = 1;
       (S.customPages || []).forEach(function (pg) { if (pg && pg.font) want[pg.font] = 1; });
     }
@@ -1124,8 +1171,14 @@
     if (!st) { st = document.createElement('style'); st.id = 'cfont'; document.head.appendChild(st); }
     var ext = (ff.split('.').pop() || '').toLowerCase();
     var fmt = { ttf: 'truetype', otf: 'opentype', woff: 'woff', woff2: 'woff2' }[ext];
-    var css = '@font-face{font-family:"My Custom Font";font-display:swap;src:url("' + src + '")' + (fmt ? ' format("' + fmt + '")' : '') + ';}';
-    if (st.textContent !== css) st.textContent = css;
+    var css = '@font-face{font-family:"My Custom Font";font-weight:100 900;font-style:normal;font-display:swap;src:url("' + src + '")' + (fmt ? ' format("' + fmt + '")' : '') + ';}';
+    if (st.textContent !== css) {
+      st.textContent = css;
+      if (document.fonts && typeof document.fonts.load === 'function') {
+        document.fonts.load('400 16px "My Custom Font"').catch(function () {});
+        document.fonts.load('700 16px "My Custom Font"').catch(function () {});
+      }
+    }
   }
 
   /* ---------- selection ---------- */
@@ -1522,10 +1575,13 @@
     } else {
       root.classList.add('ptr-touch');
       root.classList.remove('ptr-mouse');
+      if (gCur) gCur.classList.remove('is-pos');
+      if (gTxt) gTxt.classList.remove('is-pos');
     }
   }
   function canUseHoverPhysics(e) {
     if (e && e.pointerType === 'touch') return false;
+    if (e && e.pointerType === 'mouse') return true;
     if (window.innerWidth <= 760 && !HAS_ANY_FINE) return false;
     return true;
   }
@@ -1595,7 +1651,7 @@
       brandEl,
       h('small', { class: 'ld-meta' },
         h('span', { class: 'ld-status' }, h('i', { class: 'ld-dot' }), LD.status || ''),
-        LD.showClock === false ? null : h('span', { class: 'ld-clk', text: '--:--' })));
+        LD.showClock === false ? null : h('span', { class: 'ld-clk', text: formatGlobalTime() })));
     box.appendChild(wrap('screenChoose', 0, 'Main screen bar', topEl));
 
     var coreCards = (LD.cards || []);
@@ -2981,20 +3037,35 @@
       ldTimer = setInterval(function () {
         var n = document.querySelector('.ld-clk');
         if (!n) return;
-        try { n.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' LOCAL'; } catch (e) {}
+        try { n.textContent = formatGlobalTime(); } catch (e) {}
       }, 15000);
     }
     if (!ldCursorBound) {
       ldCursorBound = true;
+      var hasCurPos = false;
       function moveCursor(x, y) {
+        if (!hasCurPos && x === 0 && y === 0) return;
+        hasCurPos = true;
         var tf = 'translate3d(' + x + 'px,' + y + 'px,0)';
-        if (gCur) gCur.style.transform = tf;
-        if (gTxt) gTxt.style.transform = tf;
+        if (gCur) {
+          gCur.style.transform = tf;
+          gCur.classList.add('is-pos');
+        }
+        if (gTxt) {
+          gTxt.style.transform = tf;
+          gTxt.classList.add('is-pos');
+        }
+      }
+      function hideCursorPos() {
+        hasCurPos = false;
+        if (gCur) gCur.classList.remove('is-pos');
+        if (gTxt) gTxt.classList.remove('is-pos');
       }
       document.addEventListener('pointerdown', function (e) {
         if (e && e.pointerType === 'touch') {
           setPointerMode('touch');
           showCursorTarget(null);
+          hideCursorPos();
         }
       }, { passive: true });
       document.addEventListener('pointermove', function (e) {
@@ -3012,12 +3083,21 @@
       }, { passive: true });
       document.addEventListener('pointerout', function (e) {
         if (e && e.pointerType === 'touch') return;
+        if (!e.relatedTarget) {
+          showCursorTarget(null);
+          hideCursorPos();
+          return;
+        }
         showCursorTarget(cursorTarget(e.relatedTarget));
+      }, { passive: true });
+      document.addEventListener('mouseleave', function () {
+        showCursorTarget(null);
+        hideCursorPos();
       }, { passive: true });
     }
     var n = document.querySelector('.ld-clk');
     if (n) {
-      try { n.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' LOCAL'; } catch (e) {}
+      try { n.textContent = formatGlobalTime(); } catch (e) {}
     }
   }
 
@@ -5160,7 +5240,7 @@
     r.addEventListener('input', function () { set(Number(r.value)); show(); chg(); });
     return h('div', { class: 'rng' }, h('div', { class: 'chead' }, h('span', { text: label }), val), r);
   }
-  function fFont(label, get, set) {
+  function fFont(label, get, set, sampleText) {
     var box = h('div', { class: 'f' }, h('span', { text: label }));
     var list = h('div', { class: 'fontlist', role: 'group', 'aria-label': label });
     FONT_ORDER.forEach(function (k) {
@@ -5168,7 +5248,7 @@
       var f = FONTS[k];
       var on = get() === k;
       var b = h('button', { class: 'fontbtn' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false' },
-        h('b', { text: short(S.name || 'Your Name', 16) }), h('small', { text: f.name }));
+        h('b', { text: sampleText || short(S.name || 'Your Name', 16) }), h('small', { text: f.name }));
       b.firstChild.style.fontFamily = f.css;
       b.addEventListener('click', function () {
         set(k);
@@ -5309,6 +5389,46 @@
     workBtn: 'Button'
   };
 
+  function renderCustomFontControls(body, opts) {
+    opts = opts || {};
+    var box = h('div', { class: 'pic-field' });
+    if (S.fontFile) {
+      var labelName = S.fontFileName || String(S.fontFile).split('/').pop() || 'Custom font';
+      box.appendChild(h('p', { class: 'note', text: 'Uploaded font: ' + labelName }));
+    }
+    var uploadBtn = sb(S.fontFile ? 'Replace font file' : 'Upload font file', function () {
+      pickFont(function (p, fileName) {
+        S.fontFile = p;
+        S.fontFileName = fileName || '';
+        if (opts.onUpload) opts.onUpload(p, fileName);
+        chg();
+        renderInspector();
+      });
+    }, 'primary');
+    var rmBtn = S.fontFile ? sb('Remove font', function () {
+      S.fontFile = '';
+      S.fontFileName = '';
+      if (S.layout.headFont === 'custom') S.layout.headFont = 'sans';
+      if (S.layout.bodyFont === 'custom') S.layout.bodyFont = 'sans';
+      if (S.landing && S.landing.fonts && resolveLandingCaptionFontKey(S.landing.fonts.caption) === 'custom') {
+        S.landing.fonts.caption = 'Silkscreen';
+      }
+      if (S.landing && S.landing.cursorFont === 'custom') {
+        S.landing.cursorFont = 'editundo';
+      }
+      if (S.shop && S.shop.font === 'custom') S.shop.font = '';
+      (S.customPages || []).forEach(function (pg) { if (pg && pg.font === 'custom') pg.font = ''; });
+      chg();
+      renderInspector();
+    }) : null;
+    box.appendChild(h('div', { class: 'row' }, uploadBtn, rmBtn));
+    box.appendChild(h('p', {
+      class: 'note',
+      text: opts.hint || 'Supports .ttf, .otf, .woff, and .woff2 files (up to 3 MB).'
+    }));
+    body.appendChild(box);
+  }
+
   function renderSubPageTabs(pageCfg, meta) {
     meta = meta || {};
     var isShop = meta.kind !== 'custom';
@@ -5336,6 +5456,10 @@
           chg();
           renderInspector();
         }));
+        renderCustomFontControls(body, {
+          hint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
+          onUpload: function () { pageCfg.font = 'custom'; }
+        });
         body.appendChild(fRange('Scale (desktop)', 60, 200, 5, function () {
           return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
         }, function (v) { pageCfg.scale = v; }, '%'));
@@ -5829,6 +5953,129 @@
 
     if (t === 'screenChoose') {
       var C = S.choose;
+      var L = S.landing;
+      var isCards = (C.layout || 'cards') === 'cards';
+      var buttonsTab = { n: 'Buttons', f: function (body) {
+        var LD = S.landing;
+        section(body, 'Interactive Cards & Pages on Main');
+        if (!Array.isArray(LD.buttons)) LD.buttons = [];
+        if (!LD.buttons.length) body.appendChild(h('p', { class: 'note', text: 'No extra cards on the Main screen yet.' }));
+        LD.buttons.forEach(function (bt, k) {
+          var row = h('div', { class: 'erow' });
+          var actLbl = bt.action === 'shop' ? 'Opens Shop'
+            : (bt.action === 'page' ? ('Opens ' + ((findCustomPage(bt.pageId) && findCustomPage(bt.pageId).title) || 'Custom page'))
+            : (bt.action === 'work' ? 'Opens Work'
+            : (bt.action === 'network' ? 'Opens Network' : (bt.url || 'Link'))));
+          var info = h('div', { class: 'erow-info' },
+            h('strong', { text: bt.label || 'Untitled card' }),
+            h('small', { text: actLbl + ' · ' + String(bt.dir || bt.anim || 'up').toUpperCase() }));
+          row.appendChild(info);
+          row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (bt.label || 'button'), onclick: function () { previewBlock('landBtn', k); } }, icon('eye', 16)));
+          row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landBtn', k); } }));
+          row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { if (k > 0) { var tmp = LD.buttons[k - 1]; LD.buttons[k - 1] = LD.buttons[k]; LD.buttons[k] = tmp; chg(); renderInspector(); } } }, icon('up', 16)));
+          row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { if (k < LD.buttons.length - 1) { var tmp = LD.buttons[k + 1]; LD.buttons[k + 1] = LD.buttons[k]; LD.buttons[k] = tmp; chg(); renderInspector(); } } }, icon('down', 16)));
+          row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete card', onclick: function () { LD.buttons.splice(k, 1); chg(); renderInspector(); } }, icon('trash', 16)));
+          body.appendChild(row);
+        });
+        body.appendChild(sb('+ Add button / page', function () {
+          var newIdx = addMainButtonAndPage();
+          changed();
+          select('landBtn', newIdx);
+        }, 'primary'));
+      } };
+
+      if (isCards) {
+        return [
+          { n: 'Main', f: function (body) {
+            section(body, 'Layout');
+            body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
+              C.layout = v; chg(); renderInspector();
+            }));
+
+            section(body, 'Top bar');
+            body.appendChild(fText('Brand', L.brand, function (v) { L.brand = v; chg(); }, { ph: 'Testlabs' }));
+            body.appendChild(fText('Status line', L.status, function (v) { L.status = v; chg(); }, { ph: 'Open for work' }));
+            body.appendChild(fSwitch('Show UTC clock (desktop & tablet)', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
+
+            section(body, 'Secondary font');
+            body.appendChild(fFont(
+              'Open for work, card captions & strip',
+              function () { return resolveLandingCaptionFontKey(L.fonts && L.fonts.caption) || 'silkscreen'; },
+              function (k) {
+                if (!L.fonts || typeof L.fonts !== 'object') L.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
+                L.fonts.caption = FONT_FAMILY_NAMES[k] || k;
+              },
+              'OPEN FOR WORK'
+            ));
+            renderCustomFontControls(body, {
+              hint: 'Upload your own font (.ttf, .otf, .woff or .woff2, up to 3 MB) to use it right here on Open for work, card captions & strip while keeping Edit Undo on Work, Network, and The Shop.',
+              onUpload: function () {
+                if (!L.fonts || typeof L.fonts !== 'object') L.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
+                L.fonts.caption = 'My Custom Font';
+              }
+            });
+
+            section(body, 'Phone & tablet mini screen');
+            body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(L), function (v) {
+              L.phonePreset = v; chg(); renderInspector();
+            }));
+            body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & extra buttons centered with the ticker at the bottom.' }));
+
+            section(body, 'Scale');
+            body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
+            body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
+            body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
+
+            section(body, 'Core cards');
+            [0, 1].forEach(function (k) {
+              var c = L.cards[k] || {};
+              var row = h('div', { class: 'erow' });
+              row.appendChild(h('div', { class: 'erow-info' },
+                h('strong', { text: c.title || (k === 0 ? 'Work' : 'Network') }),
+                h('small', { text: (c.index || (k === 0 ? '01' : '02')) + ' · Opens ' + (k === 0 ? 'Work' : 'Network') })));
+              row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (k === 0 ? 'Work' : 'Network'), onclick: function () { previewBlock('landCore', k); } }, icon('eye', 16)));
+              row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
+              body.appendChild(row);
+            });
+
+            section(body, 'Effects');
+            body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return Math.round(clampNum(L.effects.hoverGrow, 1.3, 1, 3) * 100); }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
+            body.appendChild(fRange('Other card shrink', 40, 100, 5, function () { return Math.round(clampNum(L.effects.hoverShrink, 0.85, 0.3, 1) * 100); }, function (v) { L.effects.hoverShrink = v / 100; }, '%'));
+            body.appendChild(fRange('Shadow', 0, 40, 1, function () { return clampNum(L.effects.shadowSize, 12, 0, 40); }, function (v) { L.effects.shadowSize = v; }, ' px'));
+            body.appendChild(fRange('Shadow on hover', 0, 60, 1, function () { return clampNum(L.effects.shadowHover, 18, 0, 60); }, function (v) { L.effects.shadowHover = v; }, ' px'));
+            body.appendChild(fRange('Mouse parallax', 0, 40, 1, function () { return clampNum(L.effects.parallax, 16, 0, 40); }, function (v) { L.effects.parallax = v; }, ' px'));
+            body.appendChild(fRange('Letter hop', 0, 30, 1, function () { return clampNum(L.effects.textHop, 10, 0, 30); }, function (v) { L.effects.textHop = v; }, ' px'));
+            body.appendChild(fRange('Hop delay', 0, 150, 5, function () { return clampNum(L.effects.hopStaggerMs, 45, 0, 150); }, function (v) { L.effects.hopStaggerMs = v; }, ' ms'));
+            body.appendChild(fRange('Intro length', 0, 2500, 50, function () { return clampNum(L.effects.introMs, 900, 0, 2500); }, function (v) { L.effects.introMs = v; }, ' ms'));
+
+            section(body, 'Cursor & Ticker');
+            body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
+            body.appendChild(fText('Cursor text (fallback)', L.cursorLabel, function (v) { L.cursorLabel = v; chg(); }, { ph: 'HIRE' }));
+            var curFontOpts = Object.keys(CURSOR_FONTS)
+              .filter(function (k) { return k !== 'custom' || !!S.fontFile; })
+              .map(function (k) { return [k, CURSOR_FONTS[k].name]; });
+            body.appendChild(fSelect('Cursor cube font', curFontOpts, L.cursorFont || 'editundo', function (v) {
+              L.cursorFont = v; chg(); renderInspector();
+            }));
+            body.appendChild(fRange('Ticker speed', 20, 140, 4, function () { return clampNum(L.tickerSpeed, 64, 20, 140); }, function (v) { L.tickerSpeed = v; }, ' px/s'));
+            body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
+              L.tickerReverse = (v === 'rtl'); chg(); renderInspector();
+            }));
+            body.appendChild(fSwitch('Scrolling text', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
+            body.appendChild(fSwitch('Show across all pages', L.tickerEverywhere === true, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
+            body.appendChild(fArea('Scrolling text', L.tickerText, function (v) { L.tickerText = v; chg(); }, 3));
+            body.appendChild(h('p', { class: 'note', text: 'When Main-only is used, it slides cleanly with the Main screen. Turn on "Show across all pages" to keep it pinned across every screen.' }));
+
+            section(body, 'Colours');
+            body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
+            body.appendChild(fColor('Card', function () { return L.colors.card; }, function (v) { L.colors.card = v; }));
+            body.appendChild(fColor('Text', function () { return L.colors.ink; }, function (v) { L.colors.ink = v; }));
+            body.appendChild(fColor('Shadow', function () { return L.colors.shadow; }, function (v) { L.colors.shadow = v; }));
+          } },
+          buttonsTab
+        ];
+      }
+
       return [
         { n: 'Content', f: function (body) {
           section(body, 'Main screen');
@@ -5836,109 +6083,18 @@
           body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
             C.layout = v; chg(); renderInspector();
           }));
-          if ((C.layout || 'cards') === 'cards') {
-            body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(S.landing), function (v) {
-              S.landing.phonePreset = v; chg(); renderInspector();
-            }));
-          }
           section(body, 'Core cards');
           body.appendChild(h('p', { class: 'note', text: 'Click Work or Network directly on the page to edit just that button.' }));
           [0, 1].forEach(function (k) {
-            var lc = (S.landing && S.landing.cards && S.landing.cards[k]) || {};
             var ch = C[k === 0 ? 'work' : 'network'];
             var row = h('div', { class: 'erow' });
             row.appendChild(h('div', { class: 'erow-info' },
-              h('strong', { text: ((C.layout || 'cards') === 'cards' ? lc.title : ch.label) || (k === 0 ? 'Work' : 'Network') }),
+              h('strong', { text: ch.label || (k === 0 ? 'Work' : 'Network') }),
               h('small', { text: 'Opens ' + (k === 0 ? 'Work' : 'Network') })));
             row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (k === 0 ? 'Work' : 'Network'), onclick: function () { previewBlock('landCore', k); } }, icon('eye', 16)));
             row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
             body.appendChild(row);
           });
-        } },
-        { n: 'Landing', f: function (body) {
-          var L = S.landing;
-          section(body, 'Top bar');
-          body.appendChild(fText('Brand', L.brand, function (v) { L.brand = v; chg(); }, { ph: 'Testlabs' }));
-          body.appendChild(fText('Status line', L.status, function (v) { L.status = v; chg(); }, { ph: 'Open for work' }));
-          body.appendChild(fSwitch('Show the clock', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
-          section(body, 'Phone & tablet mini screen');
-          body.appendChild(fSelect('Mini screen preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(L), function (v) {
-            L.phonePreset = v; chg(); renderInspector();
-          }));
-          body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & the compact Shop button centered with the ticker at the bottom.' }));
-          section(body, 'Scale');
-          body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return Number(L.scale) || 100; }, function (v) { L.scale = v; }, '%'));
-          body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return Number(L.scaleTablet) || 100; }, function (v) { L.scaleTablet = v; }, '%'));
-          body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return Number(L.scalePhone) || 100; }, function (v) { L.scalePhone = v; }, '%'));
-          section(body, 'Cards');
-          [0, 1].forEach(function (k) {
-            var c = L.cards[k] || {};
-            var row = h('div', { class: 'erow' });
-            row.appendChild(h('div', { class: 'erow-info' },
-              h('strong', { text: c.title || (k === 0 ? 'Work' : 'Network') }),
-              h('small', { text: (c.index || (k === 0 ? '01' : '02')) + ' · Opens ' + (k === 0 ? 'Work' : 'Network') })));
-            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (k === 0 ? 'Work' : 'Network'), onclick: function () { previewBlock('landCore', k); } }, icon('eye', 16)));
-            row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
-            body.appendChild(row);
-          });
-          section(body, 'Effects');
-          body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return L.effects.hoverGrow * 100; }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
-          body.appendChild(fRange('Other card shrink', 40, 100, 5, function () { return L.effects.hoverShrink * 100; }, function (v) { L.effects.hoverShrink = v / 100; }, '%'));
-          body.appendChild(fRange('Shadow', 0, 40, 1, function () { return L.effects.shadowSize; }, function (v) { L.effects.shadowSize = v; }, ' px'));
-          body.appendChild(fRange('Shadow on hover', 0, 60, 1, function () { return L.effects.shadowHover; }, function (v) { L.effects.shadowHover = v; }, ' px'));
-          body.appendChild(fRange('Mouse parallax', 0, 40, 1, function () { return L.effects.parallax; }, function (v) { L.effects.parallax = v; }, ' px'));
-          body.appendChild(fRange('Letter hop', 0, 30, 1, function () { return L.effects.textHop; }, function (v) { L.effects.textHop = v; }, ' px'));
-          body.appendChild(fRange('Hop delay', 0, 150, 5, function () { return L.effects.hopStaggerMs; }, function (v) { L.effects.hopStaggerMs = v; }, ' ms'));
-          body.appendChild(fRange('Intro length', 200, 2500, 50, function () { return L.effects.introMs; }, function (v) { L.effects.introMs = v; }, ' ms'));
-          section(body, 'Extras');
-          body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
-          body.appendChild(fText('Cursor text (whole site)', L.cursorLabel, function (v) { L.cursorLabel = v; chg(); }, { ph: 'HIRE' }));
-          body.appendChild(fSelect('Cursor cube font', Object.keys(CURSOR_FONTS).map(function (k) { return [k, CURSOR_FONTS[k].name]; }), L.cursorFont || 'editundo', function (v) {
-            L.cursorFont = v; chg(); renderInspector();
-          }));
-          body.appendChild(fSwitch('The bottom button changes the cursor too', L.ctaCursor !== false, function (v) { L.ctaCursor = v; chg(); renderInspector(); }));
-          body.appendChild(h('p', { class: 'note', text: 'Each card can turn the cursor on and give its own text inside its panel.' }));
-          body.appendChild(fRange('Ticker speed', 20, 140, 4, function () { return L.tickerSpeed; }, function (v) { L.tickerSpeed = v; }, ' px/s'));
-          body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
-            L.tickerReverse = (v === 'rtl'); chg(); renderInspector();
-          }));
-          body.appendChild(fSwitch('Scrolling text', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
-          body.appendChild(fSwitch('Show across all pages', L.tickerEverywhere === true, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
-          body.appendChild(fArea('Scrolling text', L.tickerText, function (v) { L.tickerText = v; chg(); }, 3));
-          body.appendChild(h('p', { class: 'note', text: 'When Main-only is used, it slides cleanly with the Main screen. Turn on "Show across all pages" to keep it pinned across every screen.' }));
-          section(body, 'Colours');
-          body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
-          body.appendChild(fColor('Card', function () { return L.colors.card; }, function (v) { L.colors.card = v; }));
-          body.appendChild(fColor('Text', function () { return L.colors.ink; }, function (v) { L.colors.ink = v; }));
-          body.appendChild(fColor('Shadow', function () { return L.colors.shadow; }, function (v) { L.colors.shadow = v; }));
-        } },
-        { n: 'Buttons', f: function (body) {
-          var LD = S.landing;
-          section(body, 'Interactive Cards & Pages on Main');
-          if (!Array.isArray(LD.buttons)) LD.buttons = [];
-          if (!LD.buttons.length) body.appendChild(h('p', { class: 'note', text: 'No extra cards on the Main screen yet.' }));
-          LD.buttons.forEach(function (bt, k) {
-            var row = h('div', { class: 'erow' });
-            var actLbl = bt.action === 'shop' ? 'Opens Shop'
-              : (bt.action === 'page' ? ('Opens ' + ((findCustomPage(bt.pageId) && findCustomPage(bt.pageId).title) || 'Custom page'))
-              : (bt.action === 'work' ? 'Opens Work'
-              : (bt.action === 'network' ? 'Opens Network' : (bt.url || 'Link'))));
-            var info = h('div', { class: 'erow-info' },
-              h('strong', { text: bt.label || 'Untitled card' }),
-              h('small', { text: actLbl + ' · ' + String(bt.dir || bt.anim || 'up').toUpperCase() }));
-            row.appendChild(info);
-            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Preview ' + (bt.label || 'button'), onclick: function () { previewBlock('landBtn', k); } }, icon('eye', 16)));
-            row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landBtn', k); } }));
-            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { if (k > 0) { var t = LD.buttons[k - 1]; LD.buttons[k - 1] = LD.buttons[k]; LD.buttons[k] = t; chg(); renderInspector(); } } }, icon('up', 16)));
-            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { if (k < LD.buttons.length - 1) { var t = LD.buttons[k + 1]; LD.buttons[k + 1] = LD.buttons[k]; LD.buttons[k] = t; chg(); renderInspector(); } } }, icon('down', 16)));
-            row.appendChild(h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete card', onclick: function () { LD.buttons.splice(k, 1); chg(); renderInspector(); } }, icon('trash', 16)));
-            body.appendChild(row);
-          });
-          body.appendChild(sb('+ Add button / page', function () {
-            var newIdx = addMainButtonAndPage();
-            changed();
-            select('landBtn', newIdx);
-          }, 'primary'));
         } },
         { n: 'Sides', f: function (body) {
           [['work', 'Left side · WORK'], ['network', 'Right side · NETWORK']].forEach(function (pair) {
@@ -5954,9 +6110,9 @@
           section(body, 'Hover highlight');
           body.appendChild(h('p', { class: 'note', text: 'The wash that follows the mouse over a side.' }));
           body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
-          body.appendChild(fRange('Strength', 0, 40, 1, function () { return C.hoverStrength; }, function (v) { C.hoverStrength = v; }, '%'));
+          body.appendChild(fRange('Strength', 0, 40, 1, function () { return clampNum(C.hoverStrength, 6, 0, 40); }, function (v) { C.hoverStrength = v; }, '%'));
           section(body, 'Picture');
-          body.appendChild(fRange('Dim the sides', 0, 80, 5, function () { return C.dim; }, function (v) { C.dim = v; }, '%'));
+          body.appendChild(fRange('Dim the sides', 0, 80, 5, function () { return clampNum(C.dim, 0, 0, 80); }, function (v) { C.dim = v; }, '%'));
         } }
       ];
     }
@@ -5984,7 +6140,12 @@
           body.appendChild(h('p', { class: 'note', text: 'Buttons are added on the work screen with “+ Add button”, then edited here. Each one has its own text, colour, position and cursor.' }));
         } },
         { n: 'Colours', f: function (body) {
-          body.appendChild(h('p', { class: 'note', text: 'The page background comes from Overall when "one background" is ticked.' }));
+          if (S.layout.matchBg === false) {
+            body.appendChild(fColor('Page background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+          } else {
+            body.appendChild(h('p', { class: 'note', text: 'Page background follows Overall when "Use one background on every screen" is ticked.' }));
+            body.appendChild(sb('Open Overall -> Look', openColors));
+          }
           body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
           body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
           body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
@@ -6583,6 +6744,10 @@
         b.dir = v;
         b.anim = v;
         if (act === 'shop' && S.shop) S.shop.transitionDir = v;
+        if (act === 'page') {
+          var tpg = findCustomPage(b.pageId);
+          if (tpg) tpg.transitionDir = v;
+        }
         chg();
         renderInspector();
       }));
@@ -6694,9 +6859,6 @@
       chg(); renderInspector();
     }));
     section(body, 'Size');
-    body.appendChild(fRange('Network scale (phone)', 60, 200, 5, function () { return Number(L.scalePhone) || 100; }, function (v) { L.scalePhone = v; }, '%'));
-    body.appendChild(fRange('Network scale (tablet)', 60, 200, 5, function () { return Number(L.scaleTablet) || 100; }, function (v) { L.scaleTablet = v; }, '%'));
-    body.appendChild(fRange('Network scale (desktop)', 60, 250, 5, function () { return Number(L.scaleDesk) || 125; }, function (v) { L.scaleDesk = v; }, '%'));
     body.appendChild(fSeg('Column width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide'], ['xl', 'Extra wide']], L.width, function (v) { L.width = v; chg(); }));
     section(body, 'Individual page scales');
     var scaleDev = tabMemo.scaleDev || 'desk';
@@ -6732,8 +6894,8 @@
       renderInspector();
     }));
     section(body, 'Shadow');
-    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
-    body.appendChild(h('p', { class: 'note', text: 'The shadow color is in the Colors tab.' }));
+    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return clampNum(L.shadowPx, 10, 0, 24); }, function (v) { L.shadowPx = v; }, ' px'));
+    body.appendChild(sb('Shadow colour (Overall -> Look)', openColors));
     section(body, 'Opening the editor');
     var accSum = ET.formatAccessSummary(editorAccessCfg());
     body.appendChild(h('p', { class: 'note', text: 'Desktop: ' + accSum.desktop + ' · Phone: ' + accSum.phone }));
@@ -6866,23 +7028,28 @@
   }
 
   function tabPageFonts(body) {
+    section(body, 'Main page secondary font');
+    body.appendChild(fFont(
+      'Open for work, card captions & strip',
+      function () { return resolveLandingCaptionFontKey(S.landing && S.landing.fonts && S.landing.fonts.caption) || 'silkscreen'; },
+      function (k) {
+        if (!S.landing.fonts || typeof S.landing.fonts !== 'object') S.landing.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
+        S.landing.fonts.caption = FONT_FAMILY_NAMES[k] || k;
+      },
+      'OPEN FOR WORK'
+    ));
+    body.appendChild(h('p', { class: 'note', text: 'Keeps Edit Undo constant on Work, Network, and The Shop while changing the secondary font across the main screen.' }));
+    renderCustomFontControls(body, {
+      hint: 'Upload a font file (.ttf, .otf, .woff or .woff2, up to 3 MB) to use it immediately on the secondary text and make My own font available in Headings & Text below.',
+      onUpload: function () {
+        if (!S.landing.fonts || typeof S.landing.fonts !== 'object') S.landing.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
+        S.landing.fonts.caption = 'My Custom Font';
+      }
+    });
     section(body, 'Headings');
     body.appendChild(fFont('Name and section titles', function () { return S.layout.headFont; }, function (k) { S.layout.headFont = k; }));
     section(body, 'Text');
     body.appendChild(fFont('Buttons and everything else', function () { return S.layout.bodyFont; }, function (k) { S.layout.bodyFont = k; }));
-    section(body, 'Your own font');
-    body.appendChild(h('p', { class: 'note', text: 'Upload a font file (.ttf, .otf, .woff or .woff2, up to 3 MB). Make sure you have the right to use it on a website. It then appears above as My own font.' }));
-    body.appendChild(sb(S.fontFile ? 'Replace my font file' : 'Upload font file', function () {
-      pickFont(function (p) { S.fontFile = p; chg(); renderInspector(); });
-    }, 'primary'));
-    if (S.fontFile) {
-      body.appendChild(sb('Remove my font', function () {
-        S.fontFile = '';
-        if (S.layout.headFont === 'custom') S.layout.headFont = 'sans';
-        if (S.layout.bodyFont === 'custom') S.layout.bodyFont = 'sans';
-        chg(); renderInspector();
-      }));
-    }
   }
 
   function tabPageColors(body) {
@@ -6987,7 +7154,7 @@
         inspTabs.appendChild(b);
       });
     }
-    var inspKey = (sel ? (sel.type + ':' + (sel.index || 0) + ':' + (sel.pageId || '')) : 'page') + '|' + active;
+    var inspKey = (sel ? (sel.t + ':' + (sel.i || 0) + ':' + (sel.pageId || '')) : 'page') + '|' + active;
     var keepScroll = inspBody.__inspKey === inspKey;
     var prevScrollTop = keepScroll ? inspBody.scrollTop : 0;
     inspBody.__inspKey = inspKey;
@@ -7275,8 +7442,8 @@
       fr.onload = function () {
         var path = 'fonts/custom-' + Date.now().toString(36) + '.' + ext;
         pending[path] = { b64: String(fr.result).split(',')[1], url: fr.result };
-        toast('Font added. Tap Save to publish it.');
-        done(path);
+        toast('Font added (' + f.name + '). Tap Save to publish it.');
+        done(path, f.name);
       };
       fr.readAsDataURL(f);
     });
@@ -7513,8 +7680,8 @@
 
   function openColors() {
     if (!editing) return;
-    sel = null;
-    tabMemo.page = 2;
+    sel = { t: 'overall', i: 0 };
+    tabMemo.overall = 0;
     if (insp) insp.classList.remove('min');
     render();
     renderInspector();
@@ -8060,7 +8227,7 @@
     body.appendChild(h('p', { class: 'note', text: 'Ticked: main, work and network share this background. Unticked: each screen can keep its own.' }));
     body.appendChild(fColor('Empty picture area', function () { return C.placeholder; }, function (v) { C.placeholder = v; }));
     section(body, 'Shadow, everywhere');
-    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return L.shadowPx; }, function (v) { L.shadowPx = v; }, ' px'));
+    body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return clampNum(L.shadowPx, 10, 0, 24); }, function (v) { L.shadowPx = v; }, ' px'));
     body.appendChild(fColor('Shadow colour', function () { return C.shadow; }, function (v) { C.shadow = v; }));
     body.appendChild(h('p', { class: 'note', text: 'One distance and one colour for the main, work and network screens.' }));
     section(body, 'Back button');
@@ -8143,6 +8310,13 @@
       S.choose.hover = '';
       S.choose.hoverStrength = 6;
       S.choose.dim = 0;
+      if (S.landing) {
+        S.landing.colors = { bg: '', card: '', ink: '', shadow: '' };
+        (S.landing.cards || []).forEach(function (c) {
+          if (!c) return;
+          c.bg = ''; c.fg = ''; c.border = '';
+        });
+      }
       chg(); renderInspector();
     }));
     body.appendChild(sb('Reset the work screen', function () {
