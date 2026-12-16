@@ -13,6 +13,7 @@
     "footer": true
   },
   "fontFile": "",
+  "fontFileName": "",
   "buttons": [
     {
       "id": "b4",
@@ -162,7 +163,7 @@
     "status": "Open for work",
     "showClock": true,
     "phonePreset": "center-minimal",
-    "scale": 100,
+    "scale": 120,
     "scaleTablet": 100,
     "scalePhone": 100,
     "colors": {
@@ -173,7 +174,7 @@
     },
     "fonts": {
       "main": "Edit Undo",
-      "caption": "Silkscreen"
+      "caption": "Edit Undo"
     },
     "cards": [
       {
