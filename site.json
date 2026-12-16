@@ -470,9 +470,9 @@
           }
         ],
         "colors": {
-          "title": "#df3649",
+          "title": "#8b0100",
           "closeBg": "#8b0100",
-          "closeBorder": "#d9d9d9",
+          "closeBorder": "#0e0e0e",
           "nextBg": "#8b0100",
           "arrowBg": "#181818",
           "cardBg": "",
@@ -480,11 +480,11 @@
           "cardTitleFg": "",
           "closeFg": "#d9d9d9",
           "nextFg": "#d9d9d9",
-          "nextBorder": "#d9d9d9",
+          "nextBorder": "#0e0e0e",
           "arrowFg": "",
           "actionBg": "#003fd1",
           "actionFg": "#ffffff",
-          "actionBorder": "#d9d9d9",
+          "actionBorder": "#0e0e0e",
           "separateArrows": false
         },
         "description": "Coffee Depresso is your only way to think about your life , how joyful it is , how people around you love you , how they will be so sad if you suddenly disappear! ",
