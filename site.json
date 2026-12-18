@@ -379,7 +379,7 @@
     "items": [
       {
         "id": "jftbkx",
-        "image": "images/project-mx495hq4.jpg",
+        "image": "images/project-mxtdsbgb.jpg",
         "video": "",
         "title": "Prismarine",
         "meta": "3D · Arc story",
@@ -390,7 +390,8 @@
             "aspect": 1
           },
           {
-            "src": "images/card-mx9tsbdx.jpg"
+            "src": "images/gal-mxtdnd0r.jpg",
+            "name": "Main.webp"
           }
         ],
         "description": "The Story continues the Testlabs was trying to inject Arc memory to see if he is a normal robot or he has something special. \nproject \"Prismarine\"",
@@ -420,7 +421,7 @@
       },
       {
         "id": "9bo870",
-        "image": "images/project-mxlzfpkz.jpg",
+        "image": "images/project-mxtdyh1f.jpg",
         "video": "",
         "title": "Cmf Buds 2 pro",
         "meta": "3d · Prototype",
@@ -447,7 +448,7 @@
       },
       {
         "id": "tkeedl",
-        "image": "images/project-mxklni63.jpg",
+        "image": "images/project-mxtdm6iv.jpg",
         "video": "",
         "title": "Coffee depresso",
         "meta": "3D · Real message",
@@ -499,17 +500,19 @@
       },
       {
         "id": "vxsdby",
-        "image": "images/project-mx2paro7.jpg",
+        "image": "images/project-mxte9759.jpg",
         "video": "",
         "title": "Credit is art",
         "meta": "3d · psd · Uncredited collab",
         "url": "",
         "media": [
           {
-            "src": "images/card-mx3vbxjk.jpg"
+            "src": "images/gal-mxte9ml9.jpg",
+            "name": "2nd pic.webp"
           },
           {
-            "src": "images/card-mx3vcmsl.jpg"
+            "src": "images/gal-mxte9ouz.jpg",
+            "name": "3rd pic.webp"
           }
         ],
         "description": "People will take your work, wear your effort, and call it theirs. Greed always starves for more than it was ever owed yet when the smoke clears, a stolen name carries zero weight. You can't conjure real worth out of hollow air.",
