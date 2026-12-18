@@ -799,8 +799,7 @@
     return 'choose';
   }
   function shouldDeferViewMedia(viewId) {
-    if (editing || bootRevealed) return false;
-    return viewId !== initialActiveViewName();
+    return false;
   }
   function prepareViewMedia(viewId) {
     var el = document.getElementById('view-' + (viewId || ''));
@@ -2350,14 +2349,8 @@
           );
           sl.appendChild(fBox);
         } else {
-          var imEl = imgEl(m.src);
-          if (!isInit) {
-            var rSrc = imEl.getAttribute('src');
-            if (rSrc) {
-              imEl.setAttribute('data-src', rSrc);
-              imEl.removeAttribute('src');
-            }
-          }
+          var imEl = imgEl(m.src, { eager: true, priority: isInit ? 'high' : 'auto' });
+          imEl.decoding = 'async';
           var fitImg = function () {
             if (imEl.naturalWidth > 0 && imEl.naturalHeight > 0) {
               fitMediaElement(sl, imEl, imEl.naturalWidth, imEl.naturalHeight);
@@ -8039,7 +8032,7 @@
   function waitForActiveMediaReady(viewName, maxWaitMs) {
     var viewEl = document.getElementById('view-' + (viewName || 'choose'));
     if (!viewEl) return Promise.resolve();
-    var imgs = Array.prototype.slice.call(viewEl.querySelectorAll('img')).slice(0, 6);
+    var imgs = Array.prototype.slice.call(viewEl.querySelectorAll('img'));
     if (!imgs.length) return Promise.resolve();
     var cap = Math.max(200, Number(maxWaitMs) || 500);
     var waiters = imgs.map(function (im) {
@@ -8058,26 +8051,107 @@
     return Promise.race([Promise.all(waiters), timeout]);
   }
 
-  function scheduleBackgroundWarm() {
-    if (editing) return;
-    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (conn && conn.saveData) return;
-    var run = function () {
-      if (editing) return;
-      ['work', 'shop', 'network'].forEach(function (vn) {
-        if (vn !== initialActiveViewName()) prepareViewMedia(vn);
-      });
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 1400 });
-    } else {
-      setTimeout(run, 900);
+  function collectSiteImageUrls(data) {
+    var seen = Object.create(null);
+    var out = [];
+    function isImgUrl(u) {
+      if (!u || typeof u !== 'string') return false;
+      var s = u.trim();
+      if (!s || /^data:video|^blob:/i.test(s)) return false;
+      var low = s.split('?')[0].split('#')[0].toLowerCase();
+      if (/\.(mp4|webm|mov|m4v|ogv|mp3|wav|ogg|m4a|pdf|zip|rar|blend|fbx|obj|gltf|glb)$/.test(low)) return false;
+      if (/^https?:\/\//i.test(s) && !/\.(webp|png|jpe?g|gif|avif|svg)$/.test(low)) return false;
+      return /\.(webp|png|jpe?g|gif|avif|svg)$/.test(low);
     }
+    function push(u) {
+      if (!isImgUrl(u)) return;
+      var resolved = imgSrc(u.trim());
+      if (resolved && !seen[resolved]) { seen[resolved] = true; out.push(resolved); }
+    }
+    if (!data || typeof data !== 'object') return out;
+    push(data.banner);
+    push(data.logo);
+    ((data.landing && data.landing.cards) || []).forEach(function (c) {
+      if (c) push(c.image);
+    });
+    ((data.work && data.work.items) || []).forEach(function (it) {
+      if (!it) return;
+      push(it.image);
+      (it.media || []).forEach(function (m) {
+        if (m && m.type !== 'video' && m.type !== 'audio' && m.type !== 'file') push(m.src);
+      });
+    });
+    ((data.projects && data.projects.items) || []).forEach(function (p) {
+      if (!p) return;
+      push(p.image);
+      (p.media || []).forEach(function (m) {
+        if (m && m.type !== 'video' && m.type !== 'audio' && m.type !== 'file' && !m.embed) push(m.src);
+      });
+    });
+    ((data.shop && data.shop.items) || []).forEach(function (it) {
+      if (!it) return;
+      push(it.image);
+      (it.media || []).forEach(function (m) {
+        if (m && m.type !== 'video' && m.type !== 'audio' && m.type !== 'file' && !m.embed) push(m.src);
+      });
+    });
+    (data.pages || []).forEach(function (pg) {
+      ((pg && pg.items) || []).forEach(function (it) {
+        if (!it) return;
+        push(it.image);
+        (it.media || []).forEach(function (m) {
+          if (m && m.type !== 'video' && m.type !== 'audio' && m.type !== 'file' && !m.embed) push(m.src);
+        });
+      });
+    });
+    return out;
+  }
+
+  function preloadAllSiteImages(data, maxWaitMs) {
+    if (editing) return Promise.resolve();
+    var urls = collectSiteImageUrls(data);
+    if (!urls.length) return Promise.resolve();
+    if (!window.__testlabsPreloadedImgs) window.__testlabsPreloadedImgs = [];
+    if (!window.__testlabsPreloadedMap) window.__testlabsPreloadedMap = Object.create(null);
+    var waiters = urls.map(function (url) {
+      var existing = window.__testlabsPreloadedMap[url];
+      if (existing && existing.complete && existing.naturalWidth > 0) return Promise.resolve();
+      return new Promise(function (resolve) {
+        var im = new Image();
+        im.decoding = 'async';
+        im.fetchPriority = 'high';
+        window.__testlabsPreloadedMap[url] = im;
+        window.__testlabsPreloadedImgs.push(im);
+        var done = false;
+        function fin() {
+          if (done) return;
+          done = true;
+          if (im.decode && im.naturalWidth > 0) {
+            im.decode().catch(function () {}).then(resolve);
+          } else {
+            resolve();
+          }
+        }
+        im.addEventListener('load', fin, { once: true });
+        im.addEventListener('error', fin, { once: true });
+        im.src = url;
+        if (im.complete) fin();
+      });
+    });
+    var cap = Math.max(400, Number(maxWaitMs) || 3500);
+    return Promise.race([
+      Promise.all(waiters),
+      new Promise(function (res) { setTimeout(res, cap); })
+    ]);
+  }
+
+  function scheduleBackgroundWarm() {
+    prepareAllViewMedia();
   }
 
   function loadPublic() {
     var timeout = new Promise(function (res) { setTimeout(function () { res(null); }, 2500); });
-    var req = fetch('site.json', { cache: 'no-cache' })
+    var req = fetch('site.json')
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
     return Promise.race([req, timeout]);
@@ -8131,7 +8205,8 @@
     applyLayout();
     render();
     var activeView = initialActiveViewName();
-    return Promise.all([waitForFontsReady(S, 750), waitForActiveMediaReady(activeView, 500)]);
+    prepareAllViewMedia();
+    return Promise.all([waitForFontsReady(S, 1200), waitForActiveMediaReady(activeView, 3000), preloadAllSiteImages(S, 3500)]);
   }).then(function () {
     if (editing) {
       renderInspector();

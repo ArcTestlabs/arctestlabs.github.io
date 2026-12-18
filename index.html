@@ -25,11 +25,23 @@
     <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
-    <link rel="preload" href="site.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="site.json" as="fetch" />
     <link rel="preload" href="assets/edit-undo.ttf" as="font" type="font/ttf" crossorigin />
     <script>
-      if (!location.hash || /^#(choose|home|main)?$/i.test(location.hash)) {
-        ['images/landing-mxnc7ewd.webp', 'images/landing-mxnds09o.webp'].forEach(function (src) {
+      (function () {
+        var onHome = !location.hash || /^#(choose|home|main)?$/i.test(location.hash);
+        var highImgs = onHome ? ['images/landing-mxtd7qhc.webp', 'images/landing-mxtd80ww.webp'] : [];
+        var warmImgs = [
+          'images/project-mxtdsbgb.webp',
+          'images/project-mxtdyh1f.webp',
+          'images/project-mxtdm6iv.webp',
+          'images/project-mxte9759.webp',
+          'images/card-mx9tsbdx.webp'
+        ];
+        if (!onHome) {
+          ['images/landing-mxtd7qhc.webp', 'images/landing-mxtd80ww.webp'].forEach(function (s) { warmImgs.push(s); });
+        }
+        highImgs.forEach(function (src) {
           var l = document.createElement('link');
           l.rel = 'preload';
           l.as = 'image';
@@ -37,7 +49,15 @@
           l.setAttribute('fetchpriority', 'high');
           document.head.appendChild(l);
         });
-      }
+        warmImgs.forEach(function (src) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = 'image';
+          l.href = src;
+          l.setAttribute('fetchpriority', 'low');
+          document.head.appendChild(l);
+        });
+      })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

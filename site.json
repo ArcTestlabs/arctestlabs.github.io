@@ -3,7 +3,7 @@
   "name": "Testlabs",
   "bio": "3D direction, visual identity, and digital artifacts by Arc Testlabs.",
   "logo": "",
-  "banner": "images/banner-mwqf5br8.jpg",
+  "banner": "images/banner-mwqf5br8.webp",
   "footer": "© 2025 Arc testlabs",
   "show": {
     "banner": true,
@@ -73,14 +73,14 @@
     "items": [
       {
         "id": "m1",
-        "image": "images/card-mwqfiyc0.jpg",
+        "image": "images/card-mwqfiyc0.webp",
         "above": "SEE if you fit this criteria first.",
         "below": "",
         "score": ""
       },
       {
         "id": "m2",
-        "image": "images/card-mwqhbv7j.jpg",
+        "image": "images/card-mwqhbv7j.webp",
         "above": "you get a client report card! Collect a total of 3 Stamps and you get 20% off!",
         "below": "",
         "score": ""
@@ -180,7 +180,7 @@
       {
         "title": "Work",
         "caption": "Projects, breakdowns",
-        "image": "images/landing-mxtd7qhc.png",
+        "image": "images/landing-mxtd7qhc.webp",
         "index": "",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -188,7 +188,7 @@
       {
         "title": "Network",
         "caption": "how to reach us",
-        "image": "images/landing-mxtd80ww.png",
+        "image": "images/landing-mxtd80ww.webp",
         "index": "02",
         "textPos": "bottom-left",
         "cursorText": "GO"
@@ -316,7 +316,7 @@
         "title": "Prismarine",
         "tag": "ARC story",
         "description": "Prismarine is a Testlabs Product",
-        "image": "images/card-mx9tsbdx.jpg",
+        "image": "images/card-mx9tsbdx.webp",
         "url": "",
         "ctaLabel": "",
         "openTarget": "panel",
@@ -346,14 +346,14 @@
         "modalColors": {},
         "media": [
           {
-            "src": "images/card-mxe0w9h4.jpg"
+            "src": "images/card-mxe0w9h4.webp"
           },
           {
-            "src": "images/gal-mxmxl6gn.jpg",
+            "src": "images/gal-mxmxl6gn.webp",
             "name": "images (6).jpg"
           },
           {
-            "src": "images/project-mx2qs5b9.jpg"
+            "src": "images/project-mx2qs5b9.webp"
           }
         ],
         "hidePrimaryBtn": true,
@@ -379,7 +379,7 @@
     "items": [
       {
         "id": "jftbkx",
-        "image": "images/project-mxtdsbgb.jpg",
+        "image": "images/project-mxtdsbgb.webp",
         "video": "",
         "title": "Prismarine",
         "meta": "3D · Arc story",
@@ -390,7 +390,7 @@
             "aspect": 1
           },
           {
-            "src": "images/gal-mxtdnd0r.jpg",
+            "src": "images/gal-mxtdnd0r.webp",
             "name": "Main.webp"
           }
         ],
@@ -421,17 +421,17 @@
       },
       {
         "id": "9bo870",
-        "image": "images/project-mxtdyh1f.jpg",
+        "image": "images/project-mxtdyh1f.webp",
         "video": "",
         "title": "Cmf Buds 2 pro",
         "meta": "3d · Prototype",
         "url": "",
         "media": [
           {
-            "src": "images/card-mxlzgxqw.jpg"
+            "src": "images/card-mxlzgxqw.webp"
           },
           {
-            "src": "images/gal-mxmsnb8s.jpg",
+            "src": "images/gal-mxmsnb8s.webp",
             "name": "2ND.png"
           },
           {
@@ -448,7 +448,7 @@
       },
       {
         "id": "tkeedl",
-        "image": "images/project-mxtdm6iv.jpg",
+        "image": "images/project-mxtdm6iv.webp",
         "video": "",
         "title": "Coffee depresso",
         "meta": "3D · Real message",
@@ -463,7 +463,7 @@
             "aspect": 1
           },
           {
-            "src": "images/card-mxle8q52.jpg"
+            "src": "images/card-mxle8q52.webp"
           },
           {
             "src": "https://pub-29cf99fb37e943e69ffd23bb70b4794d.r2.dev/Finaleeeeeeeee.mp4",
@@ -500,18 +500,18 @@
       },
       {
         "id": "vxsdby",
-        "image": "images/project-mxte9759.jpg",
+        "image": "images/project-mxte9759.webp",
         "video": "",
         "title": "Credit is art",
         "meta": "3d · psd · Uncredited collab",
         "url": "",
         "media": [
           {
-            "src": "images/gal-mxte9ml9.jpg",
+            "src": "images/gal-mxte9ml9.webp",
             "name": "2nd pic.webp"
           },
           {
-            "src": "images/gal-mxte9ouz.jpg",
+            "src": "images/gal-mxte9ouz.webp",
             "name": "3rd pic.webp"
           }
         ],

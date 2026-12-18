@@ -1226,9 +1226,7 @@ html.editing .shop-back { top: 72px; }
   position: fixed;
   inset: 0;
   z-index: 85;
-  background: rgba(14, 14, 14, 0.86);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+  background: rgba(14, 14, 14, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2215,8 +2213,7 @@ html, body { overscroll-behavior: none; }
 
 /* blur behind the open project, on top of the dim */
 .pdetail-sheet {
-  -webkit-backdrop-filter: blur(var(--work-blur, 0px));
-  backdrop-filter: blur(var(--work-blur, 0px));
+  background: rgba(14, 14, 14, var(--work-dim, 0.84));
 }
 
 /* bottom of the work screen */
@@ -2367,7 +2364,7 @@ html, body { overscroll-behavior: none; }
   cursor: pointer;
   box-shadow: var(--ld-shadow, 12px) var(--ld-shadow, 12px) 0 var(--ld-sh, #000);
   transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s cubic-bezier(.2, .8, .2, 1);
-  animation: ldwipe var(--ld-intro, .9s) steps(9) both;
+  animation: ldwipe var(--ld-intro, .65s) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ld-card.r { animation-delay: .18s; }
 .ld-card.extra {
@@ -2641,11 +2638,11 @@ html.ptr-touch .ld-cur-txt { display: none !important; }
   to { opacity: 1; transform: none; }
 }
 
-html:not(.wk-done) .work-head { animation: wkwipe .8s steps(9) both; }
+html:not(.wk-done) .work-head { animation: wkwipe .55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 html:not(.wk-done) .projects .project {
-  animation: wkwipe .7s steps(8) both;
-  animation-delay: calc(var(--pi, 0) * 60ms);
+  animation: wkwipe .5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--pi, 0) * 50ms);
 }
 
 .project-title i { font-style: normal; display: inline-block; }
@@ -2710,7 +2707,7 @@ html.editing .gtick { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .gtick .ld-run { animation: none; } }
 
 /* the sheet fades away as the card travels back into the grid */
-.pdetail-sheet { transition: background-color .45s ease, -webkit-backdrop-filter .45s ease, backdrop-filter .45s ease; }
+.pdetail-sheet { transition: background-color .35s ease; }
 .pdetail-sheet.closing { background-color: rgba(0, 0, 0, 0); }
 
 /* ==========================================================================
@@ -2725,9 +2722,7 @@ html.editing .gtick { display: none !important; }
 }
 .pv-dim {
   position: fixed; inset: 0; z-index: 60;
-  background: var(--pv-dim-bg, rgba(14, 14, 14, var(--work-dim, .72)));
-  -webkit-backdrop-filter: blur(var(--work-blur, 7px));
-  backdrop-filter: blur(var(--work-blur, 7px));
+  background: var(--pv-dim-bg, rgba(14, 14, 14, var(--work-dim, .84)));
   opacity: 0; visibility: hidden; cursor: pointer;
 }
 .pv-dim.on { visibility: visible; }
@@ -2813,10 +2808,10 @@ html.editing .gtick { display: none !important; }
 .pv-btn:focus-visible { outline: 3px dashed var(--pt-ink); outline-offset: 4px; }
 [data-pt-card] { cursor: pointer; }
 [data-pt-card]:focus-visible { outline: 3px dashed var(--pt-ink, #fff); outline-offset: 6px; }
-.pv-play .pv-in { animation: pvwipe .5s steps(6) both; animation-delay: calc(var(--n, 0) * .07s); }
+.pv-play .pv-in { animation: pvwipe .38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--n, 0) * .05s); }
 .pv-play .pv-title i { animation: wkhops var(--wk-dur, .5s) steps(var(--wk-steps, 3)) both; animation-delay: calc(.3s + var(--i) * var(--wk-stagger, 40ms)); }
 .pv-hop .pv-title i { animation: wkhops var(--wk-dur, .5s) steps(var(--wk-steps, 3)) both; animation-delay: calc(var(--i) * var(--wk-stagger, 40ms)); }
-@keyframes pvwipe { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(-30px -30px -30px -30px); } }
+@keyframes pvwipe { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
 @keyframes pvhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (max-width: 760px) { .pv-body { padding: 16px 16px 22px; } .pv { box-shadow: 5px 5px 0 var(--pt-sh); } }
 @media (prefers-reduced-motion: reduce) { .pv-play .pv-in, .pv-play .pv-title i, .pv-hop .pv-title i { animation: none; } }
@@ -3823,10 +3818,10 @@ html.ptr-touch .pv-arrow:active { transform: translateY(-50%) translate(2px, 2px
   cursor: pointer;
   transition: transform .18s cubic-bezier(.22, .61, .36, 1), box-shadow .18s cubic-bezier(.22, .61, .36, 1);
 }
-.ld-btn.up { animation: ldInUp .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.ld-btn.down { animation: ldInDown .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.ld-btn.left { animation: ldInLeft .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.ld-btn.right { animation: ldInRight .42s steps(5) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.ld-btn.up { animation: ldInUp .38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.ld-btn.down { animation: ldInDown .38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.ld-btn.left { animation: ldInLeft .38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.ld-btn.right { animation: ldInRight .38s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
 @keyframes ldInUp { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
 @keyframes ldInDown { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes ldInLeft { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }

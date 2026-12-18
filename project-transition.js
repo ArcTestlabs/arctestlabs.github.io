@@ -99,6 +99,7 @@
 
   function shouldEagerLoadSlide(slideIdx, activeIdx, item) {
     if (!item || !item.src) return false;
+    if (!item.video && !item.embed && !item.audio && !item.file) return true;
     return (Number(slideIdx) || 0) === (Number(activeIdx) || 0);
   }
 
@@ -873,7 +874,7 @@
           im.decoding = 'async';
           im.alt = '';
           if (eager) {
-            im.fetchPriority = 'high';
+            im.fetchPriority = idx === act ? 'high' : 'auto';
             im.src = item.src;
           } else {
             im.setAttribute('data-src', item.src);
