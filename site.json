@@ -10,7 +10,7 @@
     "logo": false,
     "name": false,
     "bio": false,
-    "footer": true
+    "footer": false
   },
   "fontFile": "",
   "fontFileName": "",
@@ -210,7 +210,7 @@
         "caption": "Projects, breakdowns",
         "image": "images/landing-mxtd7qhc.webp",
         "index": "",
-        "textPos": "bottom-left",
+        "textPos": "middle-center",
         "cursorText": "GO"
       },
       {
@@ -218,7 +218,7 @@
         "caption": "how to reach us",
         "image": "images/landing-mxtd80ww.webp",
         "index": "02",
-        "textPos": "bottom-left",
+        "textPos": "middle-center",
         "cursorText": "GO"
       }
     ],
@@ -244,7 +244,7 @@
         "label": "THE SHOP",
         "caption": "Products, drops",
         "index": " ",
-        "textPos": "top-left",
+        "textPos": "top-center",
         "action": "shop",
         "pageId": "",
         "placement": "below",
@@ -261,6 +261,29 @@
         "cursorOn": true,
         "cursorText": "SHOP",
         "cursorStyle": "invert"
+      },
+      {
+        "id": "sg74qx",
+        "label": "Page 3",
+        "caption": "Explore page",
+        "index": " ",
+        "action": "page",
+        "pageId": "page-6r23av",
+        "placement": "below",
+        "dir": "up",
+        "anim": "up",
+        "url": "",
+        "openTarget": "panel",
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "image": "",
+        "imageOn": false,
+        "imageOpacity": 100,
+        "cursorOn": true,
+        "cursorText": "OPEN",
+        "cursorStyle": "invert",
+        "textPos": "top-center"
       }
     ],
     "cursorCardLabel": "",
@@ -690,7 +713,101 @@
       }
     ]
   },
-  "customPages": [],
+  "customPages": [
+    {
+      "id": "page-6r23av",
+      "kicker": "",
+      "title": "About Arc",
+      "intro": "Hi my name is Ahmed Sami \"arc\"",
+      "backLabel": "Back",
+      "font": "",
+      "scale": 140,
+      "scaleTablet": 125,
+      "scalePhone": 100,
+      "modalScaleDesk": 100,
+      "modalScalePhone": 100,
+      "bg": "",
+      "fg": "",
+      "cardBg": "",
+      "muted": "#a6a6a6",
+      "line": "#d9d9d9",
+      "layoutPreset": "about",
+      "layoutData": {
+        "bodyText": "Most of what is on this site started out of curiosity and stubbornness. I began editing video back in 2020 on my phone with KineMaster, just cutting things for fun until pacing and timing became muscle memory. In May 2024 I picked up hard-surface 3D modeling in Blender and got hooked on mechanical shapes, rigs, shaders, and writing small Python tools when software gets in my way. By March 2026, I started taking on freelance video editing for real.\n\nSomewhere between engineering coursework, late-night renders, and fixing broken timelines, TESTLABS became my corner of the internet to drop everything I build, test, and break.",
+        "slot1Image": "images/card-mxle8q52.webp",
+        "slot1Alt": "",
+        "slot1HoverPreset": "tilt-3d",
+        "slot1Tilt": -2,
+        "slot1Tape": true,
+        "slot2Heading": "The rest of the file",
+        "slot2StampImage": "images/about-stamp-my9d89m2.webp",
+        "slot2StampAlt": "Studio stamp",
+        "slot3Enabled": false,
+        "slot3Image": "",
+        "slot3Caption": "",
+        "slot3HoverPreset": "straighten-3"
+      },
+      "buttons": [],
+      "items": [],
+      "fileIndex": {
+        "enabled": true,
+        "heading": "File Index",
+        "source": "work",
+        "rows": [
+          {
+            "id": "rnee2b",
+            "title": "Prismarine",
+            "meta": "3D · Arc story",
+            "year": "",
+            "image": "images/project-mxtdsbgb.webp",
+            "url": ""
+          },
+          {
+            "id": "88ilj9",
+            "title": "Cmf Buds 2 pro",
+            "meta": "3d · Prototype",
+            "year": "",
+            "image": "images/project-mxtdyh1f.webp",
+            "url": ""
+          },
+          {
+            "id": "n799mh",
+            "title": "Coffee depresso",
+            "meta": "3D · Real message",
+            "year": "",
+            "image": "images/project-mxtdm6iv.webp",
+            "url": ""
+          },
+          {
+            "id": "y6fesn",
+            "title": "Credit is art",
+            "meta": "3d · psd · Uncredited collab",
+            "year": "",
+            "image": "images/project-mxte9759.webp",
+            "url": ""
+          },
+          {
+            "id": "si9t7f",
+            "title": "Placeholder Project 05",
+            "meta": "Editable draft",
+            "year": "",
+            "image": "",
+            "url": ""
+          },
+          {
+            "id": "2ct63g",
+            "title": "Placeholder Project 06",
+            "meta": "Editable draft",
+            "year": "",
+            "image": "",
+            "url": ""
+          }
+        ]
+      },
+      "showFooter": false,
+      "transitionDir": "up"
+    }
+  ],
   "floatingItems": [],
   "networkIndex": {
     "enabled": true,
