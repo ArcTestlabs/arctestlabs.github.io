@@ -461,48 +461,14 @@
     var motionStyle = normalizeMotionStyle(params.motionStyle);
     var phoneAnim = normalizePhoneProjectAnim(params.phoneAnim);
     var dir = params.direction === 'close' ? 'close' : 'open';
-    var apple = motionStyle === 'apple';
-    var easing = apple ? APPLE_CURVE : (isMob ? 'cubic-bezier(0.22, 1, 0.36, 1)' : EASE_CURVE);
-    var baseDur = Number(params.baseDuration) || EASE_MS;
-
-    if (!isMob) {
-      return {
-        isMob: false,
-        motionStyle: motionStyle,
-        phoneAnim: phoneAnim,
-        mode: 'morph',
-        useHeroMorph: true,
-        easing: easing,
-        duration: apple ? (dir === 'close' ? 380 : 440) : baseDur
-      };
-    }
-
-    if (phoneAnim === 'morph') {
-      return {
-        isMob: true,
-        motionStyle: motionStyle,
-        phoneAnim: phoneAnim,
-        mode: 'morph',
-        useHeroMorph: true,
-        easing: easing,
-        duration: apple ? (dir === 'close' ? 320 : 380) : (dir === 'close' ? Math.min(baseDur, 310) : Math.min(baseDur, 340))
-      };
-    }
-
-    var mobDur = 280;
-    if (phoneAnim === 'scale') mobDur = dir === 'close' ? 240 : 280;
-    else if (phoneAnim === 'sheet') mobDur = dir === 'close' ? 280 : 340;
-    else if (phoneAnim === 'fade') mobDur = dir === 'close' ? 200 : 240;
-    else if (phoneAnim === 'quick') mobDur = dir === 'close' ? 140 : 170;
-
     return {
-      isMob: true,
+      isMob: isMob,
       motionStyle: motionStyle,
       phoneAnim: phoneAnim,
-      mode: phoneAnim,
+      mode: 'compositor',
       useHeroMorph: false,
-      easing: easing,
-      duration: mobDur
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      duration: dir === 'close' ? 210 : 240
     };
   }
 
@@ -2135,6 +2101,9 @@
           openStartKf.borderRadius = fromRadius;
           openEndKf.borderRadius = toRadius;
         }
+      } else if (mt.mode === 'compositor') {
+        openStartKf = { opacity: 0, transform: 'translate3d(0, 14px, 0)' };
+        openEndKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
       } else if (mt.mode === 'sheet') {
         openStartKf = { opacity: 0, transform: 'translate3d(0, 36px, 0)' };
         openEndKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
@@ -2439,6 +2408,9 @@
           closeStartKf.borderRadius = fromRadius;
           closeEndKf.borderRadius = toRadius;
         }
+      } else if (mt.mode === 'compositor') {
+        closeStartKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
+        closeEndKf = { opacity: 0, transform: 'translate3d(0, 14px, 0)' };
       } else if (mt.mode === 'sheet') {
         closeStartKf = { opacity: 1, transform: 'translate3d(0, 0, 0)' };
         closeEndKf = { opacity: 0, transform: 'translate3d(0, 32px, 0)' };

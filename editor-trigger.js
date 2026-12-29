@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   TESTLABS — editor trigger rules & gesture/shortcut helpers.
+   TESTLABS - editor trigger rules & gesture/shortcut helpers.
    Pure logic exposed as window.TestlabsEditorTrigger (and CommonJS for tests).
    ------------------------------------------------------------------ */
 (function (root, factory) {
@@ -53,7 +53,7 @@
     ['triple-brand', 'Triple-tap top brand', 'Tap the top Testlabs header 3 times'],
     ['corner-btn', 'Corner edit button', 'Shows a small square edit button in the corner'],
     ['footer5', 'Tap footer 5 times', 'Classic 5-tap on the footer or top brand'],
-    ['off', 'Off on phone', 'Desktop only — use /#edit to open on phone']
+    ['off', 'Off on phone', 'Desktop only - use /#edit to open on phone']
   ];
 
   var PHONE_CORNERS = [

@@ -25,7 +25,6 @@
     <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
-    <link rel="preload" href="site.json" as="fetch" />
     <link rel="preload" href="assets/edit-undo.ttf" as="font" type="font/ttf" crossorigin />
     <script>
       (function () {
@@ -63,6 +62,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" /></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500&display=swap" /></noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.css" /></noscript>
     <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js"></script>
@@ -100,13 +101,16 @@
         <div class="view-scroll">
           <main class="work-page">
             <header class="work-head" id="work-head"></header>
+            <section class="featured-files" id="featured-files" aria-label="Featured Files" hidden></section>
             <div class="projects" id="projects"></div>
             <div class="work-foot" id="work-foot"></div>
           </main>
         </div>
       </section>
       <section id="view-choose" class="view view-choose" aria-label="Choose a section">
-        <div class="choose"></div>
+        <div class="view-scroll">
+          <div class="choose"></div>
+        </div>
       </section>
       <section id="view-network" class="view view-network" aria-label="Network">
         <button class="to-choose" type="button" data-back-to-choose aria-label="Back to the choose screen">
@@ -139,6 +143,7 @@
     <script defer src="router.js"></script>
     <script defer src="project-transition.js"></script>
     <script defer src="editor-trigger.js"></script>
+    <script defer src="hero-transitions.js"></script>
     <script defer src="editor.js"></script>
     <script defer src="smooth-scroll.js"></script>
   </body>

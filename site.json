@@ -213,6 +213,35 @@
     "customCursor": true,
     "cursorLabel": "GO",
     "cursorFont": "editundo",
+    "intro": {
+      "enabled": true,
+      "headline": "Built in the dark.",
+      "cueLabel": "Scroll to explore"
+    },
+    "homeBlocks": [
+      {
+        "id": "hb-reveal-1",
+        "type": "scroll-text-reveal",
+        "visible": true,
+        "text": "Every frame, cut, and artifact is forged behind closed doors before it hits the light. Scroll slowly to inspect the craft."
+      },
+      {
+        "id": "hb-style-1",
+        "type": "stylized-text",
+        "visible": true,
+        "heading": "SIGNAL OVER NOISE",
+        "body": "Independent studio work, visual systems, and serialized drops made to outlast trends.",
+        "accent": true,
+        "align": "left",
+        "size": "lg"
+      }
+    ],
+    "showcase": {
+      "randomizeLabel": "RANDOMIZE",
+      "backLabel": "BACK",
+      "aboutPrefix": "LIKE IT? SEE THE ",
+      "aboutLinkLabel": "ABOUT"
+    },
     "buttons": [
       {
         "id": "shop-entry",
@@ -293,7 +322,14 @@
       "label": "",
       "url": ""
     },
-    "showFooter": false
+    "showFooter": false,
+    "maxTiltDeg": 4,
+    "tiltRandomness": 100,
+    "defaultHoverPreset": "straighten-3",
+    "showActiveFiles": true,
+    "includeShopInRandom": false,
+    "showFeaturedFiles": false,
+    "featuredFilesPos": "below"
   },
   "shop": {
     "kicker": "",
@@ -306,11 +342,13 @@
     "scalePhone": 100,
     "modalScaleDesk": 145,
     "modalScalePhone": 100,
+    "gridCols": 3,
+    "slotsUrl": "",
     "transitionDir": "down",
     "bg": "#0e0e0e",
     "fg": "#d9d9d9",
     "cardBg": "#181818",
-    "muted": "#a6a6a6",
+    "muted": "#9a9a9a",
     "line": "#d9d9d9",
     "buttons": [],
     "items": [
@@ -321,23 +359,64 @@
         "description": "Prismarine is a Testlabs Product",
         "image": "images/card-mx9tsbdx.webp",
         "url": "",
+        "downloadUrl": "",
         "ctaLabel": "",
         "openTarget": "panel",
+        "pricingMode": "serial",
+        "ribbonLabel": "$1 to $250",
+        "ribbonBg": "#d9d9d9",
+        "ribbonFg": "#0e0e0e",
+        "slots": [
+          {
+            "id": "slot-01",
+            "serial": "01/05",
+            "price": "$1",
+            "whopUrl": "",
+            "status": "available",
+            "buyerHandle": "",
+            "claimedAt": ""
+          },
+          {
+            "id": "slot-02",
+            "serial": "02/05",
+            "price": "$4",
+            "whopUrl": "",
+            "status": "locked",
+            "buyerHandle": "",
+            "claimedAt": ""
+          },
+          {
+            "id": "slot-03",
+            "serial": "03/05",
+            "price": "$15",
+            "whopUrl": "",
+            "status": "locked",
+            "buyerHandle": "",
+            "claimedAt": ""
+          },
+          {
+            "id": "slot-04",
+            "serial": "04/05",
+            "price": "$60",
+            "whopUrl": "",
+            "status": "locked",
+            "buyerHandle": "",
+            "claimedAt": ""
+          },
+          {
+            "id": "slot-05",
+            "serial": "05/05",
+            "price": "$250",
+            "whopUrl": "",
+            "status": "locked",
+            "buyerHandle": "",
+            "claimedAt": ""
+          }
+        ],
         "bg": "#181818",
         "fg": "#d9d9d9",
         "border": "#d9d9d9",
-        "buttons": [
-          {
-            "id": "7ssic3",
-            "label": "Buy prismarine",
-            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "openTarget": "newtab",
-            "style": "accent",
-            "bg": "#df3649",
-            "fg": "#0e0e0e",
-            "border": "#d9d9d9"
-          }
-        ],
+        "buttons": [],
         "links": [
           {
             "id": "7g6m67",
@@ -359,8 +438,59 @@
             "src": "images/project-mx2qs5b9.webp"
           }
         ],
-        "hidePrimaryBtn": true,
+        "hidePrimaryBtn": false,
         "ctaStyle": "accent"
+      },
+      {
+        "id": "shop-item-2",
+        "title": "Blender Add-on",
+        "tag": "Free tool · Editable",
+        "description": "Free Testlabs Blender add-on. Paste a $0 Whop Free URL or direct static/R2 download URL in the Shop editor.",
+        "image": "",
+        "url": "",
+        "downloadUrl": "",
+        "ctaLabel": "Get Free",
+        "openTarget": "panel",
+        "pricingMode": "free",
+        "ribbonLabel": "FREE",
+        "ribbonBg": "#d9d9d9",
+        "ribbonFg": "#0e0e0e",
+        "slots": [],
+        "bg": "#181818",
+        "fg": "#d9d9d9",
+        "border": "#d9d9d9",
+        "buttons": [],
+        "links": [],
+        "modalColors": {},
+        "media": [],
+        "hidePrimaryBtn": false,
+        "ctaStyle": "accent"
+      },
+      {
+        "id": "shop-item-3",
+        "title": "Draft Slot 03",
+        "tag": "Editable draft",
+        "description": "Optional draft slot to preview the 3-column grid. Replace with a product or delete it in the Shop editor.",
+        "image": "",
+        "url": "",
+        "downloadUrl": "",
+        "ctaLabel": "Open draft",
+        "openTarget": "panel",
+        "pricingMode": "paid",
+        "ribbonLabel": "SOON",
+        "ribbonBg": "#d9d9d9",
+        "ribbonFg": "#0e0e0e",
+        "slots": [],
+        "draft": true,
+        "bg": "#181818",
+        "fg": "#d9d9d9",
+        "border": "#d9d9d9",
+        "buttons": [],
+        "links": [],
+        "modalColors": {},
+        "media": [],
+        "hidePrimaryBtn": false,
+        "ctaStyle": "outline"
       }
     ],
     "showFooter": false
@@ -383,9 +513,12 @@
       {
         "id": "jftbkx",
         "image": "images/project-mxtdsbgb.webp",
+        "w": 960,
+        "h": 960,
         "video": "",
         "title": "Prismarine",
         "meta": "3D · Arc story",
+        "featured": true,
         "url": "",
         "media": [
           {
@@ -425,9 +558,12 @@
       {
         "id": "9bo870",
         "image": "images/project-mxtdyh1f.webp",
+        "w": 960,
+        "h": 960,
         "video": "",
         "title": "Cmf Buds 2 pro",
         "meta": "3d · Prototype",
+        "featured": true,
         "url": "",
         "media": [
           {
@@ -452,9 +588,12 @@
       {
         "id": "tkeedl",
         "image": "images/project-mxtdm6iv.webp",
+        "w": 960,
+        "h": 960,
         "video": "",
         "title": "Coffee depresso",
         "meta": "3D · Real message",
+        "featured": true,
         "url": "https://findahelpline.com/",
         "media": [
           {
@@ -504,6 +643,8 @@
       {
         "id": "vxsdby",
         "image": "images/project-mxte9759.webp",
+        "w": 720,
+        "h": 960,
         "video": "",
         "title": "Credit is art",
         "meta": "3d · psd · Uncredited collab",
@@ -535,8 +676,49 @@
           "title": "#df3649"
         },
         "buttons": []
+      },
+      {
+        "id": "ph05xx",
+        "image": "",
+        "video": "",
+        "title": "Placeholder Project 05",
+        "meta": "Editable draft",
+        "url": "",
+        "media": [],
+        "description": "Replace with your own project details in the Work editor tab.",
+        "colors": {},
+        "buttons": [],
+        "draft": true,
+        "featured": false
+      },
+      {
+        "id": "ph06xx",
+        "image": "",
+        "video": "",
+        "title": "Placeholder Project 06",
+        "meta": "Editable draft",
+        "url": "",
+        "media": [],
+        "description": "Replace with your own project details in the Work editor tab.",
+        "colors": {},
+        "buttons": [],
+        "draft": true,
+        "featured": false
       }
     ],
     "openStyle": "sheet"
+  },
+  "floatingItems": [],
+  "scroll": {
+    "preset": "crisp",
+    "mode": "lenis",
+    "lerp": 0.115,
+    "wheelMultiplier": 0.95,
+    "buttonDuration": 0.6,
+    "snapHome": false,
+    "transition": "stack-cards",
+    "transitionDuration": 900,
+    "transitionColor": "#0066ff",
+    "transitionCols": 20
   }
 }

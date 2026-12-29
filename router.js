@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------
-   TESTLABS — panel router (WORK <-> HOME <-> NETWORK, plus directional sub-pages).
+   TESTLABS - panel router (WORK <-> HOME <-> NETWORK, plus directional sub-pages).
    Nothing here draws content: editor.js builds all screens from site.json.
    Routes:
      (nothing)   choose / Home screen
@@ -428,7 +428,7 @@
       isInputFocused: /^(INPUT|TEXTAREA|SELECT)$/.test(tag),
       hasSheetOpen: !!document.querySelector('.sheet-back'),
       hasProjectOpen: !!document.querySelector('.pv.on'),
-      hasShopModalOpen: !!document.querySelector('.shop-modal-back.open')
+      hasShopModalOpen: !!document.querySelector('.shop-modal-back.open:not(.is-closing)')
     };
   }
 
@@ -437,10 +437,14 @@
     if (e.key === 'Escape') {
       if (document.documentElement.classList.contains('editing')) return;
       if (st.hasSheetOpen || st.hasProjectOpen || st.hasShopModalOpen) return;
-      if (activeView !== 'choose') {
-        e.preventDefault();
-        go('choose', { reverse: true });
+      if (activeView === 'choose') {
+        if (typeof window.__testlabsHandleHomeEsc === 'function' && window.__testlabsHandleHomeEsc()) {
+          e.preventDefault();
+        }
+        return;
       }
+      e.preventDefault();
+      go('choose', { reverse: true });
       return;
     }
 
