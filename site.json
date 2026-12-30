@@ -484,8 +484,8 @@
             "note": ""
           }
         ],
-        "bg": "#181818",
-        "fg": "#d9d9d9",
+        "bg": "#330001",
+        "fg": "",
         "border": "#d9d9d9",
         "buttons": [],
         "links": [
@@ -510,7 +510,9 @@
           }
         ],
         "hidePrimaryBtn": false,
-        "ctaStyle": "accent"
+        "ctaStyle": "accent",
+        "w": 960,
+        "h": 960
       },
       {
         "id": "shop-item-2",
@@ -632,8 +634,8 @@
             "note": ""
           }
         ],
-        "bg": "#181818",
-        "fg": "#d9d9d9",
+        "bg": "#330001",
+        "fg": "",
         "border": "#d9d9d9",
         "buttons": [],
         "links": [
@@ -658,7 +660,9 @@
           }
         ],
         "hidePrimaryBtn": false,
-        "ctaStyle": "accent"
+        "ctaStyle": "accent",
+        "w": 960,
+        "h": 960
       },
       {
         "id": "shop-item-2",
