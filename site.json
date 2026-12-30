@@ -264,8 +264,8 @@
       },
       {
         "id": "sg74qx",
-        "label": "Page 3",
-        "caption": "Explore page",
+        "label": "About",
+        "caption": "Arc",
         "index": " ",
         "action": "page",
         "pageId": "page-6r23av",
@@ -726,9 +726,9 @@
       "scalePhone": 100,
       "modalScaleDesk": 100,
       "modalScalePhone": 100,
-      "bg": "",
-      "fg": "",
-      "cardBg": "",
+      "bg": "#0e0e0e",
+      "fg": "#d9d9d9",
+      "cardBg": "#181818",
       "muted": "#a6a6a6",
       "line": "#d9d9d9",
       "layoutPreset": "about",
@@ -747,8 +747,6 @@
         "slot3Caption": "",
         "slot3HoverPreset": "straighten-3"
       },
-      "buttons": [],
-      "items": [],
       "fileIndex": {
         "enabled": true,
         "heading": "File Index",
@@ -804,8 +802,8 @@
           }
         ]
       },
-      "showFooter": false,
-      "transitionDir": "up"
+      "buttons": [],
+      "items": []
     }
   ],
   "floatingItems": [],
