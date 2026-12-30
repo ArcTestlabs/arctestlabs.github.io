@@ -392,7 +392,7 @@
     "tiltRandomness": 100,
     "defaultHoverPreset": "tilt-3d",
     "showActiveFiles": true,
-    "includeShopInRandom": false,
+    "includeShopInRandom": true,
     "showFeaturedFiles": false,
     "featuredFilesPos": "below",
     "showFooter": false
