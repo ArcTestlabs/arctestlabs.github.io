@@ -1,0 +1,44 @@
+{
+  "updatedAt": "",
+  "products": {
+    "shop-item-1": {
+      "slots": [
+        {
+          "serial": "01/05",
+          "status": "available",
+          "buyerHandle": "",
+          "claimedAt": "",
+          "paymentId": ""
+        },
+        {
+          "serial": "02/05",
+          "status": "available",
+          "buyerHandle": "",
+          "claimedAt": "",
+          "paymentId": ""
+        },
+        {
+          "serial": "03/05",
+          "status": "available",
+          "buyerHandle": "",
+          "claimedAt": "",
+          "paymentId": ""
+        },
+        {
+          "serial": "04/05",
+          "status": "available",
+          "buyerHandle": "",
+          "claimedAt": "",
+          "paymentId": ""
+        },
+        {
+          "serial": "05/05",
+          "status": "available",
+          "buyerHandle": "",
+          "claimedAt": "",
+          "paymentId": ""
+        }
+      ]
+    }
+  }
+}

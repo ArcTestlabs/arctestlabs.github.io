@@ -726,7 +726,7 @@
     "modalScaleTab": 100,
     "modalScalePhone": 100,
     "gridCols": 3,
-    "slotsUrl": "",
+    "slotsUrl": "data/slots.json",
     "transitionDir": "down",
     "bg": "#0e0e0e",
     "fg": "#d9d9d9",

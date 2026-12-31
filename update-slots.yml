@@ -1,0 +1,47 @@
+name: Update shop slots
+
+on:
+  repository_dispatch:
+    types: [whop_payment_succeeded]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-shop-slots
+  cancel-in-progress: false
+
+jobs:
+  update-slots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Apply Whop slot update
+        env:
+          CLIENT_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: node .github/scripts/update-slots.mjs
+
+      - name: Commit and push slot change
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- data/slots.json; then
+            echo "No slot file change. Skipping commit and push."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/slots.json
+          git commit -m "Update shop slots for Whop payment"
+          git pull --rebase origin main
+          git push origin HEAD:main

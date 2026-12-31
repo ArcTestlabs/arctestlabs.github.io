@@ -2664,8 +2664,11 @@
         var changedAny = false;
         (shopCfg.items || []).forEach(function (it) {
           if (!it || !Array.isArray(it.slots)) return;
-          var remoteSlots = data.products[it.id] || data.products[it.title];
-          if (!Array.isArray(remoteSlots)) return;
+          var remoteEntry = data.products[it.id] || data.products[it.title];
+          var remoteSlots = Array.isArray(remoteEntry)
+            ? remoteEntry
+            : (remoteEntry && Array.isArray(remoteEntry.slots) ? remoteEntry.slots : null);
+          if (!remoteSlots) return;
           var bySerial = {};
           remoteSlots.forEach(function (rs) { if (rs && rs.serial) bySerial[rs.serial] = rs; });
           it.slots.forEach(function (sl) {
