@@ -410,14 +410,28 @@ html:is([data-back="pill"], [data-back="arrow"]).editing #view-work .work-page {
 .editing .memes { gap: 44px; }
 .editing .blk > * { pointer-events: none; }
 .editing .blk > .blkbar { pointer-events: auto; }
+.editing .blk.is-inline-editing > * { pointer-events: auto; }
+.editing .blk.is-inline-editing [contenteditable] {
+  pointer-events: auto !important;
+  cursor: text !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  outline: 1px dashed rgba(223, 54, 73, 0.92);
+  outline-offset: 4px;
+  caret-color: #df3649;
+}
 html.editing .land { padding-top: 0; }
 html.editing .ld-top { padding-top: 20px; }
 html.editing .ld-main { padding-top: 44px; }
 html.editing .blk.t-homeBlock,
+html.editing .blk.t-screenMain1,
 html.editing .blk.t-screenChoose { width: 100%; }
+html.editing .ld-hero-band > .blk.t-screenMain1,
 html.editing .ld-hero-band > .blk.t-screenChoose,
+html.editing .hs1-inner > .blk.t-screenMain1,
 html.editing .hs1-inner > .blk.t-screenChoose,
 html.editing .hs1-blocks > .blk.t-homeBlock { width: 100%; }
+html.editing .ld-hero-cue-wrap > .blk.t-screenMain1,
 html.editing .ld-hero-cue-wrap > .blk.t-screenChoose { width: auto; display: inline-flex; justify-content: center; }
 .editing .cl-tiles > .blk,
 .editing .cl-index > .blk { width: 100%; }
@@ -454,7 +468,17 @@ html.editing .ld-hero-cue-wrap > .blk.t-screenChoose { width: auto; display: inl
   display: inline-flex; align-items: center; justify-content: center;
 }
 .bb:hover { background: rgba(255, 255, 255, 0.18); }
+.bb.is-on { background: #0e0e0e; color: #fff; }
 .bb:disabled { opacity: .4; cursor: default; }
+.blkbar-txt {
+  width: auto;
+  padding: 0 9px;
+  gap: 5px;
+  font: 700 10.5px/1 var(--ui-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .ph { color: var(--muted); font-style: italic; font-weight: 400; }
 
 .addb {
@@ -2532,6 +2556,7 @@ html:not(.editing) #view-choose[data-hero-transition="stack-cards"] #home-screen
 html:not(.editing) #view-choose[data-hero-transition="stack-cards"] #home-screen-2 {
   position: relative;
   z-index: 2;
+  margin-top: var(--hs1-hold-px, 0px);
   background: var(--ld-bg, var(--bg, #0e0e0e));
   border-top: 0;
   box-shadow: none;
@@ -2755,7 +2780,7 @@ html.editing .hs1-inner {
   font-size: clamp(2.65rem, 11.5vw, 13rem);
   font-size: clamp(2.65rem, 11.5cqi, 13rem);
   font-weight: 400;
-  line-height: 0.9;
+  line-height: var(--hb-lh, 0.9);
   letter-spacing: -0.02em;
   color: var(--ld-ink, #d9d9d9);
   text-shadow: 6px 6px 0 var(--ld-sh, #000000);
@@ -7355,7 +7380,7 @@ a.shop-slot-action:focus-visible {
   font-family: var(--hs1-font-head, var(--ld-font-main, var(--font-head)));
   font-size: clamp(1.6rem, 4.2vw, 3.8rem);
   font-weight: 400;
-  line-height: 1.08;
+  line-height: var(--hb-lh, 1.08);
   letter-spacing: -0.015em;
   color: #363636;
   white-space: pre-line;
@@ -7431,7 +7456,7 @@ html:not(.editing) #view-choose[data-hero-transition="stack-cards"] #home-screen
   width: 100%;
   font-family: var(--hs1-font-head, var(--ld-font-main, var(--font-head)));
   font-weight: 400;
-  line-height: 0.96;
+  line-height: var(--hb-lh, 0.96);
   color: var(--ld-ink, #d9d9d9);
   text-shadow: 4px 4px 0 #000000;
   white-space: pre-line;
@@ -7454,7 +7479,7 @@ html:not(.editing) #view-choose[data-hero-transition="stack-cards"] #home-screen
   width: 100%;
   font-family: var(--hs1-font-body, var(--ld-font-caption, var(--font-caption)));
   font-size: clamp(12px, 1.1vw, 14px);
-  line-height: 1.55;
+  line-height: var(--hb-lh-body, 1.55);
   color: #9a9a9a;
   letter-spacing: 0.04em;
   white-space: pre-line;
