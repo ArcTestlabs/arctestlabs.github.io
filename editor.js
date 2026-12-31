@@ -221,6 +221,11 @@
       return Math.round((clampScalePct(v, minP, maxP, dflt) / 100) * 1000) / 1000;
     }
     return {
+      main1: {
+        desk: ratio(LD.scaleMain1, 50, 200, 100),
+        tablet: ratio(LD.scaleMain1Tablet, 50, 200, 100),
+        phone: ratio(LD.scaleMain1Phone, 50, 200, 100)
+      },
       main: {
         desk: ratio(LD.scale, 50, 200, 100),
         tablet: ratio(LD.scaleTablet, 50, 200, 100),
@@ -1022,6 +1027,32 @@
   var HOME_PULL_DAMP = 340;
   var HOME_PULL_UNLOCK = 680;
 
+  function normAlign3(v, fallback) {
+    return (v === 'left' || v === 'center' || v === 'right') ? v : (fallback || 'left');
+  }
+  function applyBlockLayoutStyles(el, obj, defaults) {
+    if (!el || !obj) return;
+    defaults = defaults || {};
+    var mw = Number(obj.maxWidth);
+    if (isFinite(mw) && mw > 0) {
+      el.style.setProperty('--hb-w', Math.max(200, Math.min(1800, mw)) + 'px');
+      el.setAttribute('data-custom-w', '1');
+    } else if (defaults.maxWidth) {
+      el.style.setProperty('--hb-w', defaults.maxWidth);
+      el.removeAttribute('data-custom-w');
+    } else {
+      el.style.removeProperty('--hb-w');
+      el.removeAttribute('data-custom-w');
+    }
+    var ox = Number(obj.offsetX);
+    var oy = Number(obj.offsetY);
+    el.style.setProperty('--hb-ox', (isFinite(ox) ? Math.max(-400, Math.min(400, ox)) : 0) + 'px');
+    el.style.setProperty('--hb-oy', (isFinite(oy) ? Math.max(-300, Math.min(300, oy)) : 0) + 'px');
+    var ta = normAlign3(obj.textAlign || obj.align, defaults.textAlign || 'left');
+    el.style.setProperty('--hb-ta', ta);
+    var bp = normAlign3(obj.boxPos || obj.align, defaults.boxPos || 'left');
+    el.setAttribute('data-box-pos', bp);
+  }
   function normalizeHomeBlockInPlace(raw) {
     var src = (raw && typeof raw === 'object') ? raw : {};
     var type = src.type;
@@ -1036,7 +1067,16 @@
     src.heading = typeof src.heading === 'string' ? src.heading : '';
     src.body = typeof src.body === 'string' ? src.body : '';
     src.accent = src.accent === true;
-    src.align = src.align === 'center' ? 'center' : 'left';
+    var legacyAlign = normAlign3(src.align, 'left');
+    src.align = legacyAlign;
+    src.boxPos = normAlign3(src.boxPos, legacyAlign);
+    src.textAlign = normAlign3(src.textAlign, legacyAlign);
+    var mw = Number(src.maxWidth);
+    src.maxWidth = (isFinite(mw) && mw > 0) ? Math.max(200, Math.min(1800, Math.round(mw))) : 0;
+    var ox = Number(src.offsetX);
+    src.offsetX = isFinite(ox) ? Math.max(-400, Math.min(400, Math.round(ox))) : 0;
+    var oy = Number(src.offsetY);
+    src.offsetY = isFinite(oy) ? Math.max(-300, Math.min(300, Math.round(oy))) : 0;
     src.size = (src.size === 'sm' || src.size === 'md' || src.size === 'lg') ? src.size : 'lg';
     src.mediaKind = src.mediaKind === 'video' ? 'video' : 'image';
     src.src = typeof src.src === 'string' ? src.src.trim() : '';
@@ -2742,22 +2782,33 @@
     if (v === 'about' || v === 'split' || v === 'gallery') return v;
     return 'blank';
   }
+  function defaultAboutBlock(type) {
+    if (type === 'heading') {
+      return { id: 'ab-' + uid(), type: 'heading', visible: true, text: 'Built with intent.', maxWidth: 0, boxPos: 'left', textAlign: 'left' };
+    }
+    if (type === 'button') {
+      return { id: 'ab-' + uid(), type: 'button', visible: true, label: 'Get in touch', action: 'link', url: '', openTarget: 'newtab', bg: '', fg: '', border: '', boxPos: 'left', maxWidth: 0 };
+    }
+    if (type === 'media') {
+      return { id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image', src: '', alt: '', caption: '', tiltDeg: 0, tape: false, hoverPreset: 'straighten-3', maxWidth: 920, boxPos: 'center', controls: false };
+    }
+    return { id: 'ab-' + uid(), type: 'text', visible: true, text: 'Write your story here.', maxWidth: 0, boxPos: 'left', textAlign: 'left' };
+  }
   function defaultCustomLayoutData(preset) {
     if (preset === 'about') {
       return {
-        bodyText: 'Testlabs is a monochrome visual studio focused on sharp ideas, clean execution, and honest craft.\n\nEvery frame stays direct, high contrast, and free of noise.',
-        slot1Image: '',
-        slot1Alt: '',
-        slot1HoverPreset: 'straighten-3',
-        slot1Tilt: -2,
-        slot1Tape: true,
-        slot2Heading: 'The rest of the file',
-        slot2StampImage: '',
-        slot2StampAlt: 'Studio stamp',
-        slot3Enabled: false,
-        slot3Image: '',
-        slot3Caption: '',
-        slot3HoverPreset: 'straighten-3'
+        showFileIndex: false,
+        blocks: [
+          {
+            id: 'ab-' + uid(),
+            type: 'text',
+            visible: true,
+            text: 'Testlabs is a monochrome visual studio focused on sharp ideas, clean execution, and honest craft.\n\nEvery frame stays direct, high contrast, and free of noise.',
+            maxWidth: 0,
+            boxPos: 'left',
+            textAlign: 'left'
+          }
+        ]
       };
     }
     if (preset === 'split') {
@@ -2792,11 +2843,62 @@
       if (out[k] === undefined) out[k] = def[k];
     });
     if (preset === 'about') {
-      out.slot1HoverPreset = VALID_CARD_HOVER_PRESETS[out.slot1HoverPreset] ? out.slot1HoverPreset : 'straighten-3';
-      out.slot3HoverPreset = VALID_CARD_HOVER_PRESETS[out.slot3HoverPreset] ? out.slot3HoverPreset : 'straighten-3';
-      out.slot1Tilt = (typeof out.slot1Tilt === 'number' && isFinite(out.slot1Tilt)) ? Math.max(-8, Math.min(8, out.slot1Tilt)) : -2;
-      out.slot1Tape = out.slot1Tape !== false;
-      out.slot3Enabled = !!out.slot3Enabled;
+      out.showFileIndex = out.showFileIndex === true;
+      if (!Array.isArray(raw.blocks)) {
+        var migrated = [];
+        if (typeof raw.bodyText === 'string' && raw.bodyText.trim()) {
+          migrated.push({ id: 'ab-' + uid(), type: 'text', visible: true, text: raw.bodyText, maxWidth: 0, boxPos: 'left', textAlign: 'left' });
+        }
+        if (raw.slot1Image) {
+          migrated.push({
+            id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image',
+            src: raw.slot1Image, alt: raw.slot1Alt || '', caption: '',
+            tiltDeg: (typeof raw.slot1Tilt === 'number' && isFinite(raw.slot1Tilt)) ? Math.max(-8, Math.min(8, raw.slot1Tilt)) : -2,
+            tape: raw.slot1Tape !== false,
+            hoverPreset: VALID_CARD_HOVER_PRESETS[raw.slot1HoverPreset] ? raw.slot1HoverPreset : 'straighten-3',
+            maxWidth: 820, boxPos: 'center', controls: false
+          });
+        }
+        if (raw.slot3Enabled && raw.slot3Image) {
+          migrated.push({
+            id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image',
+            src: raw.slot3Image, alt: raw.slot3Caption || '', caption: raw.slot3Caption || '',
+            tiltDeg: 0, tape: false,
+            hoverPreset: VALID_CARD_HOVER_PRESETS[raw.slot3HoverPreset] ? raw.slot3HoverPreset : 'straighten-3',
+            maxWidth: 820, boxPos: 'center', controls: false
+          });
+        }
+        out.blocks = migrated.length ? migrated : defaultCustomLayoutData('about').blocks;
+      } else {
+        for (var abi = out.blocks.length - 1; abi >= 0; abi--) {
+          var ab = out.blocks[abi];
+          if (!ab || typeof ab !== 'object') { out.blocks.splice(abi, 1); continue; }
+          ab.id = ab.id || ('ab-' + uid());
+          ab.type = (ab.type === 'heading' || ab.type === 'text' || ab.type === 'button' || ab.type === 'media') ? ab.type : 'text';
+          ab.visible = ab.visible !== false;
+          ab.boxPos = normAlign3(ab.boxPos, ab.type === 'media' ? 'center' : 'left');
+          ab.textAlign = normAlign3(ab.textAlign, 'left');
+          var amw = Number(ab.maxWidth);
+          ab.maxWidth = (isFinite(amw) && amw > 0) ? Math.max(200, Math.min(1800, Math.round(amw))) : 0;
+          if (ab.type === 'media') {
+            ab.mediaKind = ab.mediaKind === 'video' ? 'video' : 'image';
+            ab.src = typeof ab.src === 'string' ? ab.src : '';
+            ab.alt = typeof ab.alt === 'string' ? ab.alt : '';
+            ab.caption = typeof ab.caption === 'string' ? ab.caption : '';
+            ab.tiltDeg = (typeof ab.tiltDeg === 'number' && isFinite(ab.tiltDeg)) ? Math.max(-8, Math.min(8, ab.tiltDeg)) : 0;
+            ab.tape = !!ab.tape;
+            ab.hoverPreset = VALID_CARD_HOVER_PRESETS[ab.hoverPreset] ? ab.hoverPreset : 'straighten-3';
+            ab.controls = !!ab.controls;
+          } else if (ab.type === 'button') {
+            ab.label = typeof ab.label === 'string' ? ab.label : 'Button';
+            ab.action = ab.action || 'link';
+            ab.url = typeof ab.url === 'string' ? ab.url : '';
+            ab.openTarget = ab.openTarget || 'newtab';
+          } else {
+            ab.text = typeof ab.text === 'string' ? ab.text : '';
+          }
+        }
+      }
     } else if (preset === 'split') {
       out.visualSide = out.visualSide === 'right' ? 'right' : 'left';
       out.hoverPreset = VALID_CARD_HOVER_PRESETS[out.hoverPreset] ? out.hoverPreset : 'straighten-3';
@@ -2962,9 +3064,24 @@
     root.style.setProperty('--zs', String(scales.network.phone));
     root.style.setProperty('--zt', String(scales.network.tablet));
     root.style.setProperty('--zd', String(scales.network.desk));
+    root.style.setProperty('--hs1-z-phone', String(scales.main1.phone));
+    root.style.setProperty('--hs1-z-tab', String(scales.main1.tablet));
+    root.style.setProperty('--hs1-z-desk', String(scales.main1.desk));
     root.style.setProperty('--ld-z-phone', String(scales.main.phone));
     root.style.setProperty('--ld-z-tab', String(scales.main.tablet));
     root.style.setProperty('--ld-z-desk', String(scales.main.desk));
+    function setFontVar(el, cssVar, fontKey) {
+      var fObj = fontKey && FONTS[fontKey];
+      if (fObj) el.style.setProperty(cssVar, fObj.css);
+      else el.style.removeProperty(cssVar);
+    }
+    setFontVar(root, '--net-font-head', L.netFontHead);
+    setFontVar(root, '--net-font-body', L.netFontBody);
+    var netView = document.getElementById('view-network');
+    if (netView) {
+      if (L.netFontBody && FONTS[L.netFontBody]) netView.setAttribute('data-has-net-body-font', '1');
+      else netView.removeAttribute('data-has-net-body-font');
+    }
     function pct(v) { return Math.max(30, Math.min(200, Number(v) || 100)) / 100; }
     root.style.setProperty('--lsz', Math.max(32, Math.min(300, Number(L.logoSize) || 96)) + 'px');
     root.style.setProperty('--bcol', 'calc(var(--col) * ' + pct(L.bannerSize) + ')');
@@ -3010,9 +3127,17 @@
     setv('--ld-ink', LC.ink);
     setv('--ld-sh', LC.shadow);
     var LF = LD.fonts || DEFAULT.landing.fonts;
-    if (LF.main) root.style.setProperty('--ld-font-main', '"' + LF.main + '", monospace');
+    var ldHeadFontKey = LD.fontHead && FONTS[LD.fontHead] ? LD.fontHead : '';
+    var ldBodyFontKey = LD.fontBody && FONTS[LD.fontBody] ? LD.fontBody : '';
+    if (ldHeadFontKey) root.style.setProperty('--ld-font-main', FONTS[ldHeadFontKey].css);
+    else if (LF.main) root.style.setProperty('--ld-font-main', '"' + LF.main + '", monospace');
     else root.style.removeProperty('--ld-font-main');
-    root.style.setProperty('--ld-font-caption', resolveLandingCaptionFontCss(LF.caption));
+    if (ldBodyFontKey) root.style.setProperty('--ld-font-caption', FONTS[ldBodyFontKey].css);
+    else root.style.setProperty('--ld-font-caption', resolveLandingCaptionFontCss(LF.caption));
+    if (LD.fontMain1Head && FONTS[LD.fontMain1Head]) root.style.setProperty('--hs1-font-head', FONTS[LD.fontMain1Head].css);
+    else root.style.removeProperty('--hs1-font-head');
+    if (LD.fontMain1Body && FONTS[LD.fontMain1Body]) root.style.setProperty('--hs1-font-body', FONTS[LD.fontMain1Body].css);
+    else root.style.removeProperty('--hs1-font-body');
     var curFontKey = LD.cursorFont || 'editundo';
     if (curFontKey === 'custom' && !S.fontFile) curFontKey = 'editundo';
     var CF = CURSOR_FONTS[curFontKey] || CURSOR_FONTS.sans;
@@ -3047,6 +3172,12 @@
     setv('--work-card-bg', WP.cardBg);
     setv('--work-line', WP.line);
     setv('--work-muted', WP.muted);
+    if (WP.maxWidth && Number(WP.maxWidth) > 0) root.style.setProperty('--work-max-w', Math.max(600, Math.min(1800, Number(WP.maxWidth))) + 'px');
+    else root.style.removeProperty('--work-max-w');
+    if (WP.spacing != null && Number(WP.spacing) >= 0) root.style.setProperty('--work-gap', Math.max(0, Math.min(120, Number(WP.spacing))) + 'px');
+    else root.style.removeProperty('--work-gap');
+    setFontVar(root, '--work-font-head', WP.fontHead);
+    setFontVar(root, '--work-font-body', WP.fontBody);
     root.style.removeProperty('--work-z');
     root.style.setProperty('--work-z-desk', String(scales.work.desk));
     root.style.setProperty('--work-z-tab', String(scales.work.tablet));
@@ -3060,6 +3191,34 @@
     setv('--shop-fg', SH.fg);
     setv('--shop-line', SH.line);
     setv('--shop-muted', SH.muted);
+    var shopViewEl = document.getElementById('view-shop');
+    if (shopViewEl) {
+      shopViewEl.style.removeProperty('--sub-z');
+      shopViewEl.style.setProperty('--sub-z-desk', String(scales.shop.desk));
+      shopViewEl.style.setProperty('--sub-z-tab', String(scales.shop.tablet));
+      shopViewEl.style.setProperty('--sub-z-phone', String(scales.shop.phone));
+      if (SH.maxWidth && Number(SH.maxWidth) > 0) shopViewEl.style.setProperty('--sub-max-w', Math.max(600, Math.min(1800, Number(SH.maxWidth))) + 'px');
+      else shopViewEl.style.removeProperty('--sub-max-w');
+      if (SH.spacing != null && Number(SH.spacing) >= 0) shopViewEl.style.setProperty('--sub-gap', Math.max(0, Math.min(120, Number(SH.spacing))) + 'px');
+      else shopViewEl.style.removeProperty('--sub-gap');
+      setFontVar(shopViewEl, '--sub-font-head', SH.fontHead || SH.font);
+      setFontVar(shopViewEl, '--sub-font', SH.fontBody || SH.font);
+    }
+    (S.customPages || []).forEach(function (cpg) {
+      if (!cpg || !cpg.id) return;
+      var cpEl = document.getElementById('view-' + cpg.id);
+      if (!cpEl) return;
+      cpEl.style.removeProperty('--sub-z');
+      cpEl.style.setProperty('--sub-z-desk', String(Math.max(0.6, Math.min(2.0, (Number(cpg.scale) || 100) / 100))));
+      cpEl.style.setProperty('--sub-z-tab', String(Math.max(0.6, Math.min(2.0, (Number(cpg.scaleTablet) || 100) / 100))));
+      cpEl.style.setProperty('--sub-z-phone', String(Math.max(0.6, Math.min(2.0, (Number(cpg.scalePhone) || 100) / 100))));
+      if (cpg.maxWidth && Number(cpg.maxWidth) > 0) cpEl.style.setProperty('--sub-max-w', Math.max(600, Math.min(1800, Number(cpg.maxWidth))) + 'px');
+      else cpEl.style.removeProperty('--sub-max-w');
+      if (cpg.spacing != null && Number(cpg.spacing) >= 0) cpEl.style.setProperty('--sub-gap', Math.max(0, Math.min(120, Number(cpg.spacing))) + 'px');
+      else cpEl.style.removeProperty('--sub-gap');
+      setFontVar(cpEl, '--sub-font-head', cpg.fontHead || cpg.font);
+      setFontVar(cpEl, '--sub-font', cpg.fontBody || cpg.font);
+    });
     var shopBtn = (LD.buttons || []).filter(function (b) { return b && b.action === 'shop'; })[0];
     if (window.__testlabsSetShopDir) {
       window.__testlabsSetShopDir((shopBtn && (shopBtn.dir || shopBtn.anim)) || SH.transitionDir || 'up');
@@ -3190,11 +3349,32 @@
     else {
       want[L.headFont] = 1;
       want[L.bodyFont] = 1;
-      if (S.landing && S.landing.cursorFont) want[S.landing.cursorFont] = 1;
-      var ldCapKey = resolveLandingCaptionFontKey(S.landing && S.landing.fonts && S.landing.fonts.caption);
-      if (ldCapKey) want[ldCapKey] = 1;
-      if (S.shop && S.shop.font) want[S.shop.font] = 1;
-      (S.customPages || []).forEach(function (pg) { if (pg && pg.font) want[pg.font] = 1; });
+      if (L.netFontHead) want[L.netFontHead] = 1;
+      if (L.netFontBody) want[L.netFontBody] = 1;
+      if (S.landing) {
+        if (S.landing.cursorFont) want[S.landing.cursorFont] = 1;
+        if (S.landing.fontMain1Head) want[S.landing.fontMain1Head] = 1;
+        if (S.landing.fontMain1Body) want[S.landing.fontMain1Body] = 1;
+        if (S.landing.fontHead) want[S.landing.fontHead] = 1;
+        if (S.landing.fontBody) want[S.landing.fontBody] = 1;
+        var ldCapKey = resolveLandingCaptionFontKey(S.landing.fonts && S.landing.fonts.caption);
+        if (ldCapKey) want[ldCapKey] = 1;
+      }
+      if (S.workPage) {
+        if (S.workPage.fontHead) want[S.workPage.fontHead] = 1;
+        if (S.workPage.fontBody) want[S.workPage.fontBody] = 1;
+      }
+      if (S.shop) {
+        if (S.shop.font) want[S.shop.font] = 1;
+        if (S.shop.fontHead) want[S.shop.fontHead] = 1;
+        if (S.shop.fontBody) want[S.shop.fontBody] = 1;
+      }
+      (S.customPages || []).forEach(function (pg) {
+        if (!pg) return;
+        if (pg.font) want[pg.font] = 1;
+        if (pg.fontHead) want[pg.fontHead] = 1;
+        if (pg.fontBody) want[pg.fontBody] = 1;
+      });
     }
     var fam = [];
     Object.keys(want).forEach(function (k) { if (FONTS[k] && FONTS[k].g) fam.push(FONTS[k].g); });
@@ -3453,7 +3633,16 @@
        "+ Add button" of that screen is actually on screen */
     if (editing && window.__testlabsGo) {
       if (t === 'screenWork' || t === 'project' || t === 'workBtn') window.__testlabsGo('work');
-      else if (t === 'screenChoose' || t === 'landBtn' || t === 'landCore' || t === 'homeBlock') window.__testlabsGo('choose');
+      else if (t === 'screenMain1' || t === 'screenMain2' || t === 'screenChoose' || t === 'landBtn' || t === 'landCore' || t === 'homeBlock') {
+        window.__testlabsGo('choose');
+        if (t === 'screenMain1' || t === 'homeBlock') {
+          var s1Jump = document.getElementById('home-screen-1');
+          if (s1Jump && t === 'screenMain1') { try { s1Jump.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+        } else if (t === 'screenMain2') {
+          var s2Jump = document.getElementById('home-screen-2');
+          if (s2Jump) { try { s2Jump.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+        }
+      }
       else if (t === 'screenShop' || t === 'shopBtn' || t === 'shopItem') window.__testlabsGo('shop');
       else if (t === 'floatingItem') {
         var fiListSel = ensureFloatingItems();
@@ -3713,8 +3902,14 @@
     var src = (LD && LD.intro && typeof LD.intro === 'object') ? LD.intro : {};
     return {
       enabled: src.enabled !== false,
+      showCue: src.showCue !== false,
       headline: typeof src.headline === 'string' ? src.headline : 'Built in the dark.',
-      cueLabel: typeof src.cueLabel === 'string' ? src.cueLabel : 'Scroll to explore'
+      cueLabel: typeof src.cueLabel === 'string' ? src.cueLabel : 'Scroll to explore',
+      maxWidth: (isFinite(Number(src.maxWidth)) && Number(src.maxWidth) > 0) ? Number(src.maxWidth) : 0,
+      boxPos: normAlign3(src.boxPos, 'center'),
+      textAlign: normAlign3(src.textAlign, 'center'),
+      offsetX: isFinite(Number(src.offsetX)) ? Number(src.offsetX) : 0,
+      offsetY: isFinite(Number(src.offsetY)) ? Number(src.offsetY) : 0
     };
   }
 
@@ -4018,24 +4213,28 @@
       var heroTitleEl = h('h1', { class: 'ld-hero-title' });
       heroTitleEl.textContent = intro.headline || 'Built in the dark.';
       var heroSection = h('section', { class: 'ld-hero', 'aria-label': 'Intro statement' }, heroTitleEl);
+      applyBlockLayoutStyles(heroSection, intro, { maxWidth: '1480px', boxPos: 'center', textAlign: 'center' });
 
       var hbList = ensureHomeBlocks(LD);
       var hbWrap = h('div', { class: 'hs1-blocks' });
       hbList.forEach(function (blk, bIdx) {
         if (!blk || (!blk.visible && !editing)) return;
+        var blkAlign = normAlign3(blk.textAlign || blk.align, 'left');
+        var blkBoxPos = normAlign3(blk.boxPos || blk.align, 'left');
         var cls = 'hs1-block hs1-block-' + blk.type + (!blk.visible && editing ? ' is-hidden-edit' : '');
         var node = null;
         if (blk.type === 'scroll-text-reveal') {
-          var pEl = h('p', { class: 'hs1-reveal' + (blk.align === 'center' ? ' is-center' : '') });
+          var pEl = h('p', { class: 'hs1-reveal' + (blkAlign === 'center' ? ' is-center' : '') });
           var words = String(blk.text || '').trim().split(/\s+/).filter(Boolean);
           words.forEach(function (w, wi) {
             pEl.appendChild(h('span', { class: 'hs1-reveal-word', text: w }));
             if (wi < words.length - 1) pEl.appendChild(document.createTextNode(' '));
           });
           if (!words.length && editing) {
-            pEl.appendChild(h('span', { class: 'hs1-reveal-word', text: 'Add scroll reveal statement in Main tab.' }));
+            pEl.appendChild(h('span', { class: 'hs1-reveal-word', text: 'Add scroll reveal statement in Main 1 tab.' }));
           }
           node = h('div', { class: cls, 'data-hb-id': blk.id }, pEl);
+          applyBlockLayoutStyles(node, blk, { boxPos: blkBoxPos, textAlign: blkAlign });
         } else if (blk.type === 'stylized-text') {
           var styH = null;
           if (blk.heading) {
@@ -4048,9 +4247,10 @@
             appendExitWords(styB, blk.body, 'hs1-exit-word');
           }
           node = h('div', {
-            class: cls + ' hs1-style-text is-' + (blk.size || 'lg') + (blk.accent ? ' is-accent' : '') + (blk.align === 'center' ? ' is-center' : ''),
+            class: cls + ' hs1-style-text is-' + (blk.size || 'lg') + (blk.accent ? ' is-accent' : '') + (blkAlign === 'center' ? ' is-center' : ''),
             'data-hb-id': blk.id
           }, styH, styB);
+          applyBlockLayoutStyles(node, blk, { boxPos: blkBoxPos, textAlign: blkAlign });
         } else if (blk.type === 'media') {
           var mWrap = h('figure', { class: cls + ' hs1-media is-w-' + (blk.width || 'wide'), 'data-hb-id': blk.id });
           if (blk.src) {
@@ -4080,13 +4280,15 @@
           } else if (editing) {
             mWrap.appendChild(h('div', { class: 'hs1-media-ph' },
               h('strong', { text: 'MEDIA BLOCK' }),
-              h('span', { text: 'Set an image or video URL in Main tab' })
+              h('span', { text: 'Set an image or video URL in Main 1 tab' })
             ));
           }
           if (blk.caption) {
             mWrap.appendChild(h('figcaption', { class: 'hs1-media-cap', text: blk.caption }));
           }
           node = mWrap;
+          var defMediaW = blk.width === 'narrow' ? '560px' : (blk.width === 'full' ? '100%' : '980px');
+          applyBlockLayoutStyles(node, blk, { maxWidth: defMediaW, boxPos: blkBoxPos, textAlign: blkAlign });
         }
         if (node) {
           var hbTypeName = blk.type === 'scroll-text-reveal' ? 'Scroll reveal text'
@@ -4095,34 +4297,43 @@
         }
       });
 
-      var cueLabel = (intro.cueLabel || 'Scroll to explore').trim() || 'Scroll to explore';
-      var cueArr = h('span', { class: 'ld-hero-cue-arr', 'aria-hidden': 'true' }, icon('down', 16));
-      var cueBtn = h('button', {
-        class: 'ld-hero-cue',
-        type: 'button',
-        'aria-label': cueLabel,
-        onclick: function (e) {
-          e.preventDefault();
-          var s2El = box.querySelector('#home-screen-2') || box.querySelector('.ld-screen2');
-          if (editing) {
-            if (s2El) s2El.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            return;
+      var rawCueLabel = String(intro.cueLabel != null ? intro.cueLabel : '').trim();
+      var showCueBtn = intro.showCue !== false && rawCueLabel.length > 0;
+      var cueWrapNode = null;
+      if (showCueBtn) {
+        var cueArr = h('span', { class: 'ld-hero-cue-arr', 'aria-hidden': 'true' }, icon('down', 16));
+        var cueBtn = h('button', {
+          class: 'ld-hero-cue',
+          type: 'button',
+          'aria-label': rawCueLabel,
+          onclick: function (e) {
+            e.preventDefault();
+            var s2El = box.querySelector('#home-screen-2') || box.querySelector('.ld-screen2');
+            if (editing) {
+              if (s2El) s2El.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              return;
+            }
+            var stageMode = window.HeroTransitions && typeof window.HeroTransitions.isStageMode === 'function' && window.HeroTransitions.isStageMode();
+            if (stageMode) {
+              setHomeScreen(2);
+            } else if (s2El) {
+              scrollHomeToY(s2El.offsetTop, { duration: ensureScrollConfig().buttonDuration });
+            } else {
+              setHomeScreen(2);
+            }
           }
-          var stageMode = window.HeroTransitions && typeof window.HeroTransitions.isStageMode === 'function' && window.HeroTransitions.isStageMode();
-          if (stageMode) {
-            setHomeScreen(2);
-          } else if (s2El) {
-            scrollHomeToY(s2El.offsetTop, { duration: ensureScrollConfig().buttonDuration });
-          } else {
-            setHomeScreen(2);
-          }
-        }
-      }, h('span', { text: cueLabel }), cueArr);
+        }, h('span', { text: rawCueLabel }), cueArr);
+        cueWrapNode = h('div', { class: 'ld-hero-cue-wrap' }, wrap('screenMain1', 0, 'Scroll cue', cueBtn, true));
+      } else if (editing) {
+        cueWrapNode = h('div', { class: 'ld-hero-cue-wrap' },
+          wrap('screenMain1', 0, 'Scroll cue (hidden)', h('div', { class: 'hs1-cue-hidden-edit', text: 'Scroll cue hidden (enable in Main 1)' }), true)
+        );
+      }
 
       var hs1Inner = h('div', { class: 'hs1-inner' },
-        wrap('screenChoose', 0, 'Intro hero', heroSection),
+        wrap('screenMain1', 0, 'Intro hero', heroSection),
         hbWrap.childNodes.length ? hbWrap : null,
-        h('div', { class: 'ld-hero-cue-wrap' }, wrap('screenChoose', 0, 'Scroll cue', cueBtn, true))
+        cueWrapNode
       );
       var heroBand = h('div', { class: 'ld-hero-band', id: 'home-screen-1' }, hs1Inner);
 
@@ -5883,14 +6094,17 @@
     if (hv(pageCfg.muted)) viewEl.style.setProperty('--sub-muted', pageCfg.muted);
     else viewEl.style.removeProperty('--sub-muted');
 
-    var fontObj = pageCfg.font && FONTS[pageCfg.font];
-    if (fontObj) {
-      viewEl.style.setProperty('--sub-font', fontObj.css);
-      viewEl.style.setProperty('--sub-font-head', fontObj.css);
-    } else {
-      viewEl.style.removeProperty('--sub-font');
-      viewEl.style.removeProperty('--sub-font-head');
-    }
+    var fHeadObj = (pageCfg.fontHead || pageCfg.font) && FONTS[pageCfg.fontHead || pageCfg.font];
+    var fBodyObj = (pageCfg.fontBody || pageCfg.font) && FONTS[pageCfg.fontBody || pageCfg.font];
+    if (fHeadObj) viewEl.style.setProperty('--sub-font-head', fHeadObj.css);
+    else viewEl.style.removeProperty('--sub-font-head');
+    if (fBodyObj) viewEl.style.setProperty('--sub-font', fBodyObj.css);
+    else viewEl.style.removeProperty('--sub-font');
+    if (pageCfg.maxWidth && Number(pageCfg.maxWidth) > 0) viewEl.style.setProperty('--sub-max-w', Math.max(600, Math.min(1800, Number(pageCfg.maxWidth))) + 'px');
+    else viewEl.style.removeProperty('--sub-max-w');
+    if (pageCfg.spacing != null && Number(pageCfg.spacing) >= 0) viewEl.style.setProperty('--sub-gap', Math.max(0, Math.min(120, Number(pageCfg.spacing))) + 'px');
+    else viewEl.style.removeProperty('--sub-gap');
+    viewEl.setAttribute('data-preset', isShop ? 'shop' : normCustomPagePreset(pageCfg.layoutPreset));
     viewEl.style.removeProperty('--sub-z');
     var subDesk = Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
     var subTab = Number(pageCfg.scaleTablet) || 100;
@@ -5982,54 +6196,77 @@
 
       if (presetKind === 'about') {
         var aboutWrap = h('div', { class: 'cp-about' });
-        var copyEl = h('p', { class: 'cp-about-copy' });
-        copyEl.textContent = ld.bodyText || (editing ? 'Add About editorial copy in the side panel.' : '');
-        var slot1Card = buildPresetMediaCard(
-          ld.slot1Image,
-          ld.slot1Alt || '',
-          ld.slot1HoverPreset || 'straighten-3',
-          ld.slot1Tilt,
-          ld.slot1Tape !== false,
-          '',
-          'Slot 1 image (tilted frame)'
-        );
-        var topRow = h('div', { class: 'cp-about-top' },
-          copyEl,
-          slot1Card ? h('div', { class: 'cp-about-slot1-wrap' }, slot1Card) : null
-        );
-        aboutWrap.appendChild(topRow);
-
-        var stampHeadingText = (ld.slot2Heading || '').trim() || 'The rest of the file';
-        var stampInner = null;
-        if (ld.slot2StampImage) {
-          var stampImg = imgEl(ld.slot2StampImage, { defer: shouldDeferViewMedia(subViewKeyPreset), priority: 'high' });
-          stampImg.alt = ld.slot2StampAlt || stampHeadingText;
-          stampInner = h('div', { class: 'cp-stamp-frame' }, stampImg);
-        } else if (editing) {
-          stampInner = h('div', { class: 'cp-stamp-empty', text: 'Upload circular stamp PNG/SVG' });
-        }
-        var stampBlock = h('div', { class: 'cp-stamp-block' },
-          h('h2', { class: 'cp-stamp-heading', text: stampHeadingText }),
-          stampInner
-        );
-        aboutWrap.appendChild(stampBlock);
-
-        if (ld.slot3Enabled) {
-          var slot3Card = buildPresetMediaCard(
-            ld.slot3Image,
-            ld.slot3Caption || '',
-            ld.slot3HoverPreset || 'straighten-3',
-            0,
-            false,
-            ld.slot3Caption || '',
-            'Slot 3 extra image'
-          );
-          if (slot3Card) {
-            aboutWrap.appendChild(h('div', { class: 'cp-about-slot3-wrap' }, slot3Card));
+        var blocksHost = h('div', { class: 'cp-blocks' });
+        var abList = Array.isArray(ld.blocks) ? ld.blocks : [];
+        abList.forEach(function (blk, bi) {
+          if (!blk || (!blk.visible && !editing)) return;
+          var bp = normAlign3(blk.boxPos, blk.type === 'media' ? 'center' : 'left');
+          var ta = normAlign3(blk.textAlign, 'left');
+          var blkEl = h('div', {
+            class: 'cp-block cp-block-' + blk.type + (!blk.visible && editing ? ' is-hidden-edit' : ''),
+            'data-box-pos': bp
+          });
+          var inner = h('div', { class: 'cp-block-inner' });
+          if (blk.maxWidth && Number(blk.maxWidth) > 0) {
+            inner.style.setProperty('--blk-w', Math.max(200, Math.min(1800, Number(blk.maxWidth))) + 'px');
           }
+          inner.style.setProperty('--blk-ta', ta);
+          if (blk.type === 'heading') {
+            var hEl = h('h2', { class: 'cp-block-heading' });
+            hEl.textContent = blk.text || (editing ? 'Heading' : '');
+            inner.appendChild(hEl);
+          } else if (blk.type === 'text') {
+            var tEl = h('p', { class: 'cp-block-text' });
+            tEl.textContent = blk.text || (editing ? 'Add text in the About panel.' : '');
+            inner.appendChild(tEl);
+          } else if (blk.type === 'button') {
+            var btnWrap = h('div', { class: 'cp-block-btn-wrap' });
+            var abAction = blk.action || 'link';
+            var abHref = (abAction === 'choose' || abAction === 'work' || abAction === 'network' || abAction === 'shop' || abAction === 'page')
+              ? (abAction === 'page' && blk.pageId ? '#' + blk.pageId : (abAction === 'choose' ? '#' : '#' + abAction))
+              : safeUrl(blk.url || '#');
+            var abBtn = h('a', { class: 'shop-btn cp-block-btn', href: abHref, text: blk.label || 'Button' });
+            paintBtn(abBtn, blk);
+            wireActionButton(abBtn, blk, LD);
+            btnWrap.appendChild(abBtn);
+            inner.appendChild(btnWrap);
+          } else if (blk.type === 'media') {
+            if (blk.mediaKind === 'video' && blk.src) {
+              var mUrl = /^https?:|^\//i.test(blk.src) ? blk.src : imgSrc(blk.src);
+              var vidEl = h('video', {
+                class: 'cp-block-media-video',
+                src: mUrl,
+                playsinline: '',
+                loop: '',
+                muted: '',
+                autoplay: '',
+                preload: 'metadata'
+              });
+              if (blk.controls) vidEl.setAttribute('controls', '');
+              var vidCard = h('div', { class: 'cp-media-card' }, vidEl);
+              if (blk.caption) vidCard.appendChild(h('div', { class: 'cp-media-cap', text: blk.caption }));
+              inner.appendChild(vidCard);
+            } else {
+              var abCard = buildPresetMediaCard(
+                blk.src,
+                blk.alt || blk.caption || '',
+                blk.hoverPreset || 'straighten-3',
+                blk.tiltDeg || 0,
+                !!blk.tape,
+                blk.caption || '',
+                'Image block ' + (bi + 1) + ' (upload in About panel)'
+              );
+              if (abCard) inner.appendChild(abCard);
+            }
+          }
+          blkEl.appendChild(inner);
+          blocksHost.appendChild(blkEl);
+        });
+        aboutWrap.appendChild(blocksHost);
+        if (ld.showFileIndex === true) {
+          var aboutIndexEl = buildNetworkIndex(shouldDeferViewMedia(subViewKeyPreset), resolvePageFileIndex(pageCfg));
+          if (aboutIndexEl) aboutWrap.appendChild(aboutIndexEl);
         }
-        var aboutIndexEl = buildNetworkIndex(shouldDeferViewMedia(subViewKeyPreset), resolvePageFileIndex(pageCfg));
-        if (aboutIndexEl) aboutWrap.appendChild(aboutIndexEl);
         presetHost.appendChild(wrap(screenType, 0, 'About Editorial', aboutWrap, false, extraSel));
       } else if (presetKind === 'split') {
         var splitCard = buildPresetMediaCard(
@@ -6080,20 +6317,22 @@
         });
         presetHost.appendChild(wrap(screenType, 0, 'Gallery Stack', galEl, false, extraSel));
       }
-      return;
+      itemsHost.hidden = true;
+    } else {
+      if (isShop) {
+        var shopCols = Number(pageCfg.gridCols) === 2 ? 2 : 3;
+        viewEl.style.setProperty('--shop-cols', String(shopCols));
+        itemsHost.setAttribute('data-shop-cols', String(shopCols));
+        fetchRemoteSlotsIfNeeded(pageCfg);
+      }
+
+      presetHost.hidden = true;
+      itemsHost.hidden = false;
+      itemsHost.textContent = '';
     }
 
-    if (isShop) {
-      var shopCols = Number(pageCfg.gridCols) === 2 ? 2 : 3;
-      viewEl.style.setProperty('--shop-cols', String(shopCols));
-      itemsHost.setAttribute('data-shop-cols', String(shopCols));
-      fetchRemoteSlotsIfNeeded(pageCfg);
-    }
-
-    presetHost.hidden = true;
-    itemsHost.hidden = false;
-    itemsHost.textContent = '';
-    var items = pageCfg.items || [];
+    var skipGridItems = !isShop && presetKind !== 'blank';
+    var items = skipGridItems ? [] : (pageCfg.items || []);
     items.forEach(function (it, k) {
       if (!it) return;
       var card = h('article', { class: 'shop-card' + (it.draft ? ' is-draft' : '') });
@@ -6216,7 +6455,7 @@
       itemsHost.appendChild(h('p', { class: 'projects-empty', text: 'Nothing here yet.' }));
     }
 
-    if (editing) {
+    if (editing && !skipGridItems) {
       itemsHost.appendChild(h('button', {
         class: 'addb shop-add-item', type: 'button', text: '+ Add card / product',
         onclick: function () {
@@ -9490,7 +9729,9 @@
     card: 'Card',
     cta: 'Button',
     footer: 'Footer',
-    screenChoose: 'Main screen',
+    screenChoose: 'Main 1 (Intro)',
+    screenMain1: 'Main 1 (Intro)',
+    screenMain2: 'Main 2 (Doors)',
     screenWork: 'Work screen',
     screenShop: 'The Shop',
     shopBtn: 'Shop Button',
@@ -9545,6 +9786,71 @@
     body.appendChild(box);
   }
 
+  function buildPageFontOptions(defaultLabel) {
+    return [['', defaultLabel || 'Global default']].concat(
+      FONT_ORDER.filter(function (k) { return k !== 'custom' || !!S.fontFile; })
+        .map(function (k) { return [k, (FONTS[k] && FONTS[k].name) || k]; })
+    );
+  }
+  function renderPageFontControls(body, obj, opts) {
+    opts = opts || {};
+    var headKey = opts.headKey || 'fontHead';
+    var bodyKey = opts.bodyKey || 'fontBody';
+    var headOpts = buildPageFontOptions(opts.headDefault || 'Global default');
+    var bodyOpts = buildPageFontOptions(opts.bodyDefault || 'Global default');
+    section(body, opts.title || 'Page fonts');
+    body.appendChild(fSelect('Main Font (headings, titles, buttons)', headOpts, obj[headKey] || '', function (v) {
+      obj[headKey] = v;
+      if (opts.onChange) opts.onChange('head', v);
+      chg();
+      renderInspector();
+    }));
+    body.appendChild(fSelect('Secondary Font (body, subtitles, handles, meta)', bodyOpts, obj[bodyKey] || '', function (v) {
+      obj[bodyKey] = v;
+      if (opts.onChange) opts.onChange('body', v);
+      chg();
+      renderInspector();
+    }));
+    body.appendChild(h('p', { class: 'note', text: opts.hint || 'Main Font controls all titles, headings, project/door names, and button labels on this page. Secondary Font controls body copy, descriptions, subtitles, handles, captions, and metadata.' }));
+  }
+  function appendMain1LayoutControls(container, getObj, opts) {
+    opts = opts || {};
+    var initObj = getObj();
+    if (!initObj) return;
+    container.appendChild(fRange('Text box width (0 = Auto / Full)', 0, 1600, 20, function () {
+      var o = getObj();
+      return (o && Number(o.maxWidth) > 0) ? Math.min(1600, Number(o.maxWidth)) : 0;
+    }, function (v) {
+      var o = getObj(); if (!o) return;
+      o.maxWidth = v > 0 ? Math.max(200, Math.min(1600, v)) : 0;
+    }, ' px'));
+    container.appendChild(fSeg('Block position', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(initObj.boxPos || initObj.align, opts.defaultBoxPos || 'left'), function (v) {
+      var o = getObj(); if (!o) return;
+      o.boxPos = normAlign3(v, 'left');
+      chg();
+    }));
+    container.appendChild(fSeg('Text align inside box', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(initObj.textAlign || initObj.align, opts.defaultTextAlign || 'left'), function (v) {
+      var o = getObj(); if (!o) return;
+      o.textAlign = normAlign3(v, 'left');
+      o.align = o.textAlign;
+      chg();
+    }));
+    container.appendChild(fRange('Horizontal offset (X)', -320, 320, 4, function () {
+      var o = getObj();
+      return (o && isFinite(Number(o.offsetX))) ? Number(o.offsetX) : 0;
+    }, function (v) {
+      var o = getObj(); if (!o) return;
+      o.offsetX = Math.max(-400, Math.min(400, v));
+    }, ' px'));
+    container.appendChild(fRange('Vertical offset (Y)', -200, 200, 4, function () {
+      var o = getObj();
+      return (o && isFinite(Number(o.offsetY))) ? Number(o.offsetY) : 0;
+    }, function (v) {
+      var o = getObj(); if (!o) return;
+      o.offsetY = Math.max(-300, Math.min(300, v));
+    }, ' px'));
+  }
+
   function renderSubPageTabs(pageCfg, meta) {
     meta = meta || {};
     var isShop = meta.kind !== 'custom';
@@ -9552,11 +9858,6 @@
     var btnType = isShop ? 'shopBtn' : 'pageBtn';
     var itemType = isShop ? 'shopItem' : 'pageItem';
     var extraSel = isShop ? null : { pageId: pageCfg.id };
-    var fontOpts = [['', 'Default (Edit Undo)']].concat(
-      FONT_ORDER.filter(function (k) { return k !== 'custom' || !!S.fontFile; })
-        .map(function (k) { return [k, (FONTS[k] && FONTS[k].name) || k]; })
-    );
-
     return [
       { n: 'Content', f: function (body) {
         section(body, isShop ? 'Shop screen' : 'Custom page');
@@ -9642,28 +9943,72 @@
             var ld = normalizeCustomLayoutData(curPreset, pageCfg.layoutData);
             pageCfg.layoutData = ld;
             if (curPreset === 'about') {
-              section(body, 'About Editorial');
-              body.appendChild(fArea('Editorial copy (multi-line)', ld.bodyText || '', function (v) { ld.bodyText = v; chg(); }, 6));
-              section(body, 'Slot 1 (Tilted Image)');
-              body.appendChild(fPicture('about-slot1', function () { return ld.slot1Image || ''; }, function (p) { ld.slot1Image = p; chg(); }, 'Uncropped image with border, hard shadow, and masking tape.'));
-              body.appendChild(fText('Image alt text', ld.slot1Alt || '', function (v) { ld.slot1Alt = v; chg(); }));
-              body.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { return typeof ld.slot1Tilt === 'number' ? ld.slot1Tilt : -2; }, function (v) { ld.slot1Tilt = v; chg(); }, 'deg'));
-              body.appendChild(fSwitch('Show masking tape strip', ld.slot1Tape !== false, function (v) { ld.slot1Tape = v; chg(); }));
-              body.appendChild(fSelect('Hover preset', cpHoverOpts, ld.slot1HoverPreset || 'straighten-3', function (v) { ld.slot1HoverPreset = v; chg(); }));
-
-              section(body, 'Slot 2 (Circular Stamp)');
-              body.appendChild(fText('Centered heading', ld.slot2Heading || '', function (v) { ld.slot2Heading = v; chg(); }, { ph: 'The rest of the file' }));
-              body.appendChild(fPicture('about-stamp', function () { return ld.slot2StampImage || ''; }, function (p) { ld.slot2StampImage = p; chg(); }, 'Supports PNG or SVG circular stamp rendered safely via img.'));
-              body.appendChild(fText('Stamp alt text', ld.slot2StampAlt || '', function (v) { ld.slot2StampAlt = v; chg(); }));
-
-              section(body, 'Slot 3 (Optional Extra Image)');
-              body.appendChild(fSwitch('Show extra image slot', !!ld.slot3Enabled, function (v) { ld.slot3Enabled = v; chg(); renderInspector(); }));
-              if (ld.slot3Enabled) {
-                body.appendChild(fPicture('about-slot3', function () { return ld.slot3Image || ''; }, function (p) { ld.slot3Image = p; chg(); }, 'Completely hidden when toggled off or empty.'));
-                body.appendChild(fText('Caption (optional)', ld.slot3Caption || '', function (v) { ld.slot3Caption = v; chg(); }));
-                body.appendChild(fSelect('Hover preset', cpHoverOpts, ld.slot3HoverPreset || 'straighten-3', function (v) { ld.slot3HoverPreset = v; chg(); }));
+              section(body, 'About blocks');
+              if (!Array.isArray(ld.blocks)) ld.blocks = defaultCustomLayoutData('about').blocks;
+              body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-bottom:8px' },
+                sb('+ Add Text', function () { ld.blocks.push(defaultAboutBlock('text')); chg(); renderInspector(); }, 'primary'),
+                sb('+ Add Heading', function () { ld.blocks.push(defaultAboutBlock('heading')); chg(); renderInspector(); }),
+                sb('+ Add Button', function () { ld.blocks.push(defaultAboutBlock('button')); chg(); renderInspector(); }),
+                sb('+ Add Image / Video', function () { ld.blocks.push(defaultAboutBlock('media')); chg(); renderInspector(); })
+              ));
+              if (!ld.blocks.length) {
+                body.appendChild(h('p', { class: 'note', text: 'No blocks yet. Add text, headings, buttons, or media above.' }));
               }
-              renderFileIndexEditor(body, pageCfg);
+              ld.blocks.forEach(function (blk, bi) {
+                if (!blk) return;
+                var cardEl = h('div', { class: 'hb-ed-card' });
+                var pretty = blk.type === 'heading' ? 'Heading' : (blk.type === 'button' ? 'Button' : (blk.type === 'media' ? 'Image / Video' : 'Text'));
+                cardEl.appendChild(h('div', { class: 'erow', style: 'border:0;padding:0 0 6px' },
+                  h('div', { class: 'erow-info' },
+                    h('strong', { text: (bi + 1) + '. ' + pretty }),
+                    h('small', { text: blk.visible !== false ? 'Visible' : 'Hidden' })
+                  ),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Toggle visibility', onclick: function () { blk.visible = !(blk.visible !== false); chg(); renderInspector(); } }, icon('eye', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { if (bi > 0) { var t = ld.blocks[bi - 1]; ld.blocks[bi - 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } } }, icon('up', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { if (bi < ld.blocks.length - 1) { var t = ld.blocks[bi + 1]; ld.blocks[bi + 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } } }, icon('down', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', onclick: function () { ld.blocks.splice(bi, 1); chg(); renderInspector(); } }, icon('trash', 15))
+                ));
+                if (blk.type === 'heading') {
+                  cardEl.appendChild(fText('Heading text', blk.text || '', function (v) { blk.text = v; chg(); }, { ph: 'Heading' }));
+                } else if (blk.type === 'text') {
+                  cardEl.appendChild(fArea('Text copy', blk.text || '', function (v) { blk.text = v; chg(); }, 4));
+                } else if (blk.type === 'button') {
+                  cardEl.appendChild(fText('Button label', blk.label || '', function (v) { blk.label = v; chg(); }, { ph: 'Get in touch' }));
+                  cardEl.appendChild(fSelect('Action', [
+                    ['link', 'External link / email'],
+                    ['work', 'Open Work'],
+                    ['network', 'Open Network'],
+                    ['shop', 'Open The Shop'],
+                    ['choose', 'Open Main']
+                  ], blk.action || 'link', function (v) { blk.action = v; chg(); renderInspector(); }));
+                  if ((blk.action || 'link') === 'link') {
+                    cardEl.appendChild(fText('URL or mailto:', blk.url || '', function (v) { blk.url = v; chg(); }, { url: true, ph: 'https://...' }));
+                    cardEl.appendChild(fSeg('Open in', [['newtab', 'New tab'], ['same', 'Same tab']], blk.openTarget || 'newtab', function (v) { blk.openTarget = v; chg(); }));
+                  }
+                } else if (blk.type === 'media') {
+                  cardEl.appendChild(fSeg('Type', [['image', 'Image'], ['video', 'Video']], blk.mediaKind || 'image', function (v) { blk.mediaKind = v === 'video' ? 'video' : 'image'; chg(); renderInspector(); }));
+                  if (blk.mediaKind === 'video') {
+                    cardEl.appendChild(fText('Video URL (mp4/webm)', blk.src || '', function (v) { blk.src = v; chg(); }, { ph: 'assets/clip.mp4 or https://...' }));
+                    cardEl.appendChild(fSwitch('Show video controls', blk.controls === true, function (v) { blk.controls = !!v; chg(); }));
+                  } else {
+                    cardEl.appendChild(fPicture('about-blk-' + bi, function () { return blk.src || ''; }, function (p) { blk.src = p; chg(); }, 'Shown uncropped at natural aspect ratio.'));
+                    cardEl.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { return typeof blk.tiltDeg === 'number' ? blk.tiltDeg : 0; }, function (v) { blk.tiltDeg = v; chg(); }, 'deg'));
+                    cardEl.appendChild(fSwitch('Show masking tape strip', blk.tape === true, function (v) { blk.tape = !!v; chg(); }));
+                    cardEl.appendChild(fSelect('Hover preset', cpHoverOpts, blk.hoverPreset || 'straighten-3', function (v) { blk.hoverPreset = v; chg(); }));
+                  }
+                  cardEl.appendChild(fText('Caption (optional)', blk.caption || '', function (v) { blk.caption = v; chg(); }));
+                }
+                cardEl.appendChild(fRange('Max width (0 = Auto / Full)', 0, 1600, 20, function () { return Number(blk.maxWidth) || 0; }, function (v) { blk.maxWidth = v > 0 ? Math.max(200, Math.min(1600, v)) : 0; }, ' px'));
+                cardEl.appendChild(fSeg('Position', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.boxPos, blk.type === 'media' ? 'center' : 'left'), function (v) { blk.boxPos = v; chg(); }));
+                if (blk.type === 'heading' || blk.type === 'text') {
+                  cardEl.appendChild(fSeg('Text align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.textAlign, 'left'), function (v) { blk.textAlign = v; chg(); }));
+                }
+                body.appendChild(cardEl);
+              });
+              body.appendChild(fSwitch('Show optional file index', ld.showFileIndex === true, function (v) { ld.showFileIndex = !!v; chg(); renderInspector(); }));
+              if (ld.showFileIndex === true) {
+                renderFileIndexEditor(body, pageCfg);
+              }
             } else if (curPreset === 'split') {
               section(body, 'Split Editorial');
               body.appendChild(fSeg('Visual side', [['left', 'Visual Left'], ['right', 'Visual Right']], ld.visualSide === 'right' ? 'right' : 'left', function (v) {
@@ -9704,16 +10049,24 @@
           }
         }
 
-        section(body, 'Typography & Scale');
-        body.appendChild(fSelect('Font', fontOpts, pageCfg.font || '', function (v) {
-          pageCfg.font = v;
-          chg();
-          renderInspector();
-        }));
+        renderPageFontControls(body, pageCfg, {
+          title: 'Page fonts',
+          headKey: 'fontHead',
+          bodyKey: 'fontBody',
+          headDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default',
+          bodyDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default'
+        });
         renderCustomFontControls(body, {
           hint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
-          onUpload: function () { pageCfg.font = 'custom'; }
+          onUpload: function () { pageCfg.fontHead = 'custom'; pageCfg.fontBody = 'custom'; }
         });
+        section(body, 'Layout width, spacing & scale');
+        body.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () {
+          return Number(pageCfg.maxWidth) || 0;
+        }, function (v) { pageCfg.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; }, ' px'));
+        body.appendChild(fRange('Spacing / gap', 0, 96, 4, function () {
+          return pageCfg.spacing != null ? Number(pageCfg.spacing) : (isShop ? 24 : 40);
+        }, function (v) { pageCfg.spacing = v; }, ' px'));
         body.appendChild(fRange('Scale (desktop)', 60, 200, 5, function () {
           return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
         }, function (v) { pageCfg.scale = v; }, '%'));
@@ -10227,10 +10580,6 @@
           var b = getBlk(); if (!b) return;
           b.text = v; chg();
         }, 4));
-        body.appendChild(fSeg('Align', [['left', 'Left'], ['center', 'Center']], initial.align || 'left', function (v) {
-          var b = getBlk(); if (!b) return;
-          b.align = v === 'center' ? 'center' : 'left'; chg();
-        }));
       } else if (initial.type === 'stylized-text') {
         body.appendChild(fText('Heading', initial.heading, function (v) {
           var b = getBlk(); if (!b) return;
@@ -10243,10 +10592,6 @@
         body.appendChild(fSwitch('Accent red', initial.accent === true, function (v) {
           var b = getBlk(); if (!b) return;
           b.accent = !!v; chg();
-        }));
-        body.appendChild(fSeg('Align', [['left', 'Left'], ['center', 'Center']], initial.align || 'left', function (v) {
-          var b = getBlk(); if (!b) return;
-          b.align = v === 'center' ? 'center' : 'left'; chg();
         }));
         body.appendChild(fSeg('Size', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']], initial.size || 'lg', function (v) {
           var b = getBlk(); if (!b) return;
@@ -10278,11 +10623,13 @@
           var b = getBlk(); if (!b) return;
           b.caption = v; chg();
         }));
-        body.appendChild(fSeg('Width', [['narrow', 'Narrow'], ['wide', 'Wide'], ['full', 'Full']], initial.width || 'wide', function (v) {
+        body.appendChild(fSeg('Width preset', [['narrow', 'Narrow'], ['wide', 'Wide'], ['full', 'Full']], initial.width || 'wide', function (v) {
           var b = getBlk(); if (!b) return;
           b.width = (v === 'narrow' || v === 'wide' || v === 'full') ? v : 'wide'; chg();
         }));
       }
+      section(body, 'Width, position & alignment');
+      appendMain1LayoutControls(body, getBlk, { defaultBoxPos: 'left', defaultTextAlign: 'left' });
       section(body, 'Order & actions');
       body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
         sb('Move up', function () {
@@ -10307,9 +10654,9 @@
           var arr = ensureHomeBlocks(S.landing);
           var curIdx = getBlkIdx();
           if (curIdx >= 0) arr.splice(curIdx, 1);
-          changed(); select('screenChoose', 0);
+          changed(); select('screenMain1', 0);
         }),
-        sb('All main screen settings', function () { select('screenChoose', 0); })
+        sb('All Main 1 settings', function () { select('screenMain1', 0); })
       ));
     } }];
     if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }];
@@ -10432,7 +10779,7 @@
             cardObj.cursorStyle = v; chg();
           }));
           section(body, 'Screen');
-          body.appendChild(sb('Main screen shared settings', function () { select('screenChoose', 0); }));
+          body.appendChild(sb('Main 2 shared settings', function () { select('screenMain2', 0); }));
         } },
         { n: 'Style & Image', f: function (body) {
           section(body, 'Picture');
@@ -10471,15 +10818,178 @@
       ];
     }
 
-    if (t === 'screenChoose') {
+    if (t === 'screenMain1' || t === 'screenChoose') {
+      var L1 = S.landing;
+      return [
+        { n: 'Intro', f: function (body) {
+          section(body, 'Top bar');
+          body.appendChild(fText('Brand', L1.brand, function (v) { L1.brand = v; chg(); }, { ph: 'Testlabs' }));
+          body.appendChild(fText('Status line', L1.status, function (v) { L1.status = v; chg(); }, { ph: 'Open for work' }));
+          body.appendChild(fSwitch('Show UTC clock (desktop & tablet)', L1.showClock !== false, function (v) { L1.showClock = v; chg(); renderInspector(); }));
+
+          section(body, 'Opening headline');
+          if (!L1.intro || typeof L1.intro !== 'object') {
+            L1.intro = { enabled: true, showCue: true, headline: 'Built in the dark.', cueLabel: 'Scroll to explore', maxWidth: 0, boxPos: 'center', textAlign: 'center', offsetX: 0, offsetY: 0 };
+          }
+          body.appendChild(fSwitch('Show statement hero', L1.intro.enabled !== false, function (v) {
+            L1.intro.enabled = v; chg(); renderInspector();
+          }));
+          var curPreset = INTRO_PRESETS.indexOf(L1.intro.headline) >= 0 ? L1.intro.headline : '__custom__';
+          var presetOpts = INTRO_PRESETS.map(function (p) { return [p, p]; }).concat([['__custom__', 'Custom']]);
+          body.appendChild(fSelect('Headline preset', presetOpts, curPreset, function (v) {
+            if (v !== '__custom__') {
+              L1.intro.headline = v;
+              chg();
+              renderInspector();
+            }
+          }));
+          body.appendChild(fArea('Headline (Enter creates a line break)', L1.intro.headline || '', function (v) {
+            L1.intro.headline = v; chg();
+          }, 2));
+          appendMain1LayoutControls(body, function () { return L1.intro; }, { defaultBoxPos: 'center', defaultTextAlign: 'center' });
+
+          section(body, 'Scroll to explore button');
+          body.appendChild(fSwitch('Show Scroll cue button', L1.intro.showCue !== false, function (v) {
+            L1.intro.showCue = !!v; chg(); renderInspector();
+          }));
+          body.appendChild(fText('Button label (leave empty to hide)', L1.intro.cueLabel != null ? L1.intro.cueLabel : '', function (v) {
+            L1.intro.cueLabel = v; chg();
+          }, { ph: 'Hidden when blank' }));
+          body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+            sb('Hide / Clear', function () {
+              L1.intro.showCue = false;
+              L1.intro.cueLabel = '';
+              chg(); renderInspector();
+            }),
+            sb('Restore default', function () {
+              L1.intro.showCue = true;
+              L1.intro.cueLabel = 'Scroll to explore';
+              chg(); renderInspector();
+            })
+          ));
+
+          section(body, 'Intro blocks');
+          var hbArr = ensureHomeBlocks(L1);
+          body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-bottom:8px' },
+            sb('+ Add Scroll Reveal Text', function () {
+              hbArr.push(normalizeHomeBlock({ type: 'scroll-text-reveal', text: 'Built slowly in the dark. Scroll to reveal each word.' }));
+              chg(); renderInspector();
+            }, 'primary'),
+            sb('+ Add Stylized Text', function () {
+              hbArr.push(normalizeHomeBlock({ type: 'stylized-text', heading: 'SHARP GEOMETRY', body: 'Clean signal, zero noise.', accent: true, size: 'lg' }));
+              chg(); renderInspector();
+            }),
+            sb('+ Add Image / Video', function () {
+              hbArr.push(normalizeHomeBlock({ type: 'media', mediaKind: 'image', src: '', width: 'wide', caption: '' }));
+              chg(); renderInspector();
+            })
+          ));
+          hbArr.forEach(function (blk, bi) {
+            var blkId = blk.id;
+            function getLiveBlk() { return findHomeBlock(L1, blkId); }
+            function getLiveIdx() { return findHomeBlockIndex(L1, blkId); }
+            var boxEl = h('div', { class: 'hb-ed-card' });
+            var prettyType = blk.type === 'scroll-text-reveal' ? 'Scroll reveal text'
+              : (blk.type === 'stylized-text' ? 'Stylized text' : 'Image / Video');
+            var headRow = h('div', { class: 'erow', style: 'border:0;padding:0 0 6px' },
+              h('div', { class: 'erow-info' },
+                h('strong', { text: (bi + 1) + '. ' + prettyType }),
+                h('small', { text: blk.visible !== false ? 'Visible' : 'Hidden' })
+              ),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Toggle visibility', onclick: function () {
+                var b = getLiveBlk(); if (!b) return;
+                b.visible = !(b.visible !== false); chg(); renderInspector();
+              } }, icon('eye', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () {
+                var arr = ensureHomeBlocks(L1);
+                var curIdx = getLiveIdx();
+                if (curIdx > 0) { var tmp = arr[curIdx - 1]; arr[curIdx - 1] = arr[curIdx]; arr[curIdx] = tmp; chg(); renderInspector(); }
+              } }, icon('up', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () {
+                var arr = ensureHomeBlocks(L1);
+                var curIdx = getLiveIdx();
+                if (curIdx >= 0 && curIdx < arr.length - 1) { var tmp = arr[curIdx + 1]; arr[curIdx + 1] = arr[curIdx]; arr[curIdx] = tmp; chg(); renderInspector(); }
+              } }, icon('down', 15)),
+              h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', onclick: function () {
+                var arr = ensureHomeBlocks(L1);
+                var curIdx = getLiveIdx();
+                if (curIdx >= 0) { arr.splice(curIdx, 1); chg(); renderInspector(); }
+              } }, icon('trash', 15))
+            );
+            boxEl.appendChild(headRow);
+            if (blk.type === 'scroll-text-reveal') {
+              boxEl.appendChild(fArea('Reveal statement', blk.text, function (v) { var b = getLiveBlk(); if (!b) return; b.text = v; chg(); }, 3));
+            } else if (blk.type === 'stylized-text') {
+              boxEl.appendChild(fText('Heading', blk.heading, function (v) { var b = getLiveBlk(); if (!b) return; b.heading = v; chg(); }, { ph: 'HEADLINE' }));
+              boxEl.appendChild(fArea('Body (optional)', blk.body, function (v) { var b = getLiveBlk(); if (!b) return; b.body = v; chg(); }, 2));
+              boxEl.appendChild(fSwitch('Accent red', blk.accent === true, function (v) { var b = getLiveBlk(); if (!b) return; b.accent = !!v; chg(); }));
+              boxEl.appendChild(fSeg('Size', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']], blk.size || 'lg', function (v) { var b = getLiveBlk(); if (!b) return; b.size = (v === 'sm' || v === 'md' || v === 'lg') ? v : 'lg'; chg(); }));
+            } else if (blk.type === 'media') {
+              boxEl.appendChild(fSeg('Type', [['image', 'Image'], ['video', 'Video']], blk.mediaKind || 'image', function (v) { var b = getLiveBlk(); if (!b) return; b.mediaKind = v === 'video' ? 'video' : 'image'; chg(); renderInspector(); }));
+              if (blk.mediaKind === 'video') {
+                boxEl.appendChild(fText('Video URL (mp4/webm)', blk.src, function (v) { var b = getLiveBlk(); if (!b) return; b.src = v; chg(); }, { ph: 'assets/clip.mp4 or https://...' }));
+                boxEl.appendChild(fSwitch('Show video controls', blk.controls === true, function (v) { var b = getLiveBlk(); if (!b) return; b.controls = !!v; chg(); }));
+              } else {
+                boxEl.appendChild(fPicture('homeblock-' + blkId, function () { var b = getLiveBlk(); return b ? (b.src || '') : ''; }, function (p) { var b = getLiveBlk(); if (!b) return; b.src = p; chg(); }, 'Shown uncropped at natural aspect ratio.'));
+              }
+              boxEl.appendChild(fText('Caption (optional)', blk.caption, function (v) { var b = getLiveBlk(); if (!b) return; b.caption = v; chg(); }));
+              boxEl.appendChild(fSeg('Width preset', [['narrow', 'Narrow'], ['wide', 'Wide'], ['full', 'Full']], blk.width || 'wide', function (v) { var b = getLiveBlk(); if (!b) return; b.width = (v === 'narrow' || v === 'wide' || v === 'full') ? v : 'wide'; chg(); }));
+            }
+            appendMain1LayoutControls(boxEl, getLiveBlk, { defaultBoxPos: 'left', defaultTextAlign: 'left' });
+            body.appendChild(boxEl);
+          });
+
+          section(body, 'Screen 3 showcase labels');
+          if (!L1.showcase || typeof L1.showcase !== 'object') {
+            L1.showcase = { randomizeLabel: 'RANDOMIZE', backLabel: 'BACK', aboutPrefix: 'LIKE IT? SEE THE ', aboutLinkLabel: 'ABOUT' };
+          }
+          body.appendChild(sb('Preview Secret Cards (Screen 3)', function () {
+            var s3El = document.getElementById('home-showcase');
+            if (s3El) {
+              if (editing) s3El.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              else setHomeScreen(3);
+            } else {
+              toast('Enable Show 3-card showcase on Home in the Work tab.');
+            }
+          }));
+          body.appendChild(fText('Randomize button label', L1.showcase.randomizeLabel || '', function (v) { L1.showcase.randomizeLabel = v; chg(); }, { ph: 'RANDOMIZE' }));
+          body.appendChild(fText('Back button label', L1.showcase.backLabel || '', function (v) { L1.showcase.backLabel = v; chg(); }, { ph: 'BACK' }));
+          body.appendChild(fText('Bottom line text', L1.showcase.aboutPrefix != null ? L1.showcase.aboutPrefix : 'LIKE IT? SEE THE ', function (v) { L1.showcase.aboutPrefix = v; chg(); }, { ph: 'LIKE IT? SEE THE ' }));
+          body.appendChild(fText('Bottom underlined link', L1.showcase.aboutLinkLabel || '', function (v) { L1.showcase.aboutLinkLabel = v; chg(); }, { ph: 'ABOUT' }));
+        } },
+        { n: 'Style', f: function (body) {
+          section(body, 'Main 1 scale');
+          body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L1.scaleMain1, 100, 50, 200); }, function (v) { L1.scaleMain1 = v; }, '%'));
+          body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L1.scaleMain1Tablet, 100, 50, 200); }, function (v) { L1.scaleMain1Tablet = v; }, '%'));
+          body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L1.scaleMain1Phone, 100, 50, 200); }, function (v) { L1.scaleMain1Phone = v; }, '%'));
+          renderPageFontControls(body, L1, {
+            title: 'Main 1 fonts',
+            headKey: 'fontMain1Head',
+            bodyKey: 'fontMain1Body',
+            hint: 'Main Font controls the opening headline, reveal text, block headings, and Scroll cue button. Secondary Font controls block subtitles and captions.'
+          });
+          renderCustomFontControls(body, {
+            hint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 1.',
+            onUpload: function () { L1.fontMain1Head = 'custom'; }
+          });
+          section(body, 'Colours');
+          body.appendChild(fColor('Page', function () { return L1.colors.bg; }, function (v) { L1.colors.bg = v; }));
+          body.appendChild(fColor('Card', function () { return L1.colors.card; }, function (v) { L1.colors.card = v; }));
+          body.appendChild(fColor('Text', function () { return L1.colors.ink; }, function (v) { L1.colors.ink = v; }));
+          body.appendChild(fColor('Shadow', function () { return L1.colors.shadow; }, function (v) { L1.colors.shadow = v; }));
+        } }
+      ];
+    }
+
+    if (t === 'screenMain2') {
       var C = S.choose;
       var L = S.landing;
       var isCards = (C.layout || 'cards') === 'cards';
       var buttonsTab = { n: 'Buttons', f: function (body) {
         var LD = S.landing;
-        section(body, 'Interactive Cards & Pages on Main');
+        section(body, 'Interactive Cards & Pages on Main 2');
         if (!Array.isArray(LD.buttons)) LD.buttons = [];
-        if (!LD.buttons.length) body.appendChild(h('p', { class: 'note', text: 'No extra cards on the Main screen yet.' }));
+        if (!LD.buttons.length) body.appendChild(h('p', { class: 'note', text: 'No extra cards on Main 2 yet.' }));
         LD.buttons.forEach(function (bt, k) {
           var row = h('div', { class: 'erow' });
           var actLbl = bt.action === 'shop' ? 'Opens Shop'
@@ -10506,170 +11016,11 @@
 
       if (isCards) {
         return [
-          { n: 'Main', f: function (body) {
+          { n: 'Doors', f: function (body) {
             section(body, 'Layout');
             body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
               C.layout = v; chg(); renderInspector();
             }));
-
-            section(body, 'Top bar');
-            body.appendChild(fText('Brand', L.brand, function (v) { L.brand = v; chg(); }, { ph: 'Testlabs' }));
-            body.appendChild(fText('Status line', L.status, function (v) { L.status = v; chg(); }, { ph: 'Open for work' }));
-            body.appendChild(fSwitch('Show UTC clock (desktop & tablet)', L.showClock !== false, function (v) { L.showClock = v; chg(); renderInspector(); }));
-
-            section(body, 'Intro hero');
-            if (!L.intro || typeof L.intro !== 'object') {
-              L.intro = { enabled: true, headline: 'Built in the dark.', cueLabel: 'Scroll to explore' };
-            }
-            body.appendChild(fSwitch('Show statement hero', L.intro.enabled !== false, function (v) {
-              L.intro.enabled = v; chg(); renderInspector();
-            }));
-            var curPreset = INTRO_PRESETS.indexOf(L.intro.headline) >= 0 ? L.intro.headline : '__custom__';
-            var presetOpts = INTRO_PRESETS.map(function (p) { return [p, p]; }).concat([['__custom__', 'Custom']]);
-            body.appendChild(fSelect('Headline preset', presetOpts, curPreset, function (v) {
-              if (v !== '__custom__') {
-                L.intro.headline = v;
-                chg();
-                renderInspector();
-              }
-            }));
-            body.appendChild(fArea('Headline', L.intro.headline || '', function (v) {
-              L.intro.headline = v; chg();
-            }, 2));
-            body.appendChild(fText('Scroll cue label', L.intro.cueLabel || '', function (v) {
-              L.intro.cueLabel = v; chg();
-            }, { ph: 'Scroll to explore' }));
-
-            section(body, 'Intro blocks');
-            var hbArr = ensureHomeBlocks(L);
-            body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-bottom:8px' },
-              sb('+ Add Scroll Reveal Text', function () {
-                hbArr.push(normalizeHomeBlock({ type: 'scroll-text-reveal', text: 'Built slowly in the dark. Scroll to reveal each word.' }));
-                chg(); renderInspector();
-              }, 'primary'),
-              sb('+ Add Stylized Text', function () {
-                hbArr.push(normalizeHomeBlock({ type: 'stylized-text', heading: 'SHARP GEOMETRY', body: 'Clean signal, zero noise.', accent: true, size: 'lg' }));
-                chg(); renderInspector();
-              }),
-              sb('+ Add Image / Video', function () {
-                hbArr.push(normalizeHomeBlock({ type: 'media', mediaKind: 'image', src: '', width: 'wide', caption: '' }));
-                chg(); renderInspector();
-              })
-            ));
-            hbArr.forEach(function (blk, bi) {
-              var blkId = blk.id;
-              function getLiveBlk() { return findHomeBlock(L, blkId); }
-              function getLiveIdx() { return findHomeBlockIndex(L, blkId); }
-              var boxEl = h('div', { class: 'hb-ed-card' });
-              var prettyType = blk.type === 'scroll-text-reveal' ? 'Scroll reveal text'
-                : (blk.type === 'stylized-text' ? 'Stylized text' : 'Image / Video');
-              var headRow = h('div', { class: 'erow', style: 'border:0;padding:0 0 6px' },
-                h('div', { class: 'erow-info' },
-                  h('strong', { text: (bi + 1) + '. ' + prettyType }),
-                  h('small', { text: blk.visible !== false ? 'Visible' : 'Hidden' })
-                ),
-                h('button', { class: 'ib', type: 'button', 'aria-label': 'Toggle visibility', onclick: function () {
-                  var b = getLiveBlk(); if (!b) return;
-                  b.visible = !(b.visible !== false); chg(); renderInspector();
-                } }, icon('eye', 15)),
-                h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () {
-                  var arr = ensureHomeBlocks(L);
-                  var curIdx = getLiveIdx();
-                  if (curIdx > 0) { var t = arr[curIdx - 1]; arr[curIdx - 1] = arr[curIdx]; arr[curIdx] = t; chg(); renderInspector(); }
-                } }, icon('up', 15)),
-                h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () {
-                  var arr = ensureHomeBlocks(L);
-                  var curIdx = getLiveIdx();
-                  if (curIdx >= 0 && curIdx < arr.length - 1) { var t = arr[curIdx + 1]; arr[curIdx + 1] = arr[curIdx]; arr[curIdx] = t; chg(); renderInspector(); }
-                } }, icon('down', 15)),
-                h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', onclick: function () {
-                  var arr = ensureHomeBlocks(L);
-                  var curIdx = getLiveIdx();
-                  if (curIdx >= 0) { arr.splice(curIdx, 1); chg(); renderInspector(); }
-                } }, icon('trash', 15))
-              );
-              boxEl.appendChild(headRow);
-              if (blk.type === 'scroll-text-reveal') {
-                boxEl.appendChild(fArea('Reveal statement', blk.text, function (v) { var b = getLiveBlk(); if (!b) return; b.text = v; chg(); }, 3));
-                boxEl.appendChild(fSeg('Align', [['left', 'Left'], ['center', 'Center']], blk.align || 'left', function (v) { var b = getLiveBlk(); if (!b) return; b.align = v === 'center' ? 'center' : 'left'; chg(); }));
-              } else if (blk.type === 'stylized-text') {
-                boxEl.appendChild(fText('Heading', blk.heading, function (v) { var b = getLiveBlk(); if (!b) return; b.heading = v; chg(); }, { ph: 'HEADLINE' }));
-                boxEl.appendChild(fArea('Body (optional)', blk.body, function (v) { var b = getLiveBlk(); if (!b) return; b.body = v; chg(); }, 2));
-                boxEl.appendChild(fSwitch('Accent red', blk.accent === true, function (v) { var b = getLiveBlk(); if (!b) return; b.accent = !!v; chg(); }));
-                boxEl.appendChild(fSeg('Align', [['left', 'Left'], ['center', 'Center']], blk.align || 'left', function (v) { var b = getLiveBlk(); if (!b) return; b.align = v === 'center' ? 'center' : 'left'; chg(); }));
-                boxEl.appendChild(fSeg('Size', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']], blk.size || 'lg', function (v) { var b = getLiveBlk(); if (!b) return; b.size = (v === 'sm' || v === 'md' || v === 'lg') ? v : 'lg'; chg(); }));
-              } else if (blk.type === 'media') {
-                boxEl.appendChild(fSeg('Type', [['image', 'Image'], ['video', 'Video']], blk.mediaKind || 'image', function (v) { var b = getLiveBlk(); if (!b) return; b.mediaKind = v === 'video' ? 'video' : 'image'; chg(); renderInspector(); }));
-                if (blk.mediaKind === 'video') {
-                  boxEl.appendChild(fText('Video URL (mp4/webm)', blk.src, function (v) { var b = getLiveBlk(); if (!b) return; b.src = v; chg(); }, { ph: 'assets/clip.mp4 or https://...' }));
-                  boxEl.appendChild(fSwitch('Show video controls', blk.controls === true, function (v) { var b = getLiveBlk(); if (!b) return; b.controls = !!v; chg(); }));
-                } else {
-                  boxEl.appendChild(fPicture('homeblock-' + blkId, function () { var b = getLiveBlk(); return b ? (b.src || '') : ''; }, function (p) { var b = getLiveBlk(); if (!b) return; b.src = p; chg(); }, 'Shown uncropped at natural aspect ratio.'));
-                }
-                boxEl.appendChild(fText('Caption (optional)', blk.caption, function (v) { var b = getLiveBlk(); if (!b) return; b.caption = v; chg(); }));
-                boxEl.appendChild(fSeg('Width', [['narrow', 'Narrow'], ['wide', 'Wide'], ['full', 'Full']], blk.width || 'wide', function (v) { var b = getLiveBlk(); if (!b) return; b.width = (v === 'narrow' || v === 'wide' || v === 'full') ? v : 'wide'; chg(); }));
-              }
-              body.appendChild(boxEl);
-            });
-
-            section(body, 'Screen 3 showcase labels');
-            if (!L.showcase || typeof L.showcase !== 'object') {
-              L.showcase = { randomizeLabel: 'RANDOMIZE', backLabel: 'BACK', aboutPrefix: 'LIKE IT? SEE THE ', aboutLinkLabel: 'ABOUT' };
-            }
-            body.appendChild(sb('Preview Secret Cards (Screen 3)', function () {
-              var s3El = document.getElementById('home-showcase');
-              if (s3El) {
-                if (editing) {
-                  s3El.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } else {
-                  setHomeScreen(3);
-                }
-              } else {
-                toast('Enable Show 3-card showcase on Home in the Work tab.');
-              }
-            }));
-            body.appendChild(fText('Randomize button label', L.showcase.randomizeLabel || '', function (v) {
-              L.showcase.randomizeLabel = v; chg();
-            }, { ph: 'RANDOMIZE' }));
-            body.appendChild(fText('Back button label', L.showcase.backLabel || '', function (v) {
-              L.showcase.backLabel = v; chg();
-            }, { ph: 'BACK' }));
-            body.appendChild(fText('Bottom line text', L.showcase.aboutPrefix != null ? L.showcase.aboutPrefix : 'LIKE IT? SEE THE ', function (v) {
-              L.showcase.aboutPrefix = v; chg();
-            }, { ph: 'LIKE IT? SEE THE ' }));
-            body.appendChild(fText('Bottom underlined link', L.showcase.aboutLinkLabel || '', function (v) {
-              L.showcase.aboutLinkLabel = v; chg();
-            }, { ph: 'ABOUT' }));
-
-            section(body, 'Secondary font');
-            body.appendChild(fFont(
-              'Open for work, card captions & strip',
-              function () { return resolveLandingCaptionFontKey(L.fonts && L.fonts.caption) || 'silkscreen'; },
-              function (k) {
-                if (!L.fonts || typeof L.fonts !== 'object') L.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
-                L.fonts.caption = FONT_FAMILY_NAMES[k] || k;
-              },
-              'OPEN FOR WORK'
-            ));
-            renderCustomFontControls(body, {
-              hint: 'Upload your own font (.ttf, .otf, .woff or .woff2, up to 3 MB) to use it right here on Open for work, card captions & strip while keeping Edit Undo on Work, Network, and The Shop.',
-              onUpload: function () {
-                if (!L.fonts || typeof L.fonts !== 'object') L.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
-                L.fonts.caption = 'My Custom Font';
-              }
-            });
-
-            section(body, 'Phone & tablet mini screen');
-            body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(L), function (v) {
-              L.phonePreset = v; chg(); renderInspector();
-            }));
-            body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & extra buttons centered with the ticker at the bottom.' }));
-
-            section(body, 'Scale');
-            body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
-            body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
-            body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
-
             section(body, 'Core cards');
             [0, 1].forEach(function (k) {
               var c = L.cards[k] || {};
@@ -10681,7 +11032,23 @@
               row.appendChild(h('button', { class: 'sbtn', type: 'button', text: 'Edit', onclick: function () { select('landCore', k); } }));
               body.appendChild(row);
             });
-
+            section(body, 'Phone & tablet mini screen');
+            body.appendChild(fSelect('Phone layout preset', PHONE_LAYOUT_PRESETS, ldPhonePreset(L), function (v) {
+              L.phonePreset = v; chg(); renderInspector();
+            }));
+            body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & extra buttons centered with the ticker at the bottom.' }));
+          } },
+          { n: 'Style', f: function (body) {
+            section(body, 'Main 2 scale');
+            body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
+            body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
+            body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
+            renderPageFontControls(body, L, {
+              title: 'Main 2 fonts',
+              headKey: 'fontHead',
+              bodyKey: 'fontBody',
+              hint: 'Main Font controls door titles (WORK, NETWORK, THE SHOP). Secondary Font controls door captions, status line, and ticker.'
+            });
             section(body, 'Effects');
             body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return Math.round(clampNum(L.effects.hoverGrow, 1.3, 1, 3) * 100); }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
             body.appendChild(fRange('Other card shrink', 40, 100, 5, function () { return Math.round(clampNum(L.effects.hoverShrink, 0.85, 0.3, 1) * 100); }, function (v) { L.effects.hoverShrink = v / 100; }, '%'));
@@ -10708,7 +11075,6 @@
             body.appendChild(fSwitch('Scrolling text', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
             body.appendChild(fSwitch('Show across all pages', L.tickerEverywhere === true, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
             body.appendChild(fArea('Scrolling text', L.tickerText, function (v) { L.tickerText = v; chg(); }, 3));
-            body.appendChild(h('p', { class: 'note', text: 'When Main-only is used, it slides cleanly with the Main screen. Turn on "Show across all pages" to keep it pinned across every screen.' }));
 
             section(body, 'Colours');
             body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
@@ -10722,13 +11088,12 @@
 
       return [
         { n: 'Content', f: function (body) {
-          section(body, 'Main screen');
+          section(body, 'Main 2 layout');
           body.appendChild(fText('Brand line', C.brand, function (v) { C.brand = v; chg(); }, { ph: 'Testlabs' }));
           body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
             C.layout = v; chg(); renderInspector();
           }));
           section(body, 'Core cards');
-          body.appendChild(h('p', { class: 'note', text: 'Click Work or Network directly on the page to edit just that button.' }));
           [0, 1].forEach(function (k) {
             var ch = C[k === 0 ? 'work' : 'network'];
             var row = h('div', { class: 'erow' });
@@ -10750,9 +11115,13 @@
             body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
           });
         } },
-        { n: 'Hover', f: function (body) {
+        { n: 'Style', f: function (body) {
+          section(body, 'Main 2 scale');
+          body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
+          body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
+          body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
+          renderPageFontControls(body, L, { title: 'Main 2 fonts', headKey: 'fontHead', bodyKey: 'fontBody' });
           section(body, 'Hover highlight');
-          body.appendChild(h('p', { class: 'note', text: 'The wash that follows the mouse over a side.' }));
           body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
           body.appendChild(fRange('Strength', 0, 40, 1, function () { return clampNum(C.hoverStrength, 6, 0, 40); }, function (v) { C.hoverStrength = v; }, '%'));
           section(body, 'Picture');
@@ -10811,7 +11180,15 @@
           body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
         } },
         { n: 'Size', f: function (body) {
-          section(body, 'Page scale');
+          renderPageFontControls(body, WP, {
+            title: 'Work fonts',
+            headKey: 'fontHead',
+            bodyKey: 'fontBody',
+            hint: 'Main Font controls Work title, project names, and button labels. Secondary Font controls intro copy, kicker, metadata, and footer.'
+          });
+          section(body, 'Layout width, spacing & scale');
+          body.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () { return Number(WP.maxWidth) || 0; }, function (v) { WP.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; }, ' px'));
+          body.appendChild(fRange('Grid spacing', 0, 96, 4, function () { return WP.spacing != null ? Number(WP.spacing) : 28; }, function (v) { WP.spacing = v; }, ' px'));
           body.appendChild(fRange('Scale (desktop)', 60, 200, 5, function () { return Number(WP.scale) || 100; }, function (v) { WP.scale = v; }, '%'));
           body.appendChild(fRange('Scale (tablet)', 60, 200, 5, function () { return Number(WP.scaleTablet) || 100; }, function (v) { WP.scaleTablet = v; }, '%'));
           body.appendChild(fRange('Scale (phone)', 60, 200, 5, function () { return Number(WP.scalePhone) || 100; }, function (v) { WP.scalePhone = v; }, '%'));
@@ -11654,42 +12031,26 @@
       S.show.banner = true; S.show.logo = false; S.show.name = false; S.show.bio = false;
       chg(); renderInspector();
     }));
-    section(body, 'Size');
+    section(body, 'Network size & scale');
     body.appendChild(fSeg('Column width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide'], ['xl', 'Extra wide']], L.width, function (v) { L.width = v; chg(); }));
     body.appendChild(fRange('Desktop Grid Card Height', 52, 220, 4, function () { return clampNum(L.netCardHeight, 96, 52, 220); }, function (v) { L.netCardHeight = v; }, ' px'));
-    section(body, 'Individual page scales');
-    var scaleDev = tabMemo.scaleDev || 'desk';
-    body.appendChild(fSeg('Device', [['desk', 'Desktop'], ['tablet', 'Tablet'], ['phone', 'Phone']], scaleDev, function (v) {
-      tabMemo.scaleDev = v;
-      renderInspector();
-    }));
-    var devKeySuffix = scaleDev === 'phone' ? 'scalePhone' : (scaleDev === 'tablet' ? 'scaleTablet' : 'scale');
-    var netKey = scaleDev === 'phone' ? 'scalePhone' : (scaleDev === 'tablet' ? 'scaleTablet' : 'scaleDesk');
-    var LDsc = S.landing || DEFAULT.landing;
-    var WPsc = S.workPage || DEFAULT.workPage;
-    var SHsc = S.shop || DEFAULT.shop;
-    body.appendChild(fRange('Main page', 50, 200, 5, function () { return Number(LDsc[devKeySuffix]) || 100; }, function (v) { LDsc[devKeySuffix] = v; }, '%'));
-    body.appendChild(fRange('Work page', 60, 200, 5, function () { return Number(WPsc[devKeySuffix]) || 100; }, function (v) { WPsc[devKeySuffix] = v; }, '%'));
-    body.appendChild(fRange('Network page', 60, 250, 5, function () { return Number(L[netKey]) || (scaleDev === 'desk' ? 125 : 100); }, function (v) { L[netKey] = v; }, '%'));
-    body.appendChild(fRange('The Shop', 60, 200, 5, function () {
-      var sv = SHsc[devKeySuffix];
-      return Number(sv != null ? sv : (scaleDev === 'desk' ? WPsc.scale : 100)) || 100;
-    }, function (v) { SHsc[devKeySuffix] = v; }, '%'));
-    (S.customPages || []).forEach(function (cpg) {
-      if (!cpg) return;
-      body.appendChild(fRange(cpg.title || 'Custom page', 60, 200, 5, function () {
-        return Number(cpg[devKeySuffix]) || 100;
-      }, function (v) { cpg[devKeySuffix] = v; }, '%'));
-    });
-    body.appendChild(sb('Reset scales for this device', function () {
-      LDsc[devKeySuffix] = 100;
-      WPsc[devKeySuffix] = 100;
-      L[netKey] = scaleDev === 'desk' ? 125 : 100;
-      SHsc[devKeySuffix] = 100;
-      (S.customPages || []).forEach(function (cpg) { if (cpg) cpg[devKeySuffix] = 100; });
+    body.appendChild(fRange('Scale (desktop)', 60, 250, 5, function () { return Number(L.scaleDesk) || 125; }, function (v) { L.scaleDesk = v; }, '%'));
+    body.appendChild(fRange('Scale (tablet)', 60, 250, 5, function () { return Number(L.scaleTablet) || 100; }, function (v) { L.scaleTablet = v; }, '%'));
+    body.appendChild(fRange('Scale (phone)', 60, 200, 5, function () { return Number(L.scalePhone) || 100; }, function (v) { L.scalePhone = v; }, '%'));
+    body.appendChild(sb('Reset Network scale', function () {
+      L.scaleDesk = 125;
+      L.scaleTablet = 100;
+      L.scalePhone = 100;
       chg();
       renderInspector();
     }));
+    renderPageFontControls(body, L, {
+      title: 'Network fonts',
+      headKey: 'netFontHead',
+      bodyKey: 'netFontBody',
+      bodyDefault: 'Montserrat (default)',
+      hint: 'Main Font controls link titles (X, Behance, WhatsApp), Work with us button, and drawer headings. Secondary Font controls handles, descriptions, and metadata.'
+    });
     section(body, 'Shadow');
     body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return clampNum(L.shadowPx, 10, 0, 24); }, function (v) { L.shadowPx = v; }, ' px'));
     body.appendChild(sb('Shadow colour (Overall -> Look)', openColors));
@@ -11935,7 +12296,8 @@
       var pgSel = findCustomPage(sel && sel.pageId);
       title = (pgSel && pgSel.title) || 'Custom Page';
     }
-    else if (t === 'screenChoose') title = 'Main screen';
+    else if (t === 'screenMain1' || t === 'screenChoose') title = 'Main 1 (Intro)';
+    else if (t === 'screenMain2') title = 'Main 2 (Doors)';
     else if (t === 'homeBlock') {
       var hbHdr = (sel && sel.id) ? findHomeBlock(S.landing, sel.id) : ensureHomeBlocks(S.landing)[i];
       title = hbHdr ? (hbHdr.type === 'scroll-text-reveal' ? 'Scroll reveal text' : (hbHdr.type === 'stylized-text' ? 'Stylized text' : 'Image / Video')) : 'Intro block';
@@ -12524,7 +12886,7 @@
   function renderScreenSwitcher() {
     if (!screenswEl) return;
     screenswEl.textContent = '';
-    [['Overall', 'overall', null], ['Main', 'screenChoose', 'choose'], ['Work', 'screenWork', 'work'], ['Shop', 'screenShop', 'shop'], ['Network', 'page', 'network']].forEach(function (p) {
+    [['Overall', 'overall', null], ['Main 1', 'screenMain1', 'choose'], ['Main 2', 'screenMain2', 'choose'], ['Work', 'screenWork', 'work'], ['Shop', 'screenShop', 'shop'], ['Network', 'page', 'network']].forEach(function (p) {
       var b = h('button', {
         type: 'button', text: p[0],
         onclick: function () {
@@ -13359,6 +13721,7 @@
 
   function syncSwitch() {
     var want = sel ? sel.t : 'page';
+    if (want === 'screenChoose') want = 'screenMain1';
     var pid = sel && sel.pageId;
     Array.prototype.forEach.call(document.querySelectorAll('.screensw button'), function (b) {
       var ds = b.getAttribute('data-screen');
