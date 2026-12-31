@@ -431,6 +431,9 @@
       scale: 100,
       scaleTablet: 100,
       scalePhone: 100,
+      modalScaleDesk: 100,
+      modalScaleTablet: 100,
+      modalScalePhone: 100,
       dim: 35,
       blur: 0,
       hop: { amount: 10, staggerMs: 40, durationMs: 500, steps: 3 },
@@ -455,6 +458,7 @@
       scaleTablet: 100,
       scalePhone: 100,
       modalScaleDesk: 100,
+      modalScaleTab: 100,
       modalScalePhone: 100,
       gridCols: 3,
       slotsUrl: '',
@@ -2247,8 +2251,12 @@
       return Object.assign({}, def, (s.landing && s.landing.cards && s.landing.cards[k]) || {});
     });
     if (!Array.isArray(o.landing.tickerWords)) o.landing.tickerWords = clone(d.landing.tickerWords);
+    o.workPage.modalScaleDesk = Math.max(60, Math.min(160, Number(o.workPage.modalScaleDesk) || 100));
+    o.workPage.modalScaleTablet = Math.max(60, Math.min(150, Number(o.workPage.modalScaleTablet) || 100));
+    o.workPage.modalScalePhone = Math.max(60, Math.min(140, Number(o.workPage.modalScalePhone) || 100));
     o.shop = Object.assign({}, d.shop, s.shop || {});
     o.shop.modalScaleDesk = Math.max(60, Math.min(160, Number(o.shop.modalScaleDesk) || 100));
+    o.shop.modalScaleTab = Math.max(60, Math.min(150, Number(o.shop.modalScaleTab) || 100));
     o.shop.modalScalePhone = Math.max(60, Math.min(140, Number(o.shop.modalScalePhone) || 100));
     if (!Array.isArray(o.shop.buttons)) o.shop.buttons = s.shop && Array.isArray(s.shop.buttons) ? s.shop.buttons : clone(d.shop.buttons);
     if (!Array.isArray(o.shop.items)) o.shop.items = clone(d.shop.items);
@@ -2263,11 +2271,18 @@
           title: pg.title || ('Page ' + (idx + 2)),
           intro: pg.intro || '',
           backLabel: pg.backLabel || 'Back',
+          showFooter: pg.showFooter !== false,
+          transitionDir: pg.transitionDir || 'down',
           font: pg.font || '',
+          fontHead: pg.fontHead || '',
+          fontBody: pg.fontBody || '',
+          maxWidth: Number(pg.maxWidth) > 0 ? Math.max(600, Math.min(1800, Number(pg.maxWidth))) : 0,
+          spacing: pg.spacing != null ? Math.max(0, Math.min(120, Number(pg.spacing))) : null,
           scale: pg.scale || 100,
           scaleTablet: pg.scaleTablet || 100,
           scalePhone: pg.scalePhone || 100,
           modalScaleDesk: Math.max(60, Math.min(160, Number(pg.modalScaleDesk) || 100)),
+          modalScaleTab: Math.max(60, Math.min(150, Number(pg.modalScaleTab) || 100)),
           modalScalePhone: Math.max(60, Math.min(140, Number(pg.modalScalePhone) || 100)),
           bg: pg.bg || '#0e0e0e',
           fg: pg.fg || '#d9d9d9',
@@ -4956,17 +4971,20 @@
     var pg = pageCfg || (S && S.shop) || DEFAULT.shop;
     var useOwn = !!(item && item.customModalScale);
     var dPct = clampModalScalePct(useOwn ? (item.modalScaleDesk || pg.modalScaleDesk || 100) : (pg.modalScaleDesk || 100), 60, 160);
+    var tPct = clampModalScalePct(useOwn ? (item.modalScaleTab || pg.modalScaleTab || 100) : (pg.modalScaleTab || 100), 60, 150);
     var pPct = clampModalScalePct(useOwn ? (item.modalScalePhone || pg.modalScalePhone || 100) : (pg.modalScalePhone || 100), 60, 140);
-    return { deskPct: dPct, phonePct: pPct, desk: dPct / 100, phone: pPct / 100 };
+    return { deskPct: dPct, tabPct: tPct, phonePct: pPct, desk: dPct / 100, tab: tPct / 100, phone: pPct / 100 };
   }
 
   function applyShopModalThemeAndScale(back, dlg, item, pageCfg) {
     if (!dlg) return;
     var sc = resolveShopModalScales(item, pageCfg);
     dlg.style.setProperty('--sm-scale-desk', String(sc.desk));
+    dlg.style.setProperty('--sm-scale-tab', String(sc.tab));
     dlg.style.setProperty('--sm-scale-mob', String(sc.phone));
     if (back) {
       back.style.setProperty('--sm-scale-desk', String(sc.desk));
+      back.style.setProperty('--sm-scale-tab', String(sc.tab));
       back.style.setProperty('--sm-scale-mob', String(sc.phone));
     }
     var mc = (item && item.modalColors && typeof item.modalColors === 'object') ? item.modalColors : {};
@@ -7457,6 +7475,21 @@
       btn.textContent = on ? 'Close preview' : 'Preview open project';
     });
   }
+  function activeWorkModalScale() {
+    var WP = (S && S.workPage) || DEFAULT.workPage;
+    var vw = window.innerWidth || 1280;
+    var isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var pct;
+    if (vw <= 760) pct = WP.modalScalePhone;
+    else if (vw <= 1080 || (vw <= 1220 && isCoarse)) pct = WP.modalScaleTablet;
+    else pct = WP.modalScaleDesk;
+    return clampModalScalePct(pct, 60, 160) / 100;
+  }
+  function syncOpenProjectModal() {
+    if (ptInst && ptInst.isOpen()) {
+      ptInst.settle(false);
+    }
+  }
   function ptApi() {
     if (!window.ProjectTransition) {
       if (!ptWarned) {
@@ -7471,6 +7504,7 @@
         duration: 460,
         getMotionStyle: function () { return normTransitionStyle(S.layout && S.layout.transitionStyle); },
         getPhoneAnim: function () { return normPhoneProjectAnim(S.layout && S.layout.phoneProjectAnim); },
+        getModalScale: activeWorkModalScale,
         /* lets 'Next' find the card for any project, however many there are */
         cardFor: function (n) { return document.querySelector('.project[data-pi="' + n + '"]'); },
         onAction: function (btn, _proj, ev) {
@@ -10222,14 +10256,33 @@
       S.fontFileName = '';
       if (S.layout.headFont === 'custom') S.layout.headFont = 'sans';
       if (S.layout.bodyFont === 'custom') S.layout.bodyFont = 'sans';
-      if (S.landing && S.landing.fonts && resolveLandingCaptionFontKey(S.landing.fonts.caption) === 'custom') {
-        S.landing.fonts.caption = 'Silkscreen';
+      if (S.layout.netFontHead === 'custom') S.layout.netFontHead = '';
+      if (S.layout.netFontBody === 'custom') S.layout.netFontBody = '';
+      if (S.landing) {
+        if (S.landing.fonts && resolveLandingCaptionFontKey(S.landing.fonts.caption) === 'custom') {
+          S.landing.fonts.caption = 'Silkscreen';
+        }
+        if (S.landing.cursorFont === 'custom') S.landing.cursorFont = 'editundo';
+        if (S.landing.fontMain1Head === 'custom') S.landing.fontMain1Head = '';
+        if (S.landing.fontMain1Body === 'custom') S.landing.fontMain1Body = '';
+        if (S.landing.fontHead === 'custom') S.landing.fontHead = '';
+        if (S.landing.fontBody === 'custom') S.landing.fontBody = '';
       }
-      if (S.landing && S.landing.cursorFont === 'custom') {
-        S.landing.cursorFont = 'editundo';
+      if (S.workPage) {
+        if (S.workPage.fontHead === 'custom') S.workPage.fontHead = '';
+        if (S.workPage.fontBody === 'custom') S.workPage.fontBody = '';
       }
-      if (S.shop && S.shop.font === 'custom') S.shop.font = '';
-      (S.customPages || []).forEach(function (pg) { if (pg && pg.font === 'custom') pg.font = ''; });
+      if (S.shop) {
+        if (S.shop.font === 'custom') S.shop.font = '';
+        if (S.shop.fontHead === 'custom') S.shop.fontHead = '';
+        if (S.shop.fontBody === 'custom') S.shop.fontBody = '';
+      }
+      (S.customPages || []).forEach(function (pg) {
+        if (!pg) return;
+        if (pg.font === 'custom') pg.font = '';
+        if (pg.fontHead === 'custom') pg.fontHead = '';
+        if (pg.fontBody === 'custom') pg.fontBody = '';
+      });
       chg();
       renderInspector();
     }) : null;
@@ -10253,20 +10306,127 @@
     var bodyKey = opts.bodyKey || 'fontBody';
     var headOpts = buildPageFontOptions(opts.headDefault || 'Global default');
     var bodyOpts = buildPageFontOptions(opts.bodyDefault || 'Global default');
-    section(body, opts.title || 'Page fonts');
+    if (opts.title !== false) section(body, opts.title || 'Page fonts');
     body.appendChild(fSelect('Main Font (headings, titles, buttons)', headOpts, obj[headKey] || '', function (v) {
       obj[headKey] = v;
       if (opts.onChange) opts.onChange('head', v);
+      applyLayout();
       chg();
       renderInspector();
     }));
     body.appendChild(fSelect('Secondary Font (body, subtitles, handles, meta)', bodyOpts, obj[bodyKey] || '', function (v) {
       obj[bodyKey] = v;
       if (opts.onChange) opts.onChange('body', v);
+      applyLayout();
       chg();
       renderInspector();
     }));
     body.appendChild(h('p', { class: 'note', text: opts.hint || 'Main Font controls all titles, headings, project/door names, and button labels on this page. Secondary Font controls body copy, descriptions, subtitles, handles, captions, and metadata.' }));
+  }
+
+  /* Single source of truth for per-page scale, preview popup scale, fonts, and custom font upload. */
+  function renderSizeAndFontSection(body, cfg) {
+    if (!cfg || !cfg.obj) return;
+    var obj = cfg.obj;
+    var dMin = cfg.minScale != null ? cfg.minScale : 50;
+    var dMax = cfg.maxScale != null ? cfg.maxScale : 200;
+    var tMin = cfg.minTabScale != null ? cfg.minTabScale : dMin;
+    var tMax = cfg.maxTabScale != null ? cfg.maxTabScale : dMax;
+    var pMin = cfg.minPhoneScale != null ? cfg.minPhoneScale : dMin;
+    var pMax = cfg.maxPhoneScale != null ? cfg.maxPhoneScale : 200;
+    var dKey = cfg.deskKey || 'scale';
+    var tKey = cfg.tabKey || 'scaleTablet';
+    var pKey = cfg.phoneKey || 'scalePhone';
+    var dDef = cfg.deskDefault != null ? cfg.deskDefault : 100;
+    var tDef = cfg.tabDefault != null ? cfg.tabDefault : 100;
+    var pDef = cfg.phoneDefault != null ? cfg.phoneDefault : 100;
+
+    section(body, 'SIZE & FONT');
+
+    body.appendChild(fRange('Scale (desktop)', dMin, dMax, 5, function () {
+      var raw = cfg.getDesk ? cfg.getDesk() : obj[dKey];
+      return clampNum(raw, dDef, dMin, dMax);
+    }, function (v) {
+      obj[dKey] = v;
+      applyLayout();
+    }, '%'));
+    body.appendChild(fRange('Scale (tablet)', tMin, tMax, 5, function () {
+      return clampNum(obj[tKey], tDef, tMin, tMax);
+    }, function (v) {
+      obj[tKey] = v;
+      applyLayout();
+    }, '%'));
+    body.appendChild(fRange('Scale (phone)', pMin, pMax, 5, function () {
+      return clampNum(obj[pKey], pDef, pMin, pMax);
+    }, function (v) {
+      obj[pKey] = v;
+      applyLayout();
+    }, '%'));
+    body.appendChild(h('div', { class: 'row' },
+      sb('Reset page scale', function () {
+        obj[dKey] = dDef;
+        obj[tKey] = tDef;
+        obj[pKey] = pDef;
+        applyLayout();
+        chg();
+        renderInspector();
+      })
+    ));
+
+    if (cfg.popup) {
+      var pop = cfg.popup;
+      var pdKey = pop.deskKey || 'modalScaleDesk';
+      var ptKey = pop.tabKey || 'modalScaleTab';
+      var ppKey = pop.phoneKey || 'modalScalePhone';
+      var syncPop = pop.onSync || function () {};
+      body.appendChild(fRange(pop.deskLabel || 'Popup scale (desktop)', 60, 160, 5, function () {
+        return clampModalScalePct(obj[pdKey], 60, 160);
+      }, function (v) {
+        obj[pdKey] = v;
+        syncPop();
+      }, '%'));
+      body.appendChild(fRange(pop.tabLabel || 'Popup scale (tablet)', 60, 150, 5, function () {
+        return clampModalScalePct(obj[ptKey], 60, 150);
+      }, function (v) {
+        obj[ptKey] = v;
+        syncPop();
+      }, '%'));
+      body.appendChild(fRange(pop.phoneLabel || 'Popup scale (phone)', 60, 140, 5, function () {
+        return clampModalScalePct(obj[ppKey], 60, 140);
+      }, function (v) {
+        obj[ppKey] = v;
+        syncPop();
+      }, '%'));
+      body.appendChild(h('div', { class: 'row' },
+        pop.previewBtn ? pop.previewBtn() : null,
+        sb('Reset popup scale', function () {
+          obj[pdKey] = 100;
+          obj[ptKey] = 100;
+          obj[ppKey] = 100;
+          syncPop();
+          chg();
+          renderInspector();
+        })
+      ));
+      if (pop.hint) body.appendChild(h('p', { class: 'note', text: pop.hint }));
+    }
+
+    if (cfg.extraLayout) cfg.extraLayout(body);
+
+    renderPageFontControls(body, obj, {
+      title: false,
+      headKey: cfg.headKey || 'fontHead',
+      bodyKey: cfg.bodyKey || 'fontBody',
+      headDefault: cfg.headDefault || 'Global default',
+      bodyDefault: cfg.bodyDefault || 'Global default',
+      hint: cfg.fontHint
+    });
+    renderCustomFontControls(body, {
+      hint: cfg.uploadHint || 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font in the pickers above.',
+      onUpload: cfg.onUploadFont || function () {
+        obj[cfg.headKey || 'fontHead'] = 'custom';
+      }
+    });
   }
   function appendMain1LayoutControls(container, getObj, opts) {
     opts = opts || {};
@@ -10533,63 +10693,56 @@
           }
         }
 
-        renderPageFontControls(body, pageCfg, {
-          title: 'Page fonts',
+        var hasShopPopup = isShop || normCustomPagePreset(pageCfg.layoutPreset) !== 'about';
+        var prevTarget = (pageCfg.items || [])[0];
+        renderSizeAndFontSection(body, {
+          obj: pageCfg,
+          minScale: 60,
+          maxScale: 200,
+          deskDefault: 100,
+          tabDefault: 100,
+          phoneDefault: 100,
+          getDesk: function () { return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100; },
           headKey: 'fontHead',
           bodyKey: 'fontBody',
           headDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default',
-          bodyDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default'
+          bodyDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default',
+          fontHint: 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, descriptions, handles, tags, and metadata.',
+          uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
+          onUploadFont: function () { pageCfg.fontHead = 'custom'; pageCfg.fontBody = 'custom'; },
+          popup: hasShopPopup ? {
+            deskKey: 'modalScaleDesk',
+            tabKey: 'modalScaleTab',
+            phoneKey: 'modalScalePhone',
+            deskLabel: 'Popup scale (desktop)',
+            tabLabel: 'Popup scale (tablet)',
+            phoneLabel: 'Popup scale (phone)',
+            onSync: syncOpenShopModal,
+            previewBtn: function () {
+              if (!prevTarget) return null;
+              return sb(shopModalEl && shopModalEl.isConnected ? 'Close preview' : 'Preview popup', function () {
+                if (shopModalEl && shopModalEl.isConnected) closeShopModal();
+                else {
+                  var tv = isShop ? 'shop' : pageCfg.id;
+                  if (window.__testlabsCurrentView && window.__testlabsCurrentView() !== tv && window.__testlabsGo) {
+                    window.__testlabsGo(tv);
+                  }
+                  openShopModal(prevTarget, pageCfg);
+                }
+                renderInspector();
+              }, 'primary');
+            },
+            hint: 'Scales the product preview popup separately on desktop, tablet, and phone.'
+          } : null,
+          extraLayout: function (box) {
+            box.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () {
+              return Number(pageCfg.maxWidth) || 0;
+            }, function (v) { pageCfg.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; applyLayout(); }, ' px'));
+            box.appendChild(fRange('Spacing / gap', 0, 96, 4, function () {
+              return pageCfg.spacing != null ? Number(pageCfg.spacing) : (isShop ? 24 : 40);
+            }, function (v) { pageCfg.spacing = v; applyLayout(); }, ' px'));
+          }
         });
-        renderCustomFontControls(body, {
-          hint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
-          onUpload: function () { pageCfg.fontHead = 'custom'; pageCfg.fontBody = 'custom'; }
-        });
-        section(body, 'Layout width, spacing & scale');
-        body.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () {
-          return Number(pageCfg.maxWidth) || 0;
-        }, function (v) { pageCfg.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; }, ' px'));
-        body.appendChild(fRange('Spacing / gap', 0, 96, 4, function () {
-          return pageCfg.spacing != null ? Number(pageCfg.spacing) : (isShop ? 24 : 40);
-        }, function (v) { pageCfg.spacing = v; }, ' px'));
-        body.appendChild(fRange('Scale (desktop)', 60, 200, 5, function () {
-          return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100;
-        }, function (v) { pageCfg.scale = v; }, '%'));
-        body.appendChild(fRange('Scale (tablet)', 60, 200, 5, function () {
-          return Number(pageCfg.scaleTablet) || 100;
-        }, function (v) { pageCfg.scaleTablet = v; }, '%'));
-        body.appendChild(fRange('Scale (phone)', 60, 200, 5, function () {
-          return Number(pageCfg.scalePhone) || 100;
-        }, function (v) { pageCfg.scalePhone = v; }, '%'));
-
-        section(body, 'Product preview window');
-        body.appendChild(fRange('Preview window scale (desktop)', 60, 160, 5, function () {
-          return Number(pageCfg.modalScaleDesk) || 100;
-        }, function (v) { pageCfg.modalScaleDesk = v; syncOpenShopModal(); }, '%'));
-        body.appendChild(fRange('Preview window scale (phone)', 60, 140, 5, function () {
-          return Number(pageCfg.modalScalePhone) || 100;
-        }, function (v) { pageCfg.modalScalePhone = v; syncOpenShopModal(); }, '%'));
-        var prevTarget = (pageCfg.items || [])[0];
-        body.appendChild(h('div', { class: 'row' },
-          prevTarget ? sb(shopModalEl && shopModalEl.isConnected ? 'Close preview' : 'Preview popup', function () {
-            if (shopModalEl && shopModalEl.isConnected) closeShopModal();
-            else {
-              var tv = isShop ? 'shop' : pageCfg.id;
-              if (window.__testlabsCurrentView && window.__testlabsCurrentView() !== tv && window.__testlabsGo) {
-                window.__testlabsGo(tv);
-              }
-              openShopModal(prevTarget, pageCfg);
-            }
-            renderInspector();
-          }, 'primary') : null,
-          sb('Reset popup scale', function () {
-            pageCfg.modalScaleDesk = 100;
-            pageCfg.modalScalePhone = 100;
-            chg();
-            syncOpenShopModal();
-            renderInspector();
-          })
-        ));
-        body.appendChild(h('p', { class: 'note', text: 'Scales the product popup window separately on desktop and phone screens.' }));
 
         section(body, 'Slide transition');
         var LD = S.landing || DEFAULT.landing;
@@ -10727,6 +10880,7 @@
           sit.customModalScale = v;
           if (v) {
             if (!sit.modalScaleDesk) sit.modalScaleDesk = Number(pageCfg.modalScaleDesk) || 100;
+            if (!sit.modalScaleTab) sit.modalScaleTab = Number(pageCfg.modalScaleTab) || 100;
             if (!sit.modalScalePhone) sit.modalScalePhone = Number(pageCfg.modalScalePhone) || 100;
           }
           chg();
@@ -10740,6 +10894,13 @@
           else pageCfg.modalScaleDesk = v;
           syncOpenShopModal();
         }, '%'));
+        body.appendChild(fRange('Window scale (tablet)', 60, 150, 5, function () {
+          return sit.customModalScale ? (Number(sit.modalScaleTab) || Number(pageCfg.modalScaleTab) || 100) : (Number(pageCfg.modalScaleTab) || 100);
+        }, function (v) {
+          if (sit.customModalScale) sit.modalScaleTab = v;
+          else pageCfg.modalScaleTab = v;
+          syncOpenShopModal();
+        }, '%'));
         body.appendChild(fRange('Window scale (phone)', 60, 140, 5, function () {
           return sit.customModalScale ? (Number(sit.modalScalePhone) || Number(pageCfg.modalScalePhone) || 100) : (Number(pageCfg.modalScalePhone) || 100);
         }, function (v) {
@@ -10750,9 +10911,11 @@
         body.appendChild(sb('Reset window scale to 100%', function () {
           if (sit.customModalScale) {
             sit.modalScaleDesk = 100;
+            sit.modalScaleTab = 100;
             sit.modalScalePhone = 100;
           } else {
             pageCfg.modalScaleDesk = 100;
+            pageCfg.modalScaleTab = 100;
             pageCfg.modalScalePhone = 100;
           }
           chg();
@@ -11428,19 +11591,21 @@
           body.appendChild(fText('Bottom underlined link', L1.showcase.aboutLinkLabel || '', function (v) { L1.showcase.aboutLinkLabel = v; chg(); }, { ph: 'ABOUT' }));
         } },
         { n: 'Style', f: function (body) {
-          section(body, 'Main 1 scale');
-          body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L1.scaleMain1, 100, 50, 200); }, function (v) { L1.scaleMain1 = v; }, '%'));
-          body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L1.scaleMain1Tablet, 100, 50, 200); }, function (v) { L1.scaleMain1Tablet = v; }, '%'));
-          body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L1.scaleMain1Phone, 100, 50, 200); }, function (v) { L1.scaleMain1Phone = v; }, '%'));
-          renderPageFontControls(body, L1, {
-            title: 'Main 1 fonts',
+          renderSizeAndFontSection(body, {
+            obj: L1,
+            minScale: 50,
+            maxScale: 200,
+            deskKey: 'scaleMain1',
+            tabKey: 'scaleMain1Tablet',
+            phoneKey: 'scaleMain1Phone',
+            deskDefault: 100,
+            tabDefault: 100,
+            phoneDefault: 100,
             headKey: 'fontMain1Head',
             bodyKey: 'fontMain1Body',
-            hint: 'Main Font controls the opening headline, reveal text, block headings, and Scroll cue button. Secondary Font controls block subtitles and captions.'
-          });
-          renderCustomFontControls(body, {
-            hint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 1.',
-            onUpload: function () { L1.fontMain1Head = 'custom'; }
+            fontHint: 'Main Font controls the opening headline, reveal text, block headings, and button labels. Secondary Font controls block subtitles and captions.',
+            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 1.',
+            onUploadFont: function () { L1.fontMain1Head = 'custom'; }
           });
           section(body, 'Colours');
           body.appendChild(fColor('Page', function () { return L1.colors.bg; }, function (v) { L1.colors.bg = v; }));
@@ -11509,15 +11674,21 @@
             body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & extra buttons centered with the ticker at the bottom.' }));
           } },
           { n: 'Style', f: function (body) {
-            section(body, 'Main 2 scale');
-            body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
-            body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
-            body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
-            renderPageFontControls(body, L, {
-              title: 'Main 2 fonts',
+            renderSizeAndFontSection(body, {
+              obj: L,
+              minScale: 50,
+              maxScale: 200,
+              deskKey: 'scale',
+              tabKey: 'scaleTablet',
+              phoneKey: 'scalePhone',
+              deskDefault: 100,
+              tabDefault: 100,
+              phoneDefault: 100,
               headKey: 'fontHead',
               bodyKey: 'fontBody',
-              hint: 'Main Font controls door titles (WORK, NETWORK, THE SHOP). Secondary Font controls door captions, status line, and ticker.'
+              fontHint: 'Main Font controls door titles and button labels (WORK, NETWORK, THE SHOP). Secondary Font controls door captions, status line, and ticker.',
+              uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
+              onUploadFont: function () { L.fontHead = 'custom'; }
             });
             section(body, 'Effects');
             body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return Math.round(clampNum(L.effects.hoverGrow, 1.3, 1, 3) * 100); }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
@@ -11586,11 +11757,22 @@
           });
         } },
         { n: 'Style', f: function (body) {
-          section(body, 'Main 2 scale');
-          body.appendChild(fRange('Scale (desktop)', 50, 200, 5, function () { return clampNum(L.scale, 100, 50, 200); }, function (v) { L.scale = v; }, '%'));
-          body.appendChild(fRange('Scale (tablet)', 50, 200, 5, function () { return clampNum(L.scaleTablet, 100, 50, 200); }, function (v) { L.scaleTablet = v; }, '%'));
-          body.appendChild(fRange('Scale (phone)', 50, 200, 5, function () { return clampNum(L.scalePhone, 100, 50, 200); }, function (v) { L.scalePhone = v; }, '%'));
-          renderPageFontControls(body, L, { title: 'Main 2 fonts', headKey: 'fontHead', bodyKey: 'fontBody' });
+          renderSizeAndFontSection(body, {
+            obj: L,
+            minScale: 50,
+            maxScale: 200,
+            deskKey: 'scale',
+            tabKey: 'scaleTablet',
+            phoneKey: 'scalePhone',
+            deskDefault: 100,
+            tabDefault: 100,
+            phoneDefault: 100,
+            headKey: 'fontHead',
+            bodyKey: 'fontBody',
+            fontHint: 'Main Font controls door titles and button labels. Secondary Font controls door captions, status line, and ticker.',
+            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
+            onUploadFont: function () { L.fontHead = 'custom'; }
+          });
           section(body, 'Hover highlight');
           body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
           body.appendChild(fRange('Strength', 0, 40, 1, function () { return clampNum(C.hoverStrength, 6, 0, 40); }, function (v) { C.hoverStrength = v; }, '%'));
@@ -11650,19 +11832,48 @@
           body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
         } },
         { n: 'Size', f: function (body) {
-          renderPageFontControls(body, WP, {
-            title: 'Work fonts',
+          renderSizeAndFontSection(body, {
+            obj: WP,
+            minScale: 60,
+            maxScale: 200,
+            deskDefault: 100,
+            tabDefault: 100,
+            phoneDefault: 100,
             headKey: 'fontHead',
             bodyKey: 'fontBody',
-            hint: 'Main Font controls Work title, project names, and button labels. Secondary Font controls intro copy, kicker, metadata, and footer.'
+            fontHint: 'Main Font controls Work title, project names, and button labels including Back. Secondary Font controls intro copy, kicker, metadata, and footer.',
+            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Work.',
+            onUploadFont: function () { WP.fontHead = 'custom'; },
+            popup: {
+              deskKey: 'modalScaleDesk',
+              tabKey: 'modalScaleTablet',
+              phoneKey: 'modalScalePhone',
+              deskLabel: 'Popup scale (desktop)',
+              tabLabel: 'Popup scale (tablet)',
+              phoneLabel: 'Popup scale (phone)',
+              onSync: syncOpenProjectModal,
+              previewBtn: function () {
+                var pItems = ensureProjects().items || [];
+                if (!pItems.length) return null;
+                var openNow = ptInst && ptInst.isOpen();
+                return sb(openNow ? 'Close preview' : 'Preview popup', function () {
+                  if (ptInst && ptInst.isOpen()) closeProject();
+                  else {
+                    if (window.__testlabsCurrentView && window.__testlabsCurrentView() !== 'work' && window.__testlabsGo) {
+                      window.__testlabsGo('work');
+                    }
+                    openProject(0);
+                  }
+                  renderInspector();
+                }, 'primary');
+              },
+              hint: 'Scales the project preview popup separately on desktop, tablet, and phone.'
+            },
+            extraLayout: function (box) {
+              box.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () { return Number(WP.maxWidth) || 0; }, function (v) { WP.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; applyLayout(); }, ' px'));
+              box.appendChild(fRange('Grid spacing', 0, 96, 4, function () { return WP.spacing != null ? Number(WP.spacing) : 28; }, function (v) { WP.spacing = v; applyLayout(); }, ' px'));
+            }
           });
-          section(body, 'Layout width, spacing & scale');
-          body.appendChild(fRange('Container width (0 = Default)', 0, 1680, 20, function () { return Number(WP.maxWidth) || 0; }, function (v) { WP.maxWidth = v > 0 ? Math.max(600, Math.min(1800, v)) : 0; }, ' px'));
-          body.appendChild(fRange('Grid spacing', 0, 96, 4, function () { return WP.spacing != null ? Number(WP.spacing) : 28; }, function (v) { WP.spacing = v; }, ' px'));
-          body.appendChild(fRange('Scale (desktop)', 60, 200, 5, function () { return Number(WP.scale) || 100; }, function (v) { WP.scale = v; }, '%'));
-          body.appendChild(fRange('Scale (tablet)', 60, 200, 5, function () { return Number(WP.scaleTablet) || 100; }, function (v) { WP.scaleTablet = v; }, '%'));
-          body.appendChild(fRange('Scale (phone)', 60, 200, 5, function () { return Number(WP.scalePhone) || 100; }, function (v) { WP.scalePhone = v; }, '%'));
-          body.appendChild(h('p', { class: 'note', text: 'Zooms the work screen separately on desktop, tablet, and phone.' }));
           section(body, 'Title wobble on hover');
           var WH2 = WP.hop;
           body.appendChild(fRange('Text lift', 0, 30, 1, function () { return WH2.amount; }, function (v) { WH2.amount = v; }, ' px'));
@@ -12501,25 +12712,30 @@
       S.show.banner = true; S.show.logo = false; S.show.name = false; S.show.bio = false;
       chg(); renderInspector();
     }));
-    section(body, 'Network size & scale');
-    body.appendChild(fSeg('Column width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide'], ['xl', 'Extra wide']], L.width, function (v) { L.width = v; chg(); }));
-    body.appendChild(fRange('Desktop Grid Card Height', 52, 220, 4, function () { return clampNum(L.netCardHeight, 96, 52, 220); }, function (v) { L.netCardHeight = v; }, ' px'));
-    body.appendChild(fRange('Scale (desktop)', 60, 250, 5, function () { return Number(L.scaleDesk) || 125; }, function (v) { L.scaleDesk = v; }, '%'));
-    body.appendChild(fRange('Scale (tablet)', 60, 250, 5, function () { return Number(L.scaleTablet) || 100; }, function (v) { L.scaleTablet = v; }, '%'));
-    body.appendChild(fRange('Scale (phone)', 60, 200, 5, function () { return Number(L.scalePhone) || 100; }, function (v) { L.scalePhone = v; }, '%'));
-    body.appendChild(sb('Reset Network scale', function () {
-      L.scaleDesk = 125;
-      L.scaleTablet = 100;
-      L.scalePhone = 100;
-      chg();
-      renderInspector();
-    }));
-    renderPageFontControls(body, L, {
-      title: 'Network fonts',
+    renderSizeAndFontSection(body, {
+      obj: L,
+      minScale: 60,
+      maxScale: 250,
+      minTabScale: 60,
+      maxTabScale: 250,
+      minPhoneScale: 60,
+      maxPhoneScale: 200,
+      deskKey: 'scaleDesk',
+      tabKey: 'scaleTablet',
+      phoneKey: 'scalePhone',
+      deskDefault: 125,
+      tabDefault: 100,
+      phoneDefault: 100,
       headKey: 'netFontHead',
       bodyKey: 'netFontBody',
       bodyDefault: 'Montserrat (default)',
-      hint: 'Main Font controls link titles (X, Behance, WhatsApp), Work with us button, and drawer headings. Secondary Font controls handles, descriptions, and metadata.'
+      fontHint: 'Main Font controls link titles (X, Behance, WhatsApp), Work with us button, Back button, and drawer headings. Secondary Font controls handles, descriptions, and metadata.',
+      uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Network.',
+      onUploadFont: function () { L.netFontHead = 'custom'; },
+      extraLayout: function (box) {
+        box.appendChild(fSeg('Column width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide'], ['xl', 'Extra wide']], L.width, function (v) { L.width = v; applyLayout(); chg(); }));
+        box.appendChild(fRange('Desktop Grid Card Height', 52, 220, 4, function () { return clampNum(L.netCardHeight, 96, 52, 220); }, function (v) { L.netCardHeight = v; applyLayout(); }, ' px'));
+      }
     });
     section(body, 'Shadow');
     body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return clampNum(L.shadowPx, 10, 0, 24); }, function (v) { L.shadowPx = v; }, ' px'));

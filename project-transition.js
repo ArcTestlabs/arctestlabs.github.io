@@ -260,30 +260,33 @@
     var sh = isMob ? 6 : 12;
     var aspect = params.aspect || 0;
     var bw = params.borderWidth != null ? params.borderWidth : 4;
+    var sc = Math.max(0.6, Math.min(1.6, Number(params.scale) || 1));
     var isShortLandscape = isLandscapeSplitViewport(vw, vh);
-    var maxSplitW = isShortLandscape
+    var baseMaxW = isShortLandscape
       ? Math.max(320, Math.min(860, vw - 24 - sh))
       : Math.max(560, Math.min(840, vw - 48 - sh));
-    var splitH = isShortLandscape
+    var baseH = isShortLandscape
       ? Math.max(220, Math.min(440, vh - 20 - sh))
       : Math.max(360, Math.min(600, vh - 48 - sh));
+    var maxSplitW = Math.max(isShortLandscape ? 260 : 340, Math.min(vw - (isShortLandscape ? 24 : 48) - sh, Math.round(baseMaxW * sc)));
+    var splitH = Math.max(isShortLandscape ? 200 : 240, Math.min(vh - (isShortLandscape ? 20 : 48) - sh, Math.round(baseH * sc)));
     var mediaColW;
     if (aspect > 0) {
       var maxMediaW = Math.round(maxSplitW * 0.52);
-      mediaColW = Math.min(maxMediaW, Math.max(160, Math.round((splitH - bw) * aspect)));
+      mediaColW = Math.min(maxMediaW, Math.max(140, Math.round((splitH - bw) * aspect)));
       var exactH = Math.round(mediaColW / aspect) + bw;
       if (exactH < splitH) {
-        var minPanelH = isShortLandscape ? 250 : 360;
+        var minPanelH = Math.round((isShortLandscape ? 250 : 360) * Math.min(sc, 1));
         if (exactH >= minPanelH) splitH = exactH;
-        else mediaColW = Math.min(maxMediaW, Math.max(160, Math.round((splitH - bw) * aspect)));
+        else mediaColW = Math.min(maxMediaW, Math.max(140, Math.round((splitH - bw) * aspect)));
       }
     } else {
       mediaColW = Math.round(maxSplitW * 0.48);
     }
-    var minTextPaneW = isShortLandscape ? 240 : 340;
+    var minTextPaneW = Math.round((isShortLandscape ? 240 : 340) * Math.min(sc, 1.05));
     var splitW = Math.min(maxSplitW, Math.max(mediaColW + minTextPaneW, maxSplitW));
     if (!isShortLandscape && aspect > 0) {
-      splitW = Math.min(maxSplitW, mediaColW + 390);
+      splitW = Math.min(maxSplitW, mediaColW + Math.round(390 * Math.min(sc, 1.15)));
     }
     return {
       left: Math.round((params.offsetLeft || 0) + (vw - splitW - sh) / 2),
@@ -297,16 +300,20 @@
     };
   }
 
-  function computeFinalWidth(vw, maxWidth) {
+  function computeFinalWidth(vw, maxWidth, scale) {
     var isMob = vw <= 760;
     var m = vw < 560 ? 10 : 24;
     var sh = isMob ? 6 : 12;
-    return Math.max(200, Math.min(maxWidth || 720, vw - m * 2 - sh));
+    var capW = Math.max(200, vw - m * 2 - sh);
+    var base = Math.max(200, Math.min(maxWidth || 720, capW));
+    var sc = Math.max(0.6, Math.min(1.6, Number(scale) || 1));
+    if (Math.abs(sc - 1) < 0.001) return base;
+    return Math.max(200, Math.min(capW, Math.round(base * sc)));
   }
 
-  function computeBodyMaxWidth(vw, maxWidth, borderWidth) {
+  function computeBodyMaxWidth(vw, maxWidth, borderWidth, scale) {
     var bw = borderWidth != null ? borderWidth : 4;
-    return Math.max(180, computeFinalWidth(vw, maxWidth) - bw);
+    return Math.max(180, computeFinalWidth(vw, maxWidth, scale) - bw);
   }
 
   function parseAspectCss(val) {
@@ -329,14 +336,15 @@
     var vw = params.vw;
     var vh = params.vh;
     if (isLandscapeSplitViewport(vw, vh)) return natH;
+    var sc = Math.max(0.6, Math.min(1.6, Number(params.scale) || 1));
     var isMob = vw <= 760;
     var m = vw < 560 ? 10 : 24;
     var sh = isMob ? 6 : 12;
     var maxH = Math.max(160, vh - m * 2 - sh);
-    var ratioCap = Math.round(vh * (isMob ? 0.52 : 0.56));
+    var ratioCap = Math.round(vh * (isMob ? 0.52 : 0.56) * sc);
     var reserveBody = params.reserveBody != null ? params.reserveBody : (isMob ? 190 : 230);
     var roomCap = maxH - reserveBody;
-    var cap = Math.max(180, Math.min(ratioCap, Math.max(180, roomCap)));
+    var cap = Math.max(160, Math.min(ratioCap, Math.max(160, roomCap)));
     return Math.min(natH, cap);
   }
 
@@ -345,6 +353,7 @@
     var vh = params.vh;
     var aspect = params.aspect || 0;
     var maxWidth = params.maxWidth || 720;
+    var sc = Math.max(0.6, Math.min(1.6, Number(params.scale) || 1));
     var isMob = vw <= 760;
     var m = vw < 560 ? 10 : 24;
     var sh = isMob ? 6 : 12;
@@ -353,10 +362,10 @@
     var bodyH = params.bodyHeight != null ? params.bodyHeight : (isMob ? 185 : 195);
 
     if (shouldSplitLayout({ vw: vw, vh: vh, aspect: aspect, bodyHeight: bodyH, borderWidth: bw, borderHeight: bh })) {
-      return computeSplitBoxGeometry({ vw: vw, vh: vh, aspect: aspect, borderWidth: bw }).width;
+      return computeSplitBoxGeometry({ vw: vw, vh: vh, aspect: aspect, borderWidth: bw, scale: sc }).width;
     }
 
-    var baseW = computeFinalWidth(vw, maxWidth);
+    var baseW = computeFinalWidth(vw, maxWidth, sc);
     var availW = Math.max(200, vw - m * 2 - sh);
     var maxH = Math.max(160, vh - m * 2 - sh);
     if (!(aspect > 0)) return baseW;
@@ -364,13 +373,17 @@
     var availImgH = Math.max(160, maxH - bodyH - bh);
     var fitW = Math.round(availImgH * aspect + bw);
 
-    if (aspect > 1.02 && availW > baseW) {
+    if (aspect > 1.02 && availW > baseW && Math.abs(sc - 1) < 0.001) {
       var baseImgH = Math.max(160, baseW - bw);
       var targetImgH = Math.min(baseImgH, availImgH);
       return Math.round(Math.max(baseW, Math.min(availW, targetImgH * aspect + bw)));
     }
+    if (aspect > 1.02 && sc > 1 && availW > baseW) {
+      var scaledImgH = Math.min(Math.max(160, baseW - bw), availImgH);
+      return Math.round(Math.max(baseW, Math.min(availW, scaledImgH * aspect + bw)));
+    }
 
-    var minStackedW = isMob ? Math.min(availW, 220) : Math.min(baseW, 410);
+    var minStackedW = isMob ? Math.min(availW, 200) : Math.min(baseW, Math.round(410 * Math.min(sc, 1)));
     return Math.max(minStackedW, Math.min(baseW, fitW));
   }
 
@@ -383,7 +396,7 @@
       return computeSplitBoxGeometry(params);
     }
     var m = vw < 560 ? 10 : 24;
-    var w = computeFinalWidth(vw, params.maxWidth);
+    var w = computeFinalWidth(vw, params.maxWidth, params.scale);
     var maxH = Math.max(160, vh - m * 2 - sh);
     var naturalH = Math.ceil(params.naturalHeight || 0);
     var h = Math.min(naturalH, maxH);
@@ -494,11 +507,26 @@
       onAction: opts.onAction || null,
       getMotionStyle: typeof opts.getMotionStyle === 'function' ? opts.getMotionStyle : null,
       getPhoneAnim: typeof opts.getPhoneAnim === 'function' ? opts.getPhoneAnim : null,
+      getModalScale: typeof opts.getModalScale === 'function' ? opts.getModalScale : null,
       motionStyle: opts.motionStyle || 'apple',
       phoneAnim: opts.phoneAnim || 'scale',
       maxWidth: opts.maxWidth || 720,
       duration: opts.duration || EASE_MS
     };
+
+    function currentModalScale() {
+      var raw = cfg.getModalScale ? Number(cfg.getModalScale()) : 1;
+      if (!isFinite(raw) || raw <= 0) return 1;
+      return Math.max(0.6, Math.min(1.6, raw));
+    }
+
+    function applyModalScaleVars() {
+      var sc = currentModalScale();
+      var fs = Math.max(0.8, Math.min(1.25, sc));
+      pv.style.setProperty('--pv-scale', String(sc));
+      pv.style.setProperty('--pv-scale-fs', String(fs));
+      return sc;
+    }
 
     var projects = [];
     var cur = null;
@@ -592,7 +620,7 @@
       var offsetLeft = 0;
       var offsetTop = 0;
       var docEl = document.documentElement;
-      if (docEl && docEl.classList && docEl.classList.contains('editing')) {
+      if (docEl && docEl.classList && docEl.classList.contains('editing') && !docEl.classList.contains('editor-float')) {
         offsetTop = 56;
         vh = Math.max(220, vh - 56);
         if (vw >= 900) {
@@ -602,6 +630,9 @@
           var inspH = inspEl ? (inspEl.offsetHeight || 320) : 320;
           vh = Math.max(220, vh - inspH);
         }
+      } else if (docEl && docEl.classList && docEl.classList.contains('editing')) {
+        offsetTop = 56;
+        vh = Math.max(220, vh - 56);
       }
       return { vw: vw, vh: vh, offsetLeft: offsetLeft, offsetTop: offsetTop };
     }
@@ -957,6 +988,7 @@
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
       var splitMode = splitOpt != null ? !!splitOpt : pv.classList.contains('is-split');
+      var modalSc = applyModalScaleVars();
       if (splitMode) {
         var splitGeom = computeBoxGeometry({
           vw: vp.vw,
@@ -967,6 +999,7 @@
           naturalHeight: 0,
           aspect: aspect,
           borderWidth: bw,
+          scale: modalSc,
           split: true
         });
         splitGeom.slideH = 0;
@@ -1004,6 +1037,7 @@
         offsetTop: vp.offsetTop,
         maxWidth: w || cfg.maxWidth,
         naturalHeight: natural,
+        scale: 1,
         split: false
       });
       geom.slideH = slideH;
@@ -1047,24 +1081,26 @@
 
     function syncBodyMaxWidth(vp, splitOpt) {
       var box = vp || viewportBox();
+      var modalSc = applyModalScaleVars();
       if (splitOpt) {
         pv.style.setProperty('--pt-body-max', '100%');
         return 0;
       }
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
-      var bodyMax = computeBodyMaxWidth(box.vw, cfg.maxWidth, bw);
+      var bodyMax = computeBodyMaxWidth(box.vw, cfg.maxWidth, bw, modalSc);
       pv.style.setProperty('--pt-body-max', bodyMax + 'px');
       return bodyMax;
     }
 
     function layoutConfigForSlide(sl, vp) {
+      var modalSc = applyModalScaleVars();
       var aspect = slideAspectRatio(sl);
       var pvCs = typeof getComputedStyle === 'function' ? getComputedStyle(pv) : null;
       var imgCs = typeof getComputedStyle === 'function' ? getComputedStyle(imgBox) : null;
       var bw = (parseFloat(pvCs && pvCs.borderLeftWidth) || 2) + (parseFloat(pvCs && pvCs.borderRightWidth) || 2);
       var bhBorder = (parseFloat(pvCs && pvCs.borderTopWidth) || 2) + (parseFloat(pvCs && pvCs.borderBottomWidth) || 2) + (parseFloat(imgCs && imgCs.borderBottomWidth) || 2);
-      var baseW = computeFinalWidth(vp.vw, cfg.maxWidth);
+      var baseW = computeFinalWidth(vp.vw, cfg.maxWidth, modalSc);
       var probeW = vp.vw <= 760 ? baseW : Math.min(baseW, 500);
       var bodyH = measureBodyHeightAtWidth(probeW);
       var splitMode = shouldSplitLayout({
@@ -1080,7 +1116,8 @@
           vw: vp.vw,
           vh: vp.vh,
           aspect: aspect,
-          borderWidth: bw
+          borderWidth: bw,
+          scale: modalSc
         });
         return { split: true, width: sg.width, mediaColW: sg.mediaColW, aspect: aspect };
       }
@@ -1088,6 +1125,7 @@
         vw: vp.vw,
         vh: vp.vh,
         maxWidth: cfg.maxWidth,
+        scale: modalSc,
         aspect: aspect,
         borderWidth: bw,
         borderHeight: bhBorder,
@@ -1098,6 +1136,7 @@
         vw: vp.vw,
         vh: vp.vh,
         maxWidth: cfg.maxWidth,
+        scale: modalSc,
         aspect: aspect,
         borderWidth: bw,
         borderHeight: bhBorder,
@@ -1112,7 +1151,7 @@
         borderHeight: bhBorder
       });
       if (splitAfter) {
-        var sg2 = computeSplitBoxGeometry({ vw: vp.vw, vh: vp.vh, aspect: aspect, borderWidth: bw });
+        var sg2 = computeSplitBoxGeometry({ vw: vp.vw, vh: vp.vh, aspect: aspect, borderWidth: bw, scale: modalSc });
         return { split: true, width: sg2.width, mediaColW: sg2.mediaColW, aspect: aspect };
       }
       return { split: false, width: w, mediaColW: 0, aspect: aspect };
@@ -1127,6 +1166,7 @@
       if (!sl) return null;
 
       settleCalls += 1;
+      var modalSc = applyModalScaleVars();
       var vp = viewportBox();
       var lc = layoutConfigForSlide(sl, vp);
       var splitMode = lc.split;
@@ -1154,7 +1194,7 @@
       var rawSlideH = splitMode ? 0 : slideNaturalHeight(sl, w);
       var slideH = splitMode ? 0 : rawSlideH;
       if (!splitMode && !(lc.aspect > 0) && rawSlideH > 0) {
-        slideH = computeConstrainedSlideHeight({ naturalHeight: rawSlideH, vw: vp.vw, vh: vp.vh });
+        slideH = computeConstrainedSlideHeight({ naturalHeight: rawSlideH, vw: vp.vw, vh: vp.vh, scale: modalSc });
       }
       var to = measureSettledBox(w, slideH, splitMode);
       var splitContain = false;
