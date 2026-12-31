@@ -2876,6 +2876,9 @@
     if (type === 'media') {
       return { id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image', src: '', alt: '', caption: '', tiltDeg: 0, tape: false, hoverPreset: 'straighten-3', maxWidth: 920, boxPos: 'center', controls: false };
     }
+    if (type === 'stamp') {
+      return { id: 'ab-' + uid(), type: 'stamp', visible: true, heading: '', src: '', alt: 'Brand Stamp', sizePx: 200, circle: true, bordered: true, shadow: true, tiltDeg: 0, offsetX: 0, offsetY: 0, boxPos: 'center', maxWidth: 0 };
+    }
     return { id: 'ab-' + uid(), type: 'text', visible: true, text: 'Write your story here.', maxWidth: 0, boxPos: 'left', textAlign: 'left' };
   }
   function defaultCustomLayoutData(preset) {
@@ -2943,6 +2946,15 @@
             maxWidth: 820, boxPos: 'center', controls: false
           });
         }
+        if (raw.slot2StampImage) {
+          migrated.push({
+            id: 'ab-' + uid(), type: 'stamp', visible: true,
+            heading: typeof raw.slot2Heading === 'string' ? raw.slot2Heading : (typeof raw.slot2StampHeading === 'string' ? raw.slot2StampHeading : ''),
+            src: raw.slot2StampImage, alt: 'Brand Stamp',
+            sizePx: 200, circle: true, bordered: true, shadow: true,
+            tiltDeg: 0, offsetX: 0, offsetY: 0, boxPos: 'center', maxWidth: 0
+          });
+        }
         if (raw.slot3Enabled && raw.slot3Image) {
           migrated.push({
             id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image',
@@ -2958,9 +2970,9 @@
           var ab = out.blocks[abi];
           if (!ab || typeof ab !== 'object') { out.blocks.splice(abi, 1); continue; }
           ab.id = ab.id || ('ab-' + uid());
-          ab.type = (ab.type === 'heading' || ab.type === 'text' || ab.type === 'button' || ab.type === 'media') ? ab.type : 'text';
+          ab.type = (ab.type === 'heading' || ab.type === 'text' || ab.type === 'button' || ab.type === 'media' || ab.type === 'stamp') ? ab.type : 'text';
           ab.visible = ab.visible !== false;
-          ab.boxPos = normAlign3(ab.boxPos, ab.type === 'media' ? 'center' : 'left');
+          ab.boxPos = normAlign3(ab.boxPos, (ab.type === 'media' || ab.type === 'stamp') ? 'center' : 'left');
           ab.textAlign = normAlign3(ab.textAlign, 'left');
           var amw = Number(ab.maxWidth);
           ab.maxWidth = (isFinite(amw) && amw > 0) ? Math.max(200, Math.min(1800, Math.round(amw))) : 0;
@@ -2973,6 +2985,17 @@
             ab.tape = !!ab.tape;
             ab.hoverPreset = VALID_CARD_HOVER_PRESETS[ab.hoverPreset] ? ab.hoverPreset : 'straighten-3';
             ab.controls = !!ab.controls;
+          } else if (ab.type === 'stamp') {
+            ab.heading = typeof ab.heading === 'string' ? ab.heading : '';
+            ab.src = typeof ab.src === 'string' ? ab.src : '';
+            ab.alt = typeof ab.alt === 'string' ? ab.alt : 'Brand Stamp';
+            ab.sizePx = Math.round(clampNum(ab.sizePx, 200, 60, 520));
+            ab.circle = ab.circle !== false;
+            ab.bordered = ab.bordered !== false;
+            ab.shadow = ab.shadow !== false;
+            ab.tiltDeg = (typeof ab.tiltDeg === 'number' && isFinite(ab.tiltDeg)) ? Math.max(-35, Math.min(35, ab.tiltDeg)) : 0;
+            ab.offsetX = Math.round(clampNum(ab.offsetX, 0, -400, 400));
+            ab.offsetY = Math.round(clampNum(ab.offsetY, 0, -300, 300));
           } else if (ab.type === 'button') {
             ab.label = typeof ab.label === 'string' ? ab.label : 'Button';
             ab.action = ab.action || 'link';
@@ -2981,6 +3004,16 @@
           } else {
             ab.text = typeof ab.text === 'string' ? ab.text : '';
           }
+        }
+        var hasStampBlk = out.blocks.some(function (b) { return b && b.type === 'stamp'; });
+        if (!hasStampBlk && raw.slot2StampImage) {
+          out.blocks.push({
+            id: 'ab-' + uid(), type: 'stamp', visible: true,
+            heading: typeof raw.slot2Heading === 'string' ? raw.slot2Heading : (typeof raw.slot2StampHeading === 'string' ? raw.slot2StampHeading : ''),
+            src: raw.slot2StampImage, alt: 'Brand Stamp',
+            sizePx: 200, circle: true, bordered: true, shadow: true,
+            tiltDeg: 0, offsetX: 0, offsetY: 0, boxPos: 'center', maxWidth: 0
+          });
         }
       }
     } else if (preset === 'split') {
@@ -3019,7 +3052,10 @@
       return hasItem || !!(pg.intro && pg.intro.trim());
     }
     var d = pg.layoutData || {};
-    if (p === 'about') return !!(d.slot1Image || d.slot2StampImage || d.slot3Image || (d.bodyText && d.bodyText.trim()));
+    if (p === 'about') {
+      if (Array.isArray(d.blocks) && d.blocks.some(function (b) { return b && (b.src || (b.text && b.text.trim()) || (b.heading && b.heading.trim())); })) return true;
+      return !!(d.slot1Image || d.slot2StampImage || d.slot3Image || (d.bodyText && d.bodyText.trim()));
+    }
     if (p === 'split') return !!(d.image || (d.bodyText && d.bodyText.trim()) || (d.headline && d.headline.trim()));
     if (p === 'gallery') return Array.isArray(d.blocks) && d.blocks.some(function (b) { return b && (b.image || (b.caption && b.caption.trim())); });
     return false;
@@ -3092,6 +3128,19 @@
       } else {
         ok = !!hbListCheck[sel.i];
         if (ok) sel.id = hbListCheck[sel.i].id;
+      }
+    }
+    else if (sel.t === 'aboutBlock') {
+      var pgAb = findCustomPage(sel.pageId);
+      var abListCheck = (pgAb && pgAb.layoutData && Array.isArray(pgAb.layoutData.blocks)) ? pgAb.layoutData.blocks : [];
+      if (!pgAb) { ok = false; }
+      else if (sel.id) {
+        var abIdxCheck = findAboutBlockIndex(pgAb, sel.id);
+        ok = abIdxCheck >= 0;
+        if (ok) sel.i = abIdxCheck;
+      } else {
+        ok = !!abListCheck[sel.i];
+        if (ok) sel.id = abListCheck[sel.i].id;
       }
     }
     else if (sel.t === 'shopBtn') ok = !!(S.shop && S.shop.buttons && S.shop.buttons[sel.i]);
@@ -3495,12 +3544,12 @@
   /* ---------- selection ---------- */
   function isSel(t, i, pageId, extra) {
     if (!sel || sel.t !== t) return false;
+    if (pageId && sel.pageId !== pageId) return false;
     if (extra && extra.id && sel.id) return sel.id === extra.id;
     if (t === 'screenMain1' && extra && extra.part) {
       return (sel.part || '') === extra.part;
     }
     if (sel.i !== (i || 0)) return false;
-    if (pageId && sel.pageId !== pageId) return false;
     return true;
   }
   function previewLinkAction(title, rawUrl, newTab, emptyNote) {
@@ -3743,6 +3792,103 @@
     renderInspector();
     restoreHomeScrollTop(top);
   }
+  function saveSubViewScrollTop(pageId) {
+    var v = pageId ? document.getElementById('view-' + pageId) : null;
+    var sc = v ? (v.querySelector(':scope > .view-scroll') || v) : null;
+    return sc ? sc.scrollTop : 0;
+  }
+  function restoreSubViewScrollTop(pageId, top) {
+    var v = pageId ? document.getElementById('view-' + pageId) : null;
+    var sc = v ? (v.querySelector(':scope > .view-scroll') || v) : null;
+    if (sc && isFinite(top)) sc.scrollTop = top;
+  }
+  function ensureAboutBlocks(pg) {
+    if (!pg) return [];
+    if (!pg.layoutData || typeof pg.layoutData !== 'object') pg.layoutData = defaultCustomLayoutData('about');
+    if (!Array.isArray(pg.layoutData.blocks)) pg.layoutData.blocks = defaultCustomLayoutData('about').blocks;
+    return pg.layoutData.blocks;
+  }
+  function findAboutBlockIndex(pg, id) {
+    var arr = ensureAboutBlocks(pg);
+    for (var k = 0; k < arr.length; k++) {
+      if (arr[k] && arr[k].id === id) return k;
+    }
+    return -1;
+  }
+  function findAboutBlock(pg, id) {
+    var idx = findAboutBlockIndex(pg, id);
+    return idx >= 0 ? ensureAboutBlocks(pg)[idx] : null;
+  }
+  function aboutBlockLabel(blk) {
+    if (!blk) return 'Block';
+    if (blk.type === 'heading') return 'Heading';
+    if (blk.type === 'button') return 'Button';
+    if (blk.type === 'media') return blk.mediaKind === 'video' ? 'Video' : 'Image';
+    if (blk.type === 'stamp') return 'Brand Stamp';
+    return 'Text';
+  }
+  function duplicateAboutBlock(pageId, idOrIdx) {
+    var pg = findCustomPage(pageId);
+    if (!pg) return -1;
+    var arr = ensureAboutBlocks(pg);
+    var idx = typeof idOrIdx === 'string' ? findAboutBlockIndex(pg, idOrIdx) : Number(idOrIdx);
+    if (idx < 0 || idx >= arr.length) return -1;
+    var copy = clone(arr[idx]);
+    copy.id = 'ab-' + uid();
+    arr.splice(idx + 1, 0, copy);
+    sel = { t: 'aboutBlock', pageId: pageId, i: idx + 1, id: copy.id };
+    var top = saveSubViewScrollTop(pageId);
+    changed();
+    render();
+    renderInspector();
+    restoreSubViewScrollTop(pageId, top);
+    return idx + 1;
+  }
+  function moveAboutBlock(pageId, idOrIdx, delta) {
+    var pg = findCustomPage(pageId);
+    if (!pg) return;
+    var arr = ensureAboutBlocks(pg);
+    var idx = typeof idOrIdx === 'string' ? findAboutBlockIndex(pg, idOrIdx) : Number(idOrIdx);
+    var j = idx + delta;
+    if (idx < 0 || j < 0 || j >= arr.length) return;
+    var tmp = arr[idx]; arr[idx] = arr[j]; arr[j] = tmp;
+    if (sel && sel.t === 'aboutBlock' && sel.pageId === pageId) {
+      sel.i = j;
+      sel.id = tmp.id;
+    }
+    var top = saveSubViewScrollTop(pageId);
+    changed();
+    render();
+    renderInspector();
+    restoreSubViewScrollTop(pageId, top);
+  }
+  function deleteAboutBlock(pageId, idOrIdx) {
+    var pg = findCustomPage(pageId);
+    if (!pg) return;
+    var arr = ensureAboutBlocks(pg);
+    var idx = typeof idOrIdx === 'string' ? findAboutBlockIndex(pg, idOrIdx) : Number(idOrIdx);
+    if (idx < 0) return;
+    arr.splice(idx, 1);
+    sel = { t: 'customPage', i: 0, pageId: pageId };
+    var top = saveSubViewScrollTop(pageId);
+    changed();
+    render();
+    renderInspector();
+    restoreSubViewScrollTop(pageId, top);
+  }
+  function toggleAboutBlockVisible(pageId, idOrIdx) {
+    var pg = findCustomPage(pageId);
+    if (!pg) return;
+    var arr = ensureAboutBlocks(pg);
+    var idx = typeof idOrIdx === 'string' ? findAboutBlockIndex(pg, idOrIdx) : Number(idOrIdx);
+    if (idx < 0) return;
+    arr[idx].visible = !(arr[idx].visible !== false);
+    var top = saveSubViewScrollTop(pageId);
+    changed();
+    render();
+    renderInspector();
+    restoreSubViewScrollTop(pageId, top);
+  }
   function readEditableText(el) {
     if (!el) return '';
     var txt = el.innerText;
@@ -3786,11 +3932,13 @@
       if (f.onPaste) f.el.removeEventListener('paste', f.onPaste);
       if (f.onClick) f.el.removeEventListener('click', f.onClick);
     });
-    var top = saveHomeScrollTop();
+    var isAb = st.t === 'aboutBlock' && st.extra && st.extra.pageId;
+    var top = isAb ? saveSubViewScrollTop(st.extra.pageId) : saveHomeScrollTop();
     if (!cancel) changed();
     render();
     renderInspector();
-    restoreHomeScrollTop(top);
+    if (isAb) restoreSubViewScrollTop(st.extra.pageId, top);
+    else restoreHomeScrollTop(top);
   }
   function buildInlineFieldsFor(t, i, extra, blkWrap) {
     var fields = [];
@@ -3900,6 +4048,62 @@
           set: function (v) { btnObj.label = v.replace(/\n/g, ' '); }
         });
       }
+    } else if (t === 'aboutBlock') {
+      var abPageId = (extra && extra.pageId) || (sel && sel.pageId);
+      var abPg = findCustomPage(abPageId);
+      var abId = (extra && extra.id) || (sel && sel.id);
+      var ab = abPg ? (abId ? findAboutBlock(abPg, abId) : ensureAboutBlocks(abPg)[i]) : null;
+      if (!ab) return [];
+      if (ab.type === 'heading') {
+        var ahEl = blkWrap.querySelector('.cp-block-heading');
+        if (ahEl) fields.push({
+          el: ahEl,
+          multiline: true,
+          syncKey: 'ab-text-' + ab.id,
+          get: function () { return ab.text || ''; },
+          set: function (v) { ab.text = v; }
+        });
+      } else if (ab.type === 'text') {
+        var atEl = blkWrap.querySelector('.cp-block-text');
+        if (atEl) fields.push({
+          el: atEl,
+          multiline: true,
+          syncKey: 'ab-text-' + ab.id,
+          get: function () { return ab.text || ''; },
+          set: function (v) { ab.text = v; }
+        });
+      } else if (ab.type === 'button') {
+        var abtnEl = blkWrap.querySelector('.cp-block-btn');
+        if (abtnEl) fields.push({
+          el: abtnEl,
+          multiline: false,
+          syncKey: 'ab-label-' + ab.id,
+          get: function () { return ab.label || ''; },
+          set: function (v) { ab.label = v.replace(/\n/g, ' '); }
+        });
+      } else if (ab.type === 'media') {
+        var amCap = blkWrap.querySelector('.cp-media-cap');
+        if (amCap) fields.push({
+          el: amCap,
+          multiline: false,
+          syncKey: 'ab-cap-' + ab.id,
+          get: function () { return ab.caption || ''; },
+          set: function (v) { ab.caption = v.replace(/\n/g, ' '); }
+        });
+      } else if (ab.type === 'stamp') {
+        var asHead = blkWrap.querySelector('.cp-stamp-heading');
+        if (!asHead) {
+          var sBox = blkWrap.querySelector('.cp-stamp-block');
+          if (sBox) { asHead = h('h3', { class: 'cp-stamp-heading' }); sBox.insertBefore(asHead, sBox.firstChild); }
+        }
+        if (asHead) fields.push({
+          el: asHead,
+          multiline: false,
+          syncKey: 'ab-stamp-head-' + ab.id,
+          get: function () { return ab.heading || ''; },
+          set: function (v) { ab.heading = v.replace(/\n/g, ' '); }
+        });
+      }
     }
     return fields;
   }
@@ -3910,6 +4114,14 @@
       var hb = hbId ? findHomeBlock(S.landing, hbId) : ensureHomeBlocks(S.landing)[i];
       if (!hb) return false;
       if (hb.type === 'media') return !!hb.caption;
+      return true;
+    }
+    if (t === 'aboutBlock') {
+      var abPg = findCustomPage((extra && extra.pageId) || (sel && sel.pageId));
+      var abId = (extra && extra.id) || (sel && sel.id);
+      var ab = abPg ? (abId ? findAboutBlock(abPg, abId) : ensureAboutBlocks(abPg)[i]) : null;
+      if (!ab) return false;
+      if (ab.type === 'media') return !!ab.caption;
       return true;
     }
     if (t === 'landCore' || t === 'landBtn') return true;
@@ -4047,6 +4259,25 @@
       hbBtns.push(b('trash', 'Delete', function () { deleteHomeBlock(hb ? hb.id : hbIdx); }));
       return appendAll(h('div', { class: 'blkbar' }), hbBtns);
     }
+    if (t === 'aboutBlock') {
+      var abPgId = pageId || (extra && extra.pageId) || (sel && sel.pageId);
+      var abPg = findCustomPage(abPgId);
+      var abArr = ensureAboutBlocks(abPg);
+      var abId = (extra && extra.id) || (sel && sel.id);
+      var abIdx = abId ? findAboutBlockIndex(abPg, abId) : i;
+      var ab = abArr[abIdx];
+      var abBtns = [];
+      if (ab && canInlineEdit(t, abIdx, { pageId: abPgId, id: ab.id })) {
+        abBtns.push(b('pencil', 'Edit text', function () { startInlineEdit(t, abIdx, { pageId: abPgId, id: ab.id }, blkWrap); }, false, 'bb-edit', 'Edit'));
+      }
+      var abVis = ab ? ab.visible !== false : true;
+      abBtns.push(b(abVis ? 'eye' : 'eyeOff', abVis ? 'Hide block' : 'Show block', function () { toggleAboutBlockVisible(abPgId, ab ? ab.id : abIdx); }));
+      abBtns.push(b('up', 'Move up', function () { moveAboutBlock(abPgId, ab ? ab.id : abIdx, -1); }, abIdx <= 0));
+      abBtns.push(b('down', 'Move down', function () { moveAboutBlock(abPgId, ab ? ab.id : abIdx, 1); }, abIdx >= abArr.length - 1));
+      abBtns.push(b('copy', 'Duplicate', function () { duplicateAboutBlock(abPgId, ab ? ab.id : abIdx); }));
+      abBtns.push(b('trash', 'Delete', function () { deleteAboutBlock(abPgId, ab ? ab.id : abIdx); }));
+      return appendAll(h('div', { class: 'blkbar' }), abBtns);
+    }
     var fixedOnly = (t === 'landCore' || t === 'cta');
     var pg = pageId ? findCustomPage(pageId) : null;
     var arr = fixedOnly ? []
@@ -4082,7 +4313,7 @@
     var on = isSel(t, i, pageId, extra);
     var w = h('div', { class: 'blk t-' + t + (fit ? ' fit' : '') + (on ? ' sel' : ''), 'data-label': label });
     w.appendChild(el);
-    if (on && (t === 'btn' || t === 'workBtn' || t === 'landBtn' || t === 'landCore' || t === 'shopBtn' || t === 'shopItem' || t === 'pageBtn' || t === 'pageItem' || t === 'card' || t === 'project' || t === 'cta' || t === 'homeBlock' || (t === 'screenMain1' && extra && (extra.part === 'hero' || extra.part === 'cue')))) {
+    if (on && (t === 'btn' || t === 'workBtn' || t === 'landBtn' || t === 'landCore' || t === 'shopBtn' || t === 'shopItem' || t === 'pageBtn' || t === 'pageItem' || t === 'card' || t === 'project' || t === 'cta' || t === 'homeBlock' || t === 'aboutBlock' || (t === 'screenMain1' && extra && (extra.part === 'hero' || extra.part === 'cue')))) {
       w.appendChild(blockBar(t, i, pageId, extra, w));
     }
     w.addEventListener('click', function (e) {
@@ -4098,7 +4329,8 @@
     sel = t ? Object.assign({ t: t, i: i || 0 }, extra || {}) : null;
     if (t === 'card') slideIdx = i || 0;
     var keepHomeScroll = (t === 'homeBlock' || (t === 'screenMain1' && extra && (extra.part === 'hero' || extra.part === 'cue')));
-    var prevScroll = keepHomeScroll ? saveHomeScrollTop() : 0;
+    var keepSubScroll = (t === 'aboutBlock' && extra && extra.pageId) ? extra.pageId : '';
+    var prevScroll = keepHomeScroll ? saveHomeScrollTop() : (keepSubScroll ? saveSubViewScrollTop(keepSubScroll) : 0);
     /* bring the panel you are editing to the front, so the in-place
        "+ Add button" of that screen is actually on screen */
     if (editing && window.__testlabsGo) {
@@ -4114,6 +4346,7 @@
         }
       }
       else if (t === 'screenShop' || t === 'shopBtn' || t === 'shopItem') window.__testlabsGo('shop');
+      else if (t === 'aboutBlock' && extra && extra.pageId) window.__testlabsGo(extra.pageId);
       else if (t === 'floatingItem') {
         var fiListSel = ensureFloatingItems();
         var fiTarget = (extra && extra.id) ? findFloatingItem(extra.id) : fiListSel[i || 0];
@@ -4130,7 +4363,8 @@
     render();
     renderInspector();
     if (keepHomeScroll) restoreHomeScrollTop(prevScroll);
-    if (sel && !keepHomeScroll) requestAnimationFrame(reveal);
+    else if (keepSubScroll) restoreSubViewScrollTop(keepSubScroll, prevScroll);
+    if (sel && !keepHomeScroll && !keepSubScroll) requestAnimationFrame(reveal);
   }
   /* The page scrolls inside its own panel, so use the active view container. */
   function scrollBox() {
@@ -6729,16 +6963,47 @@
               );
               if (abCard) inner.appendChild(abCard);
             }
+          } else if (blk.type === 'stamp') {
+            var stBlock = h('div', { class: 'cp-stamp-block' });
+            stBlock.style.setProperty('--stamp-ox', (Number(blk.offsetX) || 0) + 'px');
+            stBlock.style.setProperty('--stamp-oy', (Number(blk.offsetY) || 0) + 'px');
+            stBlock.style.setProperty('--stamp-rot', (Number(blk.tiltDeg) || 0) + 'deg');
+            if (blk.heading) {
+              stBlock.appendChild(h('h3', { class: 'cp-stamp-heading', text: blk.heading }));
+            }
+            if (blk.src) {
+              var stFrame = h('div', {
+                class: 'cp-stamp-frame has-img'
+                  + (blk.circle === false ? ' is-square' : '')
+                  + (blk.bordered === false ? ' is-borderless' : '')
+                  + (blk.shadow === false ? ' is-flat' : '')
+              });
+              stFrame.style.setProperty('--stamp-w', Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px');
+              var stImg = imgEl(blk.src, { defer: shouldDeferViewMedia(subViewKeyPreset), priority: 'high' });
+              stImg.alt = blk.alt || blk.heading || 'Brand Stamp';
+              stFrame.appendChild(stImg);
+              stBlock.appendChild(stFrame);
+            } else if (editing) {
+              var stEmpty = h('div', {
+                class: 'cp-stamp-empty' + (blk.circle === false ? ' is-square' : ''),
+                text: 'Upload Brand Stamp'
+              });
+              stEmpty.style.width = Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px';
+              stEmpty.style.height = Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px';
+              if (blk.circle === false) stEmpty.style.borderRadius = '0';
+              stBlock.appendChild(stEmpty);
+            }
+            inner.appendChild(stBlock);
           }
           blkEl.appendChild(inner);
-          blocksHost.appendChild(blkEl);
+          blocksHost.appendChild(wrap('aboutBlock', bi, aboutBlockLabel(blk), blkEl, false, { pageId: pageCfg.id, id: blk.id }));
         });
         aboutWrap.appendChild(blocksHost);
         if (ld.showFileIndex === true) {
           var aboutIndexEl = buildNetworkIndex(shouldDeferViewMedia(subViewKeyPreset), resolvePageFileIndex(pageCfg));
-          if (aboutIndexEl) aboutWrap.appendChild(aboutIndexEl);
+          if (aboutIndexEl) aboutWrap.appendChild(wrap(screenType, 0, 'File index', aboutIndexEl, false, extraSel));
         }
-        presetHost.appendChild(wrap(screenType, 0, 'About Editorial', aboutWrap, false, extraSel));
+        presetHost.appendChild(aboutWrap);
       } else if (presetKind === 'split') {
         var splitCard = buildPresetMediaCard(
           ld.image,
@@ -8687,6 +8952,7 @@
       showTape: src.showTape !== false,
       border1px: src.border1px !== false,
       hardShadow: src.hardShadow !== false,
+      isCircle: src.isCircle === true,
       visible: src.visible !== false
     };
   }
@@ -8710,6 +8976,7 @@
     raw.showTape = norm.showTape;
     raw.border1px = norm.border1px;
     raw.hardShadow = norm.hardShadow;
+    raw.isCircle = norm.isCircle;
     raw.visible = norm.visible;
     return raw;
   }
@@ -8819,6 +9086,8 @@
       card.classList.toggle('is-bordered', it.border1px !== false);
       card.classList.toggle('is-shadowed', it.hardShadow !== false);
       card.classList.toggle('has-tape', it.showTape !== false);
+      card.classList.toggle('has-img', !!it.src);
+      card.classList.toggle('is-circle', it.isCircle === true);
       card.classList.toggle('is-preview-hover', editing && fpPreviewId === it.id);
       card.setAttribute('aria-label', it.alt || 'Floating artifact');
 
@@ -9093,6 +9362,8 @@
             + (it.border1px ? ' is-bordered' : '')
             + (it.hardShadow ? ' is-shadowed' : '')
             + (it.showTape ? ' has-tape' : '')
+            + (it.src ? ' has-img' : '')
+            + (it.isCircle === true ? ' is-circle' : '')
             + (editing && fpPreviewId === itemId ? ' is-preview-hover' : ''),
           'data-hover-preset': it.hoverPreset || 'straighten-3',
           tabindex: it.hoverPreset === 'none' && !editing ? '-1' : '0',
@@ -9399,6 +9670,14 @@
           var live = getLive();
           if (!live) return;
           live.showTape = !!v;
+          syncFloatingDomEl(itemId);
+          changed();
+          pushHist();
+        }));
+        body.appendChild(fSwitch('Circular frame', cur.isCircle === true, function (v) {
+          var live = getLive();
+          if (!live) return;
+          live.isCircle = !!v;
           syncFloatingDomEl(itemId);
           changed();
           pushHist();
@@ -10231,6 +10510,7 @@
     project: 'Project',
     floatingItem: 'Floating Item',
     homeBlock: 'Intro block',
+    aboutBlock: 'About block',
     overall: 'Everything shared',
     workBtn: 'Button'
   };
@@ -10587,66 +10867,77 @@
             var ld = normalizeCustomLayoutData(curPreset, pageCfg.layoutData);
             pageCfg.layoutData = ld;
             if (curPreset === 'about') {
-              section(body, 'About blocks');
               if (!Array.isArray(ld.blocks)) ld.blocks = defaultCustomLayoutData('about').blocks;
+              var stampIdx = -1;
+              for (var si = 0; si < ld.blocks.length; si++) {
+                if (ld.blocks[si] && ld.blocks[si].type === 'stamp') { stampIdx = si; break; }
+              }
+              section(body, 'Brand Stamp');
+              var stampQuick = h('div', { class: 'ab-stamp-quick' });
+              if (stampIdx >= 0) {
+                var stBlk = ld.blocks[stampIdx];
+                stampQuick.appendChild(fSwitch('Show Brand Stamp', stBlk.visible !== false, function (v) {
+                  toggleAboutBlockVisible(pageCfg.id, stBlk.id);
+                }));
+                stampQuick.appendChild(fPicture('about-stamp-' + stBlk.id, function () { return stBlk.src || ''; }, function (p) {
+                  stBlk.src = p; chg(); renderInspector();
+                }, 'Transparent PNGs keep their clear background. Uncropped at natural ratio.'));
+                stampQuick.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+                  sb('Select & position stamp', function () {
+                    select('aboutBlock', stampIdx, { pageId: pageCfg.id, id: stBlk.id });
+                  }, 'primary'),
+                  sb('Remove stamp', function () {
+                    deleteAboutBlock(pageCfg.id, stBlk.id);
+                  }, '', 'trash')
+                ));
+              } else {
+                stampQuick.appendChild(h('p', { class: 'note', text: 'Add your Brand Stamp image to display and freely reposition it on the About page.' }));
+                stampQuick.appendChild(sb('+ Add Brand Stamp', function () {
+                  var newStamp = defaultAboutBlock('stamp');
+                  ld.blocks.push(newStamp);
+                  changed();
+                  select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: newStamp.id });
+                }, 'primary'));
+              }
+              body.appendChild(stampQuick);
+
+              section(body, 'About blocks (' + ld.blocks.length + ')');
               body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-bottom:8px' },
-                sb('+ Add Text', function () { ld.blocks.push(defaultAboutBlock('text')); chg(); renderInspector(); }, 'primary'),
-                sb('+ Add Heading', function () { ld.blocks.push(defaultAboutBlock('heading')); chg(); renderInspector(); }),
-                sb('+ Add Button', function () { ld.blocks.push(defaultAboutBlock('button')); chg(); renderInspector(); }),
-                sb('+ Add Image / Video', function () { ld.blocks.push(defaultAboutBlock('media')); chg(); renderInspector(); })
+                sb('+ Add Text', function () { var nb = defaultAboutBlock('text'); ld.blocks.push(nb); changed(); select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: nb.id }); }, 'primary'),
+                sb('+ Add Heading', function () { var nb = defaultAboutBlock('heading'); ld.blocks.push(nb); changed(); select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: nb.id }); }),
+                sb('+ Add Button', function () { var nb = defaultAboutBlock('button'); ld.blocks.push(nb); changed(); select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: nb.id }); }),
+                sb('+ Add Image / Video', function () { var nb = defaultAboutBlock('media'); ld.blocks.push(nb); changed(); select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: nb.id }); }),
+                sb('+ Add Stamp', function () { var nb = defaultAboutBlock('stamp'); ld.blocks.push(nb); changed(); select('aboutBlock', ld.blocks.length - 1, { pageId: pageCfg.id, id: nb.id }); })
               ));
               if (!ld.blocks.length) {
-                body.appendChild(h('p', { class: 'note', text: 'No blocks yet. Add text, headings, buttons, or media above.' }));
+                body.appendChild(h('p', { class: 'note', text: 'No blocks yet. Add text, headings, buttons, media, or a Brand Stamp above.' }));
               }
               ld.blocks.forEach(function (blk, bi) {
                 if (!blk) return;
-                var cardEl = h('div', { class: 'hb-ed-card' });
-                var pretty = blk.type === 'heading' ? 'Heading' : (blk.type === 'button' ? 'Button' : (blk.type === 'media' ? 'Image / Video' : 'Text'));
-                cardEl.appendChild(h('div', { class: 'erow', style: 'border:0;padding:0 0 6px' },
+                var abId = blk.id;
+                var isAbSel = !!(sel && sel.t === 'aboutBlock' && sel.pageId === pageCfg.id && sel.id === abId);
+                var cardEl = h('div', { class: 'hb-ed-card' + (isAbSel ? ' is-selected' : '') });
+                var pretty = aboutBlockLabel(blk);
+                var snippet = blk.type === 'button' ? (blk.label || 'Button')
+                  : (blk.type === 'media' ? (blk.caption || (blk.src ? 'Media uploaded' : 'No file yet'))
+                  : (blk.type === 'stamp' ? (blk.heading || (blk.src ? 'Stamp uploaded' : 'Upload stamp'))
+                  : String(blk.text || '').replace(/\s+/g, ' ').trim().slice(0, 38)));
+                var subLine = (blk.visible !== false ? 'Visible' : 'Hidden') + (snippet ? (' · ' + snippet) : '');
+                cardEl.appendChild(h('div', { class: 'erow' },
                   h('div', { class: 'erow-info' },
                     h('strong', { text: (bi + 1) + '. ' + pretty }),
-                    h('small', { text: blk.visible !== false ? 'Visible' : 'Hidden' })
+                    h('small', { text: subLine })
                   ),
-                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Toggle visibility', onclick: function () { blk.visible = !(blk.visible !== false); chg(); renderInspector(); } }, icon('eye', 15)),
-                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { if (bi > 0) { var t = ld.blocks[bi - 1]; ld.blocks[bi - 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } } }, icon('up', 15)),
-                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { if (bi < ld.blocks.length - 1) { var t = ld.blocks[bi + 1]; ld.blocks[bi + 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } } }, icon('down', 15)),
-                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', onclick: function () { ld.blocks.splice(bi, 1); chg(); renderInspector(); } }, icon('trash', 15))
+                  h('button', { class: 'sbtn', type: 'button', text: 'Select', onclick: function () { select('aboutBlock', bi, { pageId: pageCfg.id, id: abId }); } }),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': blk.visible !== false ? 'Hide block' : 'Show block', title: blk.visible !== false ? 'Hide' : 'Show', onclick: function () { toggleAboutBlockVisible(pageCfg.id, abId); } }, icon(blk.visible !== false ? 'eye' : 'eyeOff', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', title: 'Move up', onclick: function () { moveAboutBlock(pageCfg.id, abId, -1); } }, icon('up', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', title: 'Move down', onclick: function () { moveAboutBlock(pageCfg.id, abId, 1); } }, icon('down', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Duplicate block', title: 'Duplicate', onclick: function () { duplicateAboutBlock(pageCfg.id, abId); } }, icon('copy', 15)),
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', title: 'Delete', onclick: function () { deleteAboutBlock(pageCfg.id, abId); } }, icon('trash', 15))
                 ));
-                if (blk.type === 'heading') {
-                  cardEl.appendChild(fText('Heading text', blk.text || '', function (v) { blk.text = v; chg(); }, { ph: 'Heading' }));
-                } else if (blk.type === 'text') {
-                  cardEl.appendChild(fArea('Text copy', blk.text || '', function (v) { blk.text = v; chg(); }, 4));
-                } else if (blk.type === 'button') {
-                  cardEl.appendChild(fText('Button label', blk.label || '', function (v) { blk.label = v; chg(); }, { ph: 'Get in touch' }));
-                  cardEl.appendChild(fSelect('Action', [
-                    ['link', 'External link / email'],
-                    ['work', 'Open Work'],
-                    ['network', 'Open Network'],
-                    ['shop', 'Open The Shop'],
-                    ['choose', 'Open Main']
-                  ], blk.action || 'link', function (v) { blk.action = v; chg(); renderInspector(); }));
-                  if ((blk.action || 'link') === 'link') {
-                    cardEl.appendChild(fText('URL or mailto:', blk.url || '', function (v) { blk.url = v; chg(); }, { url: true, ph: 'https://...' }));
-                    cardEl.appendChild(fSeg('Open in', [['newtab', 'New tab'], ['same', 'Same tab']], blk.openTarget || 'newtab', function (v) { blk.openTarget = v; chg(); }));
-                  }
-                } else if (blk.type === 'media') {
-                  cardEl.appendChild(fSeg('Type', [['image', 'Image'], ['video', 'Video']], blk.mediaKind || 'image', function (v) { blk.mediaKind = v === 'video' ? 'video' : 'image'; chg(); renderInspector(); }));
-                  if (blk.mediaKind === 'video') {
-                    cardEl.appendChild(fText('Video URL (mp4/webm)', blk.src || '', function (v) { blk.src = v; chg(); }, { ph: 'assets/clip.mp4 or https://...' }));
-                    cardEl.appendChild(fSwitch('Show video controls', blk.controls === true, function (v) { blk.controls = !!v; chg(); }));
-                  } else {
-                    cardEl.appendChild(fPicture('about-blk-' + bi, function () { return blk.src || ''; }, function (p) { blk.src = p; chg(); }, 'Shown uncropped at natural aspect ratio.'));
-                    cardEl.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { return typeof blk.tiltDeg === 'number' ? blk.tiltDeg : 0; }, function (v) { blk.tiltDeg = v; chg(); }, 'deg'));
-                    cardEl.appendChild(fSwitch('Show masking tape strip', blk.tape === true, function (v) { blk.tape = !!v; chg(); }));
-                    cardEl.appendChild(fSelect('Hover preset', cpHoverOpts, blk.hoverPreset || 'straighten-3', function (v) { blk.hoverPreset = v; chg(); }));
-                  }
-                  cardEl.appendChild(fText('Caption (optional)', blk.caption || '', function (v) { blk.caption = v; chg(); }));
-                }
-                cardEl.appendChild(fRange('Max width (0 = Auto / Full)', 0, 1600, 20, function () { return Number(blk.maxWidth) || 0; }, function (v) { blk.maxWidth = v > 0 ? Math.max(200, Math.min(1600, v)) : 0; }, ' px'));
-                cardEl.appendChild(fSeg('Position', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.boxPos, blk.type === 'media' ? 'center' : 'left'), function (v) { blk.boxPos = v; chg(); }));
-                if (blk.type === 'heading' || blk.type === 'text') {
-                  cardEl.appendChild(fSeg('Text align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.textAlign, 'left'), function (v) { blk.textAlign = v; chg(); }));
-                }
+                var cardBody = h('div', { class: 'hb-ed-body' });
+                renderAboutBlockFields(cardBody, pageCfg, abId, cpHoverOpts, false);
+                cardEl.appendChild(cardBody);
                 body.appendChild(cardEl);
               });
               body.appendChild(fSwitch('Show optional file index', ld.showFileIndex === true, function (v) { ld.showFileIndex = !!v; chg(); renderInspector(); }));
@@ -10672,17 +10963,21 @@
               if (!Array.isArray(ld.blocks)) ld.blocks = [];
               ld.blocks.forEach(function (blk, bi) {
                 if (!blk) return;
-                section(body, 'Block ' + (bi + 1));
-                body.appendChild(fPicture('gallery-' + bi, function () { return blk.image || ''; }, function (p) { blk.image = p; chg(); }));
-                body.appendChild(fText('Caption', blk.caption || '', function (v) { blk.caption = v; chg(); }));
-                if (ld.tiltEnabled !== false) {
-                  body.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { return typeof blk.tiltDeg === 'number' ? blk.tiltDeg : (bi % 2 === 0 ? -1.5 : 1.5); }, function (v) { blk.tiltDeg = v; chg(); }, 'deg'));
-                }
-                body.appendChild(h('div', { class: 'row' },
-                  bi > 0 ? sb('Up', function () { var t = ld.blocks[bi - 1]; ld.blocks[bi - 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); }) : null,
-                  bi < ld.blocks.length - 1 ? sb('Down', function () { var t = ld.blocks[bi + 1]; ld.blocks[bi + 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); }) : null,
-                  sb('Delete', function () { ld.blocks.splice(bi, 1); chg(); renderInspector(); }, '', 'trash')
+                var gCard = h('div', { class: 'hb-ed-card' });
+                gCard.appendChild(h('div', { class: 'erow' },
+                  h('div', { class: 'erow-info' }, h('strong', { text: 'Block ' + (bi + 1) })),
+                  bi > 0 ? h('button', { class: 'ib', type: 'button', 'aria-label': 'Move up', onclick: function () { var t = ld.blocks[bi - 1]; ld.blocks[bi - 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } }, icon('up', 15)) : null,
+                  bi < ld.blocks.length - 1 ? h('button', { class: 'ib', type: 'button', 'aria-label': 'Move down', onclick: function () { var t = ld.blocks[bi + 1]; ld.blocks[bi + 1] = ld.blocks[bi]; ld.blocks[bi] = t; chg(); renderInspector(); } }, icon('down', 15)) : null,
+                  h('button', { class: 'ib', type: 'button', 'aria-label': 'Delete block', onclick: function () { ld.blocks.splice(bi, 1); chg(); renderInspector(); } }, icon('trash', 15))
                 ));
+                var gBody = h('div', { class: 'hb-ed-body' });
+                gBody.appendChild(fPicture('gallery-' + bi, function () { return blk.image || ''; }, function (p) { blk.image = p; chg(); }));
+                gBody.appendChild(fText('Caption', blk.caption || '', function (v) { blk.caption = v; chg(); }));
+                if (ld.tiltEnabled !== false) {
+                  gBody.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { return typeof blk.tiltDeg === 'number' ? blk.tiltDeg : (bi % 2 === 0 ? -1.5 : 1.5); }, function (v) { blk.tiltDeg = v; chg(); }, 'deg'));
+                }
+                gCard.appendChild(gBody);
+                body.appendChild(gCard);
               });
               body.appendChild(sb('+ Add gallery block', function () {
                 ld.blocks.push({ id: uid(), image: '', caption: 'Frame ' + ('0' + (ld.blocks.length + 1)).slice(-2) + ' caption', tiltDeg: ld.blocks.length % 2 === 0 ? -1.5 : 1.5 });
@@ -10693,6 +10988,40 @@
           }
         }
 
+        section(body, 'Slide transition');
+        var LD = S.landing || DEFAULT.landing;
+        var linkedBtns = (LD.buttons || []).filter(function (b) {
+          if (!b) return false;
+          return isShop ? b.action === 'shop' : (b.action === 'page' && b.pageId === pageCfg.id);
+        });
+        var curDir = (linkedBtns[0] && (linkedBtns[0].dir || linkedBtns[0].anim)) || pageCfg.transitionDir || (isShop ? 'up' : 'down');
+        body.appendChild(fSelect('Transition direction', [
+          ['up', 'Up (page above Home)'],
+          ['down', 'Down (page below Home)'],
+          ['left', 'Left (page left of Home)'],
+          ['right', 'Right (page right of Home)']
+        ], curDir, function (v) {
+          pageCfg.transitionDir = v;
+          linkedBtns.forEach(function (b) { b.dir = v; b.anim = v; });
+          chg();
+          renderInspector();
+        }));
+        body.appendChild(h('p', { class: 'note', text: 'Sets where this page enters from and where Home slides when opening it.' }));
+
+        if (!isShop) {
+          section(body, 'Page actions');
+          body.appendChild(sb('Delete this page', function () {
+            S.customPages = (S.customPages || []).filter(function (pg) { return pg && pg.id !== pageCfg.id; });
+            if (Array.isArray(LD.buttons)) {
+              LD.buttons = LD.buttons.filter(function (b) { return !(b && b.action === 'page' && b.pageId === pageCfg.id); });
+            }
+            changed();
+            select('screenChoose', 0);
+            if (window.__testlabsGo) window.__testlabsGo('choose');
+          }, '', 'trash'));
+        }
+      } },
+      { n: 'Size & Font', f: function (body) {
         var hasShopPopup = isShop || normCustomPagePreset(pageCfg.layoutPreset) !== 'about';
         var prevTarget = (pageCfg.items || [])[0];
         renderSizeAndFontSection(body, {
@@ -10743,39 +11072,6 @@
             }, function (v) { pageCfg.spacing = v; applyLayout(); }, ' px'));
           }
         });
-
-        section(body, 'Slide transition');
-        var LD = S.landing || DEFAULT.landing;
-        var linkedBtns = (LD.buttons || []).filter(function (b) {
-          if (!b) return false;
-          return isShop ? b.action === 'shop' : (b.action === 'page' && b.pageId === pageCfg.id);
-        });
-        var curDir = (linkedBtns[0] && (linkedBtns[0].dir || linkedBtns[0].anim)) || pageCfg.transitionDir || (isShop ? 'up' : 'down');
-        body.appendChild(fSelect('Transition direction', [
-          ['up', 'Up (page above Home)'],
-          ['down', 'Down (page below Home)'],
-          ['left', 'Left (page left of Home)'],
-          ['right', 'Right (page right of Home)']
-        ], curDir, function (v) {
-          pageCfg.transitionDir = v;
-          linkedBtns.forEach(function (b) { b.dir = v; b.anim = v; });
-          chg();
-          renderInspector();
-        }));
-        body.appendChild(h('p', { class: 'note', text: 'Sets where this page enters from and where Home slides when opening it.' }));
-
-        if (!isShop) {
-          section(body, 'Page actions');
-          body.appendChild(sb('Delete this page', function () {
-            S.customPages = (S.customPages || []).filter(function (pg) { return pg && pg.id !== pageCfg.id; });
-            if (Array.isArray(LD.buttons)) {
-              LD.buttons = LD.buttons.filter(function (b) { return !(b && b.action === 'page' && b.pageId === pageCfg.id); });
-            }
-            changed();
-            select('screenChoose', 0);
-            if (window.__testlabsGo) window.__testlabsGo('choose');
-          }, '', 'trash'));
-        }
       } },
       { n: 'Cards', f: function (body) {
         section(body, 'Cards / Products');
@@ -11291,7 +11587,45 @@
         sb('All Main 1 settings', function () { select('screenMain1', 0); })
       ));
     } }];
-    if (t === 'page') return [{ n: 'Layout', f: tabPageLayout }];
+    if (t === 'aboutBlock') return [{ n: 'Block', f: function (body) {
+      var abPg = findCustomPage(sel && sel.pageId);
+      if (!abPg) return;
+      var abList = ensureAboutBlocks(abPg);
+      var abInit = (sel && sel.id) ? findAboutBlock(abPg, sel.id) : abList[i];
+      if (!abInit) return;
+      var abId = abInit.id;
+      if (sel && sel.t === 'aboutBlock') {
+        sel.id = abId;
+        sel.i = findAboutBlockIndex(abPg, abId);
+      }
+      var abHoverOpts = [
+        ['straighten-3', 'Straighten + 3deg'],
+        ['zoom-in', 'Zoom in'],
+        ['lift', 'Lift'],
+        ['tilt-3d', 'Tilt 3D'],
+        ['press-reset', 'Press reset'],
+        ['none', 'None']
+      ];
+      section(body, aboutBlockLabel(abInit));
+      var cardBox = h('div', { class: 'hb-ed-card is-selected' });
+      cardBox.appendChild(fSwitch('Show on page', abInit.visible !== false, function () {
+        toggleAboutBlockVisible(abPg.id, abId);
+      }));
+      renderAboutBlockFields(cardBox, abPg, abId, abHoverOpts, true);
+      body.appendChild(cardBox);
+      section(body, 'Order & actions');
+      body.appendChild(h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        sb('Duplicate', function () { duplicateAboutBlock(abPg.id, abId); }, '', 'copy'),
+        sb('Move up', function () { moveAboutBlock(abPg.id, abId, -1); }),
+        sb('Move down', function () { moveAboutBlock(abPg.id, abId, 1); }),
+        sb('Delete', function () { deleteAboutBlock(abPg.id, abId); }, '', 'trash'),
+        sb('Back to ' + (abPg.title || 'About'), function () { select('customPage', 0, { pageId: abPg.id }); })
+      ));
+    } }];
+    if (t === 'page') return [
+      { n: 'Content', f: tabNetworkContent },
+      { n: 'Size & Font', f: tabNetworkSizeAndFont }
+    ];
     if (t === 'banner') return [{ n: 'Banner', f: function (body) {
       section(body, 'Picture');
       body.appendChild(fPicture('banner', function () { return S.banner; }, function (p) { S.banner = p; },
@@ -11453,7 +11787,7 @@
     if (t === 'screenMain1' || t === 'screenChoose') {
       var L1 = S.landing;
       return [
-        { n: 'Intro', f: function (body) {
+        { n: 'Content', f: function (body) {
           section(body, 'Top bar');
           body.appendChild(fText('Brand', L1.brand, function (v) { L1.brand = v; chg(); }, { ph: 'Testlabs' }));
           body.appendChild(fText('Status line', L1.status, function (v) { L1.status = v; chg(); }, { ph: 'Open for work' }));
@@ -11590,7 +11924,7 @@
           body.appendChild(fText('Bottom line text', L1.showcase.aboutPrefix != null ? L1.showcase.aboutPrefix : 'LIKE IT? SEE THE ', function (v) { L1.showcase.aboutPrefix = v; chg(); }, { ph: 'LIKE IT? SEE THE ' }));
           body.appendChild(fText('Bottom underlined link', L1.showcase.aboutLinkLabel || '', function (v) { L1.showcase.aboutLinkLabel = v; chg(); }, { ph: 'ABOUT' }));
         } },
-        { n: 'Style', f: function (body) {
+        { n: 'Size & Font', f: function (body) {
           renderSizeAndFontSection(body, {
             obj: L1,
             minScale: 50,
@@ -11607,6 +11941,8 @@
             uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 1.',
             onUploadFont: function () { L1.fontMain1Head = 'custom'; }
           });
+        } },
+        { n: 'Colours', f: function (body) {
           section(body, 'Colours');
           body.appendChild(fColor('Page', function () { return L1.colors.bg; }, function (v) { L1.colors.bg = v; }));
           body.appendChild(fColor('Card', function () { return L1.colors.card; }, function (v) { L1.colors.card = v; }));
@@ -11651,7 +11987,7 @@
 
       if (isCards) {
         return [
-          { n: 'Doors', f: function (body) {
+          { n: 'Content', f: function (body) {
             section(body, 'Layout');
             body.appendChild(fSeg('Layout', [['cards', 'Cards'], ['index', 'Index'], ['tiles', 'Tiles'], ['posters', 'Posters']], C.layout || 'cards', function (v) {
               C.layout = v; chg(); renderInspector();
@@ -11673,7 +12009,7 @@
             }));
             body.appendChild(h('p', { class: 'note', text: 'Centered mini-screen layout applies on phones and tablets, keeping Work/Network & extra buttons centered with the ticker at the bottom.' }));
           } },
-          { n: 'Style', f: function (body) {
+          { n: 'Size & Font', f: function (body) {
             renderSizeAndFontSection(body, {
               obj: L,
               minScale: 50,
@@ -11690,6 +12026,9 @@
               uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
               onUploadFont: function () { L.fontHead = 'custom'; }
             });
+          } },
+          buttonsTab,
+          { n: 'Effects', f: function (body) {
             section(body, 'Effects');
             body.appendChild(fRange('Hover grow', 100, 250, 5, function () { return Math.round(clampNum(L.effects.hoverGrow, 1.3, 1, 3) * 100); }, function (v) { L.effects.hoverGrow = v / 100; }, '%'));
             body.appendChild(fRange('Other card shrink', 40, 100, 5, function () { return Math.round(clampNum(L.effects.hoverShrink, 0.85, 0.3, 1) * 100); }, function (v) { L.effects.hoverShrink = v / 100; }, '%'));
@@ -11716,14 +12055,14 @@
             body.appendChild(fSwitch('Scrolling text', L.ticker !== false, function (v) { L.ticker = v; chg(); renderInspector(); }));
             body.appendChild(fSwitch('Show across all pages', L.tickerEverywhere === true, function (v) { L.tickerEverywhere = v; chg(); renderInspector(); }));
             body.appendChild(fArea('Scrolling text', L.tickerText, function (v) { L.tickerText = v; chg(); }, 3));
-
+          } },
+          { n: 'Colours', f: function (body) {
             section(body, 'Colours');
             body.appendChild(fColor('Page', function () { return L.colors.bg; }, function (v) { L.colors.bg = v; }));
             body.appendChild(fColor('Card', function () { return L.colors.card; }, function (v) { L.colors.card = v; }));
             body.appendChild(fColor('Text', function () { return L.colors.ink; }, function (v) { L.colors.ink = v; }));
             body.appendChild(fColor('Shadow', function () { return L.colors.shadow; }, function (v) { L.colors.shadow = v; }));
-          } },
-          buttonsTab
+          } }
         ];
       }
 
@@ -11746,17 +12085,7 @@
             body.appendChild(row);
           });
         } },
-        { n: 'Sides', f: function (body) {
-          [['work', 'Left side · WORK'], ['network', 'Right side · NETWORK']].forEach(function (pair) {
-            var half = C[pair[0]];
-            section(body, pair[1]);
-            body.appendChild(fPicture('choose', function () { return half.image; }, function (p) { half.image = p; },
-              'The metal shape for this side. Drawn full size, and kept transparent.'));
-            body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
-            body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
-          });
-        } },
-        { n: 'Style', f: function (body) {
+        { n: 'Size & Font', f: function (body) {
           renderSizeAndFontSection(body, {
             obj: L,
             minScale: 50,
@@ -11773,6 +12102,18 @@
             uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
             onUploadFont: function () { L.fontHead = 'custom'; }
           });
+        } },
+        { n: 'Sides', f: function (body) {
+          [['work', 'Left side · WORK'], ['network', 'Right side · NETWORK']].forEach(function (pair) {
+            var half = C[pair[0]];
+            section(body, pair[1]);
+            body.appendChild(fPicture('choose', function () { return half.image; }, function (p) { half.image = p; },
+              'The metal shape for this side. Drawn full size, and kept transparent.'));
+            body.appendChild(fColor('Text', function () { return half.fg; }, function (v) { half.fg = v; }));
+            body.appendChild(fRange('Label size', 50, 250, 5, function () { return half.scale; }, function (v) { half.scale = v; }, '%'));
+          });
+        } },
+        { n: 'Colours', f: function (body) {
           section(body, 'Hover highlight');
           body.appendChild(fColor('Highlight colour', function () { return C.hover; }, function (v) { C.hover = v; }));
           body.appendChild(fRange('Strength', 0, 40, 1, function () { return clampNum(C.hoverStrength, 6, 0, 40); }, function (v) { C.hoverStrength = v; }, '%'));
@@ -11819,19 +12160,7 @@
           section(body, 'Buttons');
           body.appendChild(h('p', { class: 'note', text: 'Buttons are added on the work screen with "+ Add button", then edited here. Each one has its own text, colour, position and cursor.' }));
         } },
-        { n: 'Colours', f: function (body) {
-          if (S.layout.matchBg === false) {
-            body.appendChild(fColor('Page background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
-          } else {
-            body.appendChild(h('p', { class: 'note', text: 'Page background follows Overall when "Use one background on every screen" is ticked.' }));
-            body.appendChild(sb('Open Overall -> Look', openColors));
-          }
-          body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
-          body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
-          body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
-          body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
-        } },
-        { n: 'Size', f: function (body) {
+        { n: 'Size & Font', f: function (body) {
           renderSizeAndFontSection(body, {
             obj: WP,
             minScale: 60,
@@ -11889,6 +12218,18 @@
           body.appendChild(fSeg('Projects open as', [['sheet', 'Sheet'], ['inline', 'In place']], projectsStyle(), function (v) {
             ensureProjects().openStyle = v; chg();
           }));
+        } },
+        { n: 'Colours', f: function (body) {
+          if (S.layout.matchBg === false) {
+            body.appendChild(fColor('Page background', function () { return WP.bg; }, function (v) { WP.bg = v; }));
+          } else {
+            body.appendChild(h('p', { class: 'note', text: 'Page background follows Overall when "Use one background on every screen" is ticked.' }));
+            body.appendChild(sb('Open Overall -> Look', openColors));
+          }
+          body.appendChild(fColor('Text', function () { return WP.fg; }, function (v) { WP.fg = v; }));
+          body.appendChild(fColor('Card fill', function () { return WP.cardBg; }, function (v) { WP.cardBg = v; }));
+          body.appendChild(fColor('Borders', function () { return WP.line; }, function (v) { WP.line = v; }));
+          body.appendChild(fColor('Secondary text', function () { return WP.muted; }, function (v) { WP.muted = v; }));
         } }
       ];
     }
@@ -12699,8 +13040,60 @@
     }
   }
 
-  function tabPageLayout(body) {
-    var L = S.layout;
+  function renderAboutBlockFields(box, pageCfg, abId, hoverOpts, isStandalone) {
+    function getLive() { return findAboutBlock(pageCfg, abId); }
+    var blk = getLive();
+    if (!blk) return;
+    if (blk.type === 'heading') {
+      box.appendChild(fText('Heading text', blk.text || '', function (v) { var b = getLive(); if (!b) return; b.text = v; chg(); }, { ph: 'Heading', syncKey: 'ab-text-' + abId }));
+    } else if (blk.type === 'text') {
+      box.appendChild(fArea('Text copy', blk.text || '', function (v) { var b = getLive(); if (!b) return; b.text = v; chg(); }, isStandalone ? 6 : 4, { syncKey: 'ab-text-' + abId }));
+    } else if (blk.type === 'button') {
+      box.appendChild(fText('Button label', blk.label || '', function (v) { var b = getLive(); if (!b) return; b.label = v; chg(); }, { ph: 'Get in touch', syncKey: 'ab-label-' + abId }));
+      box.appendChild(fSelect('Action', [
+        ['link', 'External link / email'],
+        ['work', 'Open Work'],
+        ['network', 'Open Network'],
+        ['shop', 'Open The Shop'],
+        ['choose', 'Open Main']
+      ], blk.action || 'link', function (v) { var b = getLive(); if (!b) return; b.action = v; chg(); renderInspector(); }));
+      if ((blk.action || 'link') === 'link') {
+        box.appendChild(fText('URL or mailto:', blk.url || '', function (v) { var b = getLive(); if (!b) return; b.url = v; chg(); }, { url: true, ph: 'https://...' }));
+        box.appendChild(fSeg('Open in', [['newtab', 'New tab'], ['same', 'Same tab']], blk.openTarget || 'newtab', function (v) { var b = getLive(); if (!b) return; b.openTarget = v; chg(); }));
+      }
+    } else if (blk.type === 'media') {
+      box.appendChild(fSeg('Type', [['image', 'Image'], ['video', 'Video']], blk.mediaKind || 'image', function (v) { var b = getLive(); if (!b) return; b.mediaKind = v === 'video' ? 'video' : 'image'; chg(); renderInspector(); }));
+      if (blk.mediaKind === 'video') {
+        box.appendChild(fText('Video URL (mp4/webm)', blk.src || '', function (v) { var b = getLive(); if (!b) return; b.src = v; chg(); }, { ph: 'assets/clip.mp4 or https://...' }));
+        box.appendChild(fSwitch('Show video controls', blk.controls === true, function (v) { var b = getLive(); if (!b) return; b.controls = !!v; chg(); }));
+      } else {
+        box.appendChild(fPicture('about-blk-' + abId, function () { var b = getLive(); return b ? (b.src || '') : ''; }, function (p) { var b = getLive(); if (!b) return; b.src = p; chg(); }, 'Shown uncropped at natural aspect ratio.'));
+        box.appendChild(fRange('Tilt angle', -8, 8, 0.5, function () { var b = getLive(); return (b && typeof b.tiltDeg === 'number') ? b.tiltDeg : 0; }, function (v) { var b = getLive(); if (!b) return; b.tiltDeg = v; chg(); }, 'deg'));
+        box.appendChild(fSwitch('Show masking tape strip', blk.tape === true, function (v) { var b = getLive(); if (!b) return; b.tape = !!v; chg(); }));
+        box.appendChild(fSelect('Hover preset', hoverOpts, blk.hoverPreset || 'straighten-3', function (v) { var b = getLive(); if (!b) return; b.hoverPreset = v; chg(); }));
+      }
+      box.appendChild(fText('Caption (optional)', blk.caption || '', function (v) { var b = getLive(); if (!b) return; b.caption = v; chg(); }, { syncKey: 'ab-cap-' + abId }));
+    } else if (blk.type === 'stamp') {
+      box.appendChild(fText('Heading (optional)', blk.heading || '', function (v) { var b = getLive(); if (!b) return; b.heading = v; chg(); }, { ph: 'Optional label', syncKey: 'ab-stamp-head-' + abId }));
+      box.appendChild(fPicture('about-stamp-' + abId, function () { var b = getLive(); return b ? (b.src || '') : ''; }, function (p) { var b = getLive(); if (!b) return; b.src = p; chg(); }, 'Transparent PNGs keep their clear background. Uncropped at natural ratio.'));
+      box.appendChild(fRange('Stamp size', 60, 520, 4, function () { var b = getLive(); return b ? clampNum(b.sizePx, 200, 60, 520) : 200; }, function (v) { var b = getLive(); if (!b) return; b.sizePx = v; chg(); }, ' px'));
+      box.appendChild(fSwitch('Circular frame', blk.circle !== false, function (v) { var b = getLive(); if (!b) return; b.circle = !!v; chg(); }));
+      box.appendChild(fSwitch('1px Border', blk.bordered !== false, function (v) { var b = getLive(); if (!b) return; b.bordered = !!v; chg(); }));
+      box.appendChild(fSwitch('Hard Shadow', blk.shadow !== false, function (v) { var b = getLive(); if (!b) return; b.shadow = !!v; chg(); }));
+      box.appendChild(fRange('Tilt angle', -35, 35, 0.5, function () { var b = getLive(); return (b && typeof b.tiltDeg === 'number') ? b.tiltDeg : 0; }, function (v) { var b = getLive(); if (!b) return; b.tiltDeg = v; chg(); }, ' deg'));
+      box.appendChild(fRange('Horizontal offset (X)', -400, 400, 4, function () { var b = getLive(); return (b && isFinite(Number(b.offsetX))) ? Number(b.offsetX) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetX = v; chg(); }, ' px'));
+      box.appendChild(fRange('Vertical offset (Y)', -300, 300, 4, function () { var b = getLive(); return (b && isFinite(Number(b.offsetY))) ? Number(b.offsetY) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetY = v; chg(); }, ' px'));
+    }
+    if (blk.type !== 'stamp') {
+      box.appendChild(fRange('Max width (0 = Auto / Full)', 0, 1600, 20, function () { var b = getLive(); return b ? (Number(b.maxWidth) || 0) : 0; }, function (v) { var b = getLive(); if (!b) return; b.maxWidth = v > 0 ? Math.max(200, Math.min(1600, v)) : 0; chg(); }, ' px'));
+    }
+    box.appendChild(fSeg('Position', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.boxPos, (blk.type === 'media' || blk.type === 'stamp') ? 'center' : 'left'), function (v) { var b = getLive(); if (!b) return; b.boxPos = v; chg(); }));
+    if (blk.type === 'heading' || blk.type === 'text') {
+      box.appendChild(fSeg('Text align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], normAlign3(blk.textAlign, 'left'), function (v) { var b = getLive(); if (!b) return; b.textAlign = v; chg(); }));
+    }
+  }
+
+  function tabNetworkContent(body) {
     body.appendChild(h('p', { class: 'note', text: 'Tap anything on the page to edit it. Red outlines show what you can select.' }));
     section(body, 'Top of the page');
     body.appendChild(fSwitch('Banner', S.show.banner, function (v) { S.show.banner = v; chg(); }));
@@ -12712,6 +13105,17 @@
       S.show.banner = true; S.show.logo = false; S.show.name = false; S.show.bio = false;
       chg(); renderInspector();
     }));
+    section(body, 'Opening the editor');
+    var accSum = ET.formatAccessSummary(editorAccessCfg());
+    body.appendChild(h('p', { class: 'note', text: 'Desktop: ' + accSum.desktop + ' · Phone: ' + accSum.phone }));
+    body.appendChild(sb('Change shortcut & phone preset', function () {
+      tabMemo.overall = 3;
+      select('overall', 0);
+    }));
+  }
+
+  function tabNetworkSizeAndFont(body) {
+    var L = S.layout;
     renderSizeAndFontSection(body, {
       obj: L,
       minScale: 60,
@@ -12740,13 +13144,6 @@
     section(body, 'Shadow');
     body.appendChild(fRange('Shadow distance', 0, 24, 1, function () { return clampNum(L.shadowPx, 10, 0, 24); }, function (v) { L.shadowPx = v; }, ' px'));
     body.appendChild(sb('Shadow colour (Overall -> Look)', openColors));
-    section(body, 'Opening the editor');
-    var accSum = ET.formatAccessSummary(editorAccessCfg());
-    body.appendChild(h('p', { class: 'note', text: 'Desktop: ' + accSum.desktop + ' · Phone: ' + accSum.phone }));
-    body.appendChild(sb('Change shortcut & phone preset', function () {
-      tabMemo.overall = 3;
-      select('overall', 0);
-    }));
   }
 
   function tabEditorAccess(body) {
@@ -12988,6 +13385,11 @@
       var hbHdr = (sel && sel.id) ? findHomeBlock(S.landing, sel.id) : ensureHomeBlocks(S.landing)[i];
       title = hbHdr ? (hbHdr.type === 'scroll-text-reveal' ? 'Scroll reveal text' : (hbHdr.type === 'stylized-text' ? 'Stylized text' : 'Image / Video')) : 'Intro block';
     }
+    else if (t === 'aboutBlock') {
+      var abPgHdr = findCustomPage(sel && sel.pageId);
+      var abHdr = abPgHdr ? ((sel && sel.id) ? findAboutBlock(abPgHdr, sel.id) : ensureAboutBlocks(abPgHdr)[i]) : null;
+      title = abHdr ? aboutBlockLabel(abHdr) : 'About block';
+    }
     else if (t === 'screenWork') title = 'Work screen';
     else if (t === 'screenShop') title = (S.shop && S.shop.title) || 'The Shop';
     else if (t === 'cta') title = S.work.cta.label || 'Button';
@@ -13220,6 +13622,19 @@
       ((pg.fileIndex && Array.isArray(pg.fileIndex.rows)) ? pg.fileIndex.rows : []).forEach(function (row) {
         if (row && row.image) list.push(row.image);
       });
+      if (pg.layoutData && typeof pg.layoutData === 'object') {
+        if (pg.layoutData.image) list.push(pg.layoutData.image);
+        if (pg.layoutData.slot1Image) list.push(pg.layoutData.slot1Image);
+        if (pg.layoutData.slot2StampImage) list.push(pg.layoutData.slot2StampImage);
+        if (pg.layoutData.slot3Image) list.push(pg.layoutData.slot3Image);
+        if (Array.isArray(pg.layoutData.blocks)) {
+          pg.layoutData.blocks.forEach(function (b) {
+            if (!b) return;
+            if (b.src) list.push(b.src);
+            if (b.image) list.push(b.image);
+          });
+        }
+      }
     });
     ensureProjects().items.forEach(function (p) {
       list.push(p.image, p.video);
