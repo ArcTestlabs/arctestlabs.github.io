@@ -765,7 +765,7 @@
             "serial": "02/05",
             "price": "$4",
             "whopUrl": "https://whop.com/checkout/plan_ognCkCQzpZwKk",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -775,7 +775,7 @@
             "serial": "03/05",
             "price": "$15",
             "whopUrl": "https://whop.com/checkout/plan_ssmX5UyIRkuek",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -785,7 +785,7 @@
             "serial": "04/05",
             "price": "$60",
             "whopUrl": "https://whop.com/checkout/plan_N9E4exMMGd728",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -795,7 +795,7 @@
             "serial": "05/05",
             "price": "$250",
             "whopUrl": "https://whop.com/checkout/plan_YEr6Y3MPJiBHV",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -1372,7 +1372,7 @@
       },
       {
         "id": "vxsdby",
-        "image": "images/project-mxte9759.webp",
+        "image": "images/project-mxte9759.jpg",
         "w": 720,
         "h": 960,
         "video": "",
