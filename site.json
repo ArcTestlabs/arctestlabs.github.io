@@ -836,10 +836,10 @@
         "openTarget": "panel",
         "pricingMode": "paid",
         "ribbonLabel": "FREE",
-        "ribbonBg": "#ffff00",
+        "ribbonBg": "#ffd700",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "",
+        "bg": "#6f5e00",
         "fg": "",
         "border": "",
         "buttons": [
@@ -865,7 +865,8 @@
           "desc": "",
           "title": "",
           "ctaBorder": "",
-          "linkBg": ""
+          "linkBg": "",
+          "ctaBg": ""
         },
         "media": [
           {
@@ -1005,10 +1006,10 @@
         "openTarget": "panel",
         "pricingMode": "paid",
         "ribbonLabel": "FREE",
-        "ribbonBg": "#ffff00",
+        "ribbonBg": "#ffd700",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "",
+        "bg": "#6f5e00",
         "fg": "",
         "border": "",
         "buttons": [
@@ -1034,7 +1035,8 @@
           "desc": "",
           "title": "",
           "ctaBorder": "",
-          "linkBg": ""
+          "linkBg": "",
+          "ctaBg": ""
         },
         "media": [
           {
