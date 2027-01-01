@@ -2,13 +2,14 @@
    Uses already-loaded Edit Undo BRK + #0e0e0e / #161616 / #d9d9d9 / #df3649.
    Zero SVG files or <img> headers required. */
 
-.shop-md {
+.shop-md,
+.shop-modal-back .shop-modal .shop-modal-desc.shop-md {
   counter-reset: tl-sec;
   font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
   font-size: calc(clamp(0.92rem, 1vw, 0.98rem) * clamp(0.88, var(--sm-scale, 1), 1.15));
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--sm-desc, #d9d9d9);
-  white-space: normal;
+  white-space: normal !important;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -20,7 +21,7 @@
 .shop-md h1 {
   position: relative;
   display: block;
-  margin: 0 0 0.85em;
+  margin: 0 0 0.65em;
   padding: 0.72em 1em 0.72em calc(1em + 8px);
   background: #161616;
   border: 1.5px solid #d9d9d9;
@@ -53,7 +54,7 @@
   display: flex;
   align-items: center;
   gap: 0;
-  margin: 1.45em 0 0.85em;
+  margin: 1.15em 0 0.65em;
   padding: 0 10px 0 0;
   min-height: 34px;
   background: #161616;
@@ -124,7 +125,7 @@
 
 /* Body copy, inline emphasis & metadata badge paragraphs */
 .shop-md p {
-  margin: 0.72em 0;
+  margin: 0.55em 0;
   color: var(--sm-desc, #d9d9d9);
 }
 
@@ -146,7 +147,7 @@
 .shop-md hr {
   border: 0;
   border-top: 1px solid rgba(217, 217, 217, 0.24);
-  margin: 1.2em 0;
+  margin: 0.9em 0;
 }
 
 .shop-md a {
@@ -177,13 +178,13 @@
 /* Lists */
 .shop-md ul,
 .shop-md ol {
-  margin: 0.72em 0;
+  margin: 0.55em 0;
   padding-left: 1.35em;
 }
 
 .shop-md ul { list-style: square; }
 .shop-md ol { list-style: decimal; }
-.shop-md li { margin: 0.36em 0; }
+.shop-md li { margin: 0.25em 0; }
 
 .shop-md li::marker {
   color: #df3649;
@@ -229,10 +230,10 @@
   border: 1px solid rgba(217, 217, 217, 0.28);
   box-shadow: 3px 3px 0 #000000;
   padding: 0.8em 0.95em;
-  margin: 0.9em 0;
+  margin: 0.7em 0;
   overflow-x: auto;
   max-width: 100%;
-  white-space: pre;
+  white-space: pre !important;
   word-break: normal;
   overflow-wrap: normal;
   border-radius: 0;
@@ -330,8 +331,8 @@
 
 /* Mermaid flowchart container: dark monochrome matching Testlabs */
 .shop-md .shop-md-mermaid {
-  margin: 0.9em 0;
-  padding: 0.75em;
+  margin: 0.65em 0;
+  padding: 0.65em;
   background: #0e0e0e;
   border: 1px solid rgba(217, 217, 217, 0.28);
   box-shadow: 3px 3px 0 #000000;
