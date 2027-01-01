@@ -347,11 +347,21 @@
   height: auto;
 }
 
+.shop-md .shop-md-mermaid svg text,
+.shop-md .shop-md-mermaid svg tspan,
 .shop-md .shop-md-mermaid .nodeLabel,
 .shop-md .shop-md-mermaid .edgeLabel {
+  fill: #d9d9d9 !important;
   color: #d9d9d9 !important;
   font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important;
   font-size: 11px !important;
+}
+
+.shop-md .shop-md-mermaid .labelBkg,
+.shop-md .shop-md-mermaid .edgeLabel rect {
+  background-color: #0e0e0e !important;
+  fill: #0e0e0e !important;
+  opacity: 1 !important;
 }
 
 .shop-md .shop-md-mermaid-fallback {

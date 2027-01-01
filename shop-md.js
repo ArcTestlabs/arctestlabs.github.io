@@ -111,7 +111,8 @@
             clusterBorder: '#3a3a3a',
             fontSize: '12px'
           },
-          flowchart: { curve: 'linear', padding: 12 }
+          flowchart: { curve: 'linear', padding: 12, htmlLabels: false },
+          htmlLabels: false
         });
         mermaidReady = true;
       }
@@ -134,10 +135,12 @@
               ? global.DOMPurify.sanitize(res.svg, {
                   USE_PROFILES: { svg: true, svgFilters: true, html: true },
                   ADD_TAGS: ['foreignObject'],
+                  HTML_INTEGRATION_POINTS: { foreignobject: true },
+                  ADD_ATTR: ['xmlns', 'dominant-baseline', 'text-anchor'],
                   FORBID_TAGS: ['script', 'iframe', 'object', 'embed'],
                   FORBID_ATTR: ['onload', 'onerror', 'onclick', 'onmouseover']
                 })
-              : '';
+              : res.svg;
             if (safeSvg) {
               node.innerHTML = safeSvg;
               node.dataset.mermaidRendered = '1';
