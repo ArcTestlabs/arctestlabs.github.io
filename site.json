@@ -839,7 +839,7 @@
         "ribbonBg": "#ffff00",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "",
+        "bg": "#5e5b00",
         "fg": "",
         "border": "",
         "buttons": [
@@ -1008,7 +1008,7 @@
         "ribbonBg": "#ffff00",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "",
+        "bg": "#5e5b00",
         "fg": "",
         "border": "",
         "buttons": [
