@@ -68,7 +68,7 @@
     return { kind: 'file', ext: ext || 'bin' };
   }
 
-  var FONT_FAMILY_NAMES = {
+  var BUILTIN_FONT_FAMILY_NAMES = {
     tiny5: 'Tiny5',
     dmmono: 'DM Mono',
     editundo: 'Edit Undo',
@@ -78,12 +78,12 @@
     playfair: 'Playfair Display',
     dmserif: 'DM Serif Display',
     bebas: 'Bebas Neue',
-    silkscreen: 'Silkscreen',
-    custom: 'My Custom Font'
+    silkscreen: 'Silkscreen'
   };
+  var FONT_FAMILY_NAMES = Object.assign({}, BUILTIN_FONT_FAMILY_NAMES);
 
   var SYS = '-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif';
-  var FONTS = {
+  var BUILTIN_FONTS = {
     sans: { name: 'System', css: SYS },
     tiny5: { name: 'Tiny5 (pixel)', css: '"Tiny5", ' + SYS },
     dmmono: { name: 'DM Mono', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace' },
@@ -94,10 +94,239 @@
     playfair: { name: 'Playfair Display', css: '"Playfair Display", Georgia, serif', g: 'Playfair+Display:wght@400;600;700' },
     dmserif: { name: 'DM Serif Display', css: '"DM Serif Display", Georgia, serif', g: 'DM+Serif+Display' },
     bebas: { name: 'Bebas Neue', css: '"Bebas Neue", Impact, "Arial Narrow", sans-serif', g: 'Bebas+Neue' },
-    silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', g: 'Silkscreen:wght@400;700' },
-    custom: { name: 'My own font', css: '"My Custom Font", ' + SYS }
+    silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', g: 'Silkscreen:wght@400;700' }
   };
-  var FONT_ORDER = ['sans', 'tiny5', 'dmmono', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen', 'custom'];
+  var BUILTIN_FONT_ORDER = ['sans', 'tiny5', 'dmmono', 'editundo', 'inter', 'grotesk', 'spacemono', 'playfair', 'dmserif', 'bebas', 'silkscreen'];
+  var FONTS = Object.assign({}, BUILTIN_FONTS);
+  var FONT_ORDER = BUILTIN_FONT_ORDER.slice();
+  var fontBlobUrls = {};
+  var fontScanBusy = false;
+  var fontManagerStatus = { text: '', err: false };
+
+  function cssEscapeFamily(str) {
+    return String(str || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim();
+  }
+  function fontFormatFromPath(p) {
+    var clean = String(p || '').split('?')[0].split('#')[0];
+    var ext = (clean.split('.').pop() || '').toLowerCase();
+    return { ttf: 'truetype', otf: 'opentype', woff: 'woff', woff2: 'woff2' }[ext] || '';
+  }
+  function isFontFileName(name) {
+    return /\.(woff2?|ttf|otf)$/i.test(String(name || '').split('?')[0].split('#')[0]);
+  }
+  function encodeAssetUrl(p) {
+    var s = String(p || '');
+    if (!s) return '';
+    if (fontBlobUrls[s]) return fontBlobUrls[s];
+    if (/^(blob:|data:|https?:)/i.test(s)) return s;
+    try {
+      return encodeURI(decodeURI(s));
+    } catch (e) {
+      return encodeURI(s);
+    }
+  }
+  function readFontBinaryName(arrayBuffer) {
+    try {
+      var view = new DataView(arrayBuffer);
+      if (view.byteLength < 12) return null;
+      var numTables = view.getUint16(4, false);
+      var off = 0;
+      for (var i = 0; i < numTables; i++) {
+        var rec = 12 + i * 16;
+        if (rec + 16 > view.byteLength) return null;
+        var tag = String.fromCharCode(
+          view.getUint8(rec), view.getUint8(rec + 1), view.getUint8(rec + 2), view.getUint8(rec + 3)
+        );
+        if (tag === 'name') {
+          off = view.getUint32(rec + 8, false);
+          break;
+        }
+      }
+      if (!off || off + 6 > view.byteLength) return null;
+      var count = view.getUint16(off + 2, false);
+      var strOff = off + view.getUint16(off + 4, false);
+      var out = {};
+      for (var j = 0; j < count; j++) {
+        var r = off + 6 + j * 12;
+        if (r + 12 > view.byteLength) break;
+        var pid = view.getUint16(r, false);
+        var eid = view.getUint16(r + 2, false);
+        var lid = view.getUint16(r + 4, false);
+        var nid = view.getUint16(r + 6, false);
+        var slen = view.getUint16(r + 8, false);
+        var soff = view.getUint16(r + 10, false);
+        if (nid !== 1 && nid !== 2 && nid !== 4 && nid !== 16 && nid !== 17) continue;
+        var start = strOff + soff;
+        if (start + slen > view.byteLength) continue;
+        var s = '';
+        if (pid === 3 && (eid === 1 || eid === 10) && (lid === 0x0409 || !out[nid])) {
+          for (var k = 0; k + 1 < slen; k += 2) {
+            s += String.fromCharCode(view.getUint16(start + k, false));
+          }
+          out[nid] = s.trim();
+        } else if (pid === 1 && eid === 0 && !out[nid]) {
+          for (var m = 0; m < slen; m++) {
+            s += String.fromCharCode(view.getUint8(start + m));
+          }
+          out[nid] = s.trim();
+        }
+      }
+      return Object.keys(out).length ? out : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function cleanFontDisplayName(fileName, binaryInfo) {
+    var raw = '';
+    if (binaryInfo && typeof binaryInfo === 'object') {
+      var fam = String(binaryInfo[16] || binaryInfo[1] || '').trim();
+      var sub = String(binaryInfo[17] || binaryInfo[2] || '').trim();
+      if (fam) {
+        raw = fam + (sub && !/^(regular|normal|book)$/i.test(sub) ? (' ' + sub) : '');
+      } else if (binaryInfo[4]) {
+        raw = String(binaryInfo[4]).trim();
+      }
+    }
+    if (!raw) {
+      raw = String(fileName || '')
+        .replace(/^.*[\\\/]/, '')
+        .replace(/\.(woff2?|ttf|otf)$/i, '');
+    }
+    raw = raw.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    var stripped = raw.replace(/\s+(regular|webfont|web|vf|variable)$/i, '').trim();
+    return stripped || raw || 'Uploaded Font';
+  }
+  function getReservedCssFamilies(ignoreId) {
+    var used = {};
+    Object.keys(BUILTIN_FONT_FAMILY_NAMES).forEach(function (k) {
+      used[String(BUILTIN_FONT_FAMILY_NAMES[k]).toLowerCase()] = 1;
+    });
+    used.system = 1;
+    if (S && Array.isArray(S.customFonts)) {
+      S.customFonts.forEach(function (cf) {
+        if (!cf || cf.id === ignoreId) return;
+        if (cf.family) used[String(cf.family).toLowerCase()] = 1;
+      });
+    }
+    return used;
+  }
+  function makeUniqueCssFamily(desiredName, usedMap) {
+    var base = String(desiredName || '').replace(/\s+/g, ' ').trim() || 'Uploaded Font';
+    if (!usedMap[base.toLowerCase()]) return base;
+    var candidate = base + ' Regular';
+    if (!usedMap[candidate.toLowerCase()]) return candidate;
+    var n = 2;
+    while (usedMap[(base + ' ' + n).toLowerCase()]) n++;
+    return base + ' ' + n;
+  }
+  function makeUniqueFontId(desiredName, usedIds) {
+    var slug = String(desiredName || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'font';
+    var id = 'cf-' + slug;
+    var n = 2;
+    while (usedIds[id] || BUILTIN_FONTS[id] || id === 'custom') {
+      id = 'cf-' + slug + '-' + n;
+      n++;
+    }
+    return id;
+  }
+  function sanitizeFontFileName(name) {
+    var base = String(name || 'font.otf').replace(/^.*[\\\/]/, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+    return base || ('font-' + Date.now().toString(36) + '.otf');
+  }
+  function normalizeCustomFontsList() {
+    if (!S || typeof S !== 'object') return [];
+    if (!Array.isArray(S.customFonts)) S.customFonts = [];
+    var seenPaths = {};
+    var usedIds = {};
+    var usedFams = {};
+    Object.keys(BUILTIN_FONT_FAMILY_NAMES).forEach(function (k) {
+      usedFams[String(BUILTIN_FONT_FAMILY_NAMES[k]).toLowerCase()] = 1;
+    });
+    usedFams.system = 1;
+    var cleaned = [];
+    S.customFonts.forEach(function (raw) {
+      if (!raw || typeof raw !== 'object') return;
+      var p = String(raw.path || '').trim();
+      if (!p) return;
+      var pathKey = p.toLowerCase();
+      if (seenPaths[pathKey]) return;
+      seenPaths[pathKey] = 1;
+      var name = String(raw.name || '').trim() || cleanFontDisplayName(p);
+      var fam = String(raw.family || '').trim() || name;
+      if (usedFams[fam.toLowerCase()]) fam = makeUniqueCssFamily(fam, usedFams);
+      usedFams[fam.toLowerCase()] = 1;
+      var id = String(raw.id || '').trim();
+      if (!id || usedIds[id] || BUILTIN_FONTS[id] || id === 'custom') {
+        id = makeUniqueFontId(name, usedIds);
+      }
+      usedIds[id] = 1;
+      cleaned.push({
+        id: id,
+        name: name,
+        family: fam,
+        path: p,
+        format: raw.format || fontFormatFromPath(p)
+      });
+    });
+    if (S.fontFile && !seenPaths[String(S.fontFile).trim().toLowerCase()]) {
+      var legacyPath = String(S.fontFile).trim();
+      var legacyName = cleanFontDisplayName(S.fontFileName || legacyPath);
+      var legacyFam = makeUniqueCssFamily(legacyName, usedFams);
+      usedFams[legacyFam.toLowerCase()] = 1;
+      var legacyId = makeUniqueFontId(legacyName, usedIds);
+      usedIds[legacyId] = 1;
+      cleaned.push({
+        id: legacyId,
+        name: legacyName,
+        family: legacyFam,
+        path: legacyPath,
+        format: fontFormatFromPath(legacyPath)
+      });
+    }
+    S.customFonts = cleaned;
+    return cleaned;
+  }
+  function syncCustomFontsRegistry() {
+    FONTS = Object.assign({}, BUILTIN_FONTS);
+    FONT_ORDER = BUILTIN_FONT_ORDER.slice();
+    FONT_FAMILY_NAMES = Object.assign({}, BUILTIN_FONT_FAMILY_NAMES);
+    CURSOR_FONTS = Object.assign({}, BUILTIN_CURSOR_FONTS);
+    if (!S || typeof S !== 'object') return;
+    var list = normalizeCustomFontsList();
+    list.forEach(function (cf) {
+      var cssVal = '"' + cssEscapeFamily(cf.family) + '", ' + SYS;
+      FONTS[cf.id] = {
+        name: cf.name,
+        css: cssVal,
+        isCustom: true,
+        path: cf.path,
+        family: cf.family,
+        format: cf.format
+      };
+      CURSOR_FONTS[cf.id] = {
+        name: cf.name,
+        css: cssVal,
+        size: '12px',
+        weight: '500',
+        track: '.05em',
+        isCustom: true
+      };
+      FONT_FAMILY_NAMES[cf.id] = cf.name;
+      FONT_ORDER.push(cf.id);
+    });
+    if (S.fontFile) {
+      var legacyMatch = list.filter(function (cf) { return cf.path === S.fontFile; })[0];
+      if (legacyMatch) {
+        var legCss = '"' + cssEscapeFamily(legacyMatch.family) + '", ' + SYS;
+        FONTS.custom = { name: legacyMatch.name, css: legCss, isCustom: true, aliasOf: legacyMatch.id };
+        CURSOR_FONTS.custom = { name: legacyMatch.name, css: legCss, size: '12px', weight: '500', track: '.05em', isCustom: true, aliasOf: legacyMatch.id };
+        FONT_FAMILY_NAMES.custom = legacyMatch.family;
+      }
+    }
+  }
 
   function resolveLandingCaptionFontKey(val) {
     var raw = String(val || '').trim();
@@ -154,7 +383,12 @@
           if (pg && pg.font) add(pg.font, '400');
         });
       }
-      if (cfg.fontFile) add('My Custom Font', '400');
+      if (Array.isArray(cfg.customFonts)) {
+        cfg.customFonts.forEach(function (cf) {
+          if (cf && cf.family) add(cf.family, '400');
+        });
+      }
+      if (cfg.fontFile && !Array.isArray(cfg.customFonts)) add(cleanFontDisplayName(cfg.fontFileName || cfg.fontFile), '400');
     }
     return out;
   }
@@ -322,6 +556,7 @@
     show: { banner: true, logo: false, name: true, bio: true },
     fontFile: '',
     fontFileName: '',
+    customFonts: [],
     buttons: [
       { id: 'b1', type: 'work', label: 'Work with me', url: '', style: 'main', bg: '', fg: '' },
       { id: 'b2', type: 'link', label: 'Portfolio', url: '#', style: 'normal', bg: '', fg: '' },
@@ -515,13 +750,13 @@
     ['X', 'https://x.com/'], ['LinkedIn', 'https://linkedin.com/in/'], ['Behance', 'https://behance.net/'],
     ['WhatsApp', 'https://wa.me/'], ['Email', 'mailto:you@example.com']
   ];
-  var CURSOR_FONTS = {
+  var BUILTIN_CURSOR_FONTS = {
     sans: { name: 'Clean Sans (sharp)', css: SYS, size: '12px', weight: '700', track: '.06em' },
     dmmono: { name: 'DM Mono (crisp)', css: '"DM Mono", ui-monospace, Menlo, Consolas, monospace', size: '12px', weight: '500', track: '.05em' },
     silkscreen: { name: 'Silkscreen (pixel)', css: '"Silkscreen", ui-monospace, Menlo, monospace', size: '12px', weight: '700', track: '.04em' },
-    editundo: { name: 'Edit Undo', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '15px', weight: '400', track: '.02em' },
-    custom: { name: 'My own font', css: '"My Custom Font", ' + SYS, size: '12px', weight: '500', track: '.05em' }
+    editundo: { name: 'Edit Undo', css: '"Edit Undo", ui-monospace, Menlo, monospace', size: '15px', weight: '400', track: '.02em' }
   };
+  var CURSOR_FONTS = Object.assign({}, BUILTIN_CURSOR_FONTS);
   var ICONS = {
     up: '<path d="M5 15l7-7 7 7"/>',
     down: '<path d="M5 9l7 7 7-7"/>',
@@ -2226,6 +2461,7 @@
     var o = clone(d);
     s = s || {};
     Object.keys(s).forEach(function (k) { if (s[k] !== undefined && s[k] !== null) o[k] = s[k]; });
+    o.customFonts = Array.isArray(s.customFonts) ? s.customFonts.slice() : clone(d.customFonts || []);
     o.layout = Object.assign({}, d.layout, s.layout || {});
     o.layout.transitionStyle = normTransitionStyle(o.layout.transitionStyle);
     o.layout.phoneProjectAnim = normPhoneProjectAnim(o.layout.phoneProjectAnim);
@@ -2772,7 +3008,7 @@
     var w = (n || '').trim().split(/\s+/).filter(Boolean);
     return (w.slice(0, 2).map(function (x) { return x.charAt(0); }).join('') || '?').toUpperCase();
   }
-  function imgSrc(p) { return pending[p] ? pending[p].url : p; }
+  function imgSrc(p) { return fontBlobUrls[p] ? fontBlobUrls[p] : (pending[p] ? pending[p].url : p); }
   function imgEl(p, opts) {
     opts = opts || {};
     var resolved = imgSrc(p);
@@ -3209,6 +3445,7 @@
     root.style.setProperty('--ld-z-phone', String(scales.main.phone));
     root.style.setProperty('--ld-z-tab', String(scales.main.tablet));
     root.style.setProperty('--ld-z-desk', String(scales.main.desk));
+    syncCustomFontsRegistry();
     function setFontVar(el, cssVar, fontKey) {
       var fObj = fontKey && FONTS[fontKey];
       if (fObj) el.style.setProperty(cssVar, fObj.css);
@@ -3278,7 +3515,7 @@
     if (LD.fontMain1Body && FONTS[LD.fontMain1Body]) root.style.setProperty('--hs1-font-body', FONTS[LD.fontMain1Body].css);
     else root.style.removeProperty('--hs1-font-body');
     var curFontKey = LD.cursorFont || 'editundo';
-    if (curFontKey === 'custom' && !S.fontFile) curFontKey = 'editundo';
+    if (!CURSOR_FONTS[curFontKey]) curFontKey = 'editundo';
     var CF = CURSOR_FONTS[curFontKey] || CURSOR_FONTS.sans;
     root.style.setProperty('--cur-font', CF.css);
     root.style.setProperty('--cur-size', CF.size);
@@ -3535,19 +3772,40 @@
         document.head.appendChild(l);
       }
     }
-    var st = document.getElementById('cfont');
-    var ff = S.fontFile || '';
-    var src = ff ? imgSrc(ff) : '';
-    if (!src) { if (st) st.remove(); return; }
-    if (!st) { st = document.createElement('style'); st.id = 'cfont'; document.head.appendChild(st); }
-    var ext = (ff.split('.').pop() || '').toLowerCase();
-    var fmt = { ttf: 'truetype', otf: 'opentype', woff: 'woff', woff2: 'woff2' }[ext];
-    var css = '@font-face{font-family:"My Custom Font";font-weight:100 900;font-style:normal;font-display:swap;src:url("' + src + '")' + (fmt ? ' format("' + fmt + '")' : '') + ';}';
+    var oldSingle = document.getElementById('cfont');
+    if (oldSingle) oldSingle.remove();
+    injectCustomFontsCss();
+  }
+  function injectCustomFontsCss() {
+    syncCustomFontsRegistry();
+    var list = (S && Array.isArray(S.customFonts)) ? S.customFonts : [];
+    var st = document.getElementById('cfonts');
+    if (!list.length) {
+      if (st) st.remove();
+      return;
+    }
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'cfonts';
+      document.head.appendChild(st);
+    }
+    var rules = [];
+    list.forEach(function (cf) {
+      if (!cf || !cf.family || !cf.path) return;
+      var src = fontBlobUrls[cf.path] || (pending[cf.path] ? pending[cf.path].url : encodeAssetUrl(cf.path));
+      if (!src) return;
+      var fmt = cf.format || fontFormatFromPath(cf.path);
+      var famEsc = cssEscapeFamily(cf.family);
+      rules.push('@font-face{font-family:"' + famEsc + '";font-weight:100 900;font-style:normal;font-display:swap;src:url("' + src + '")' + (fmt ? ' format("' + fmt + '")' : '') + ';}');
+    });
+    var css = rules.join('\n');
     if (st.textContent !== css) {
       st.textContent = css;
       if (document.fonts && typeof document.fonts.load === 'function') {
-        document.fonts.load('400 16px "My Custom Font"').catch(function () {});
-        document.fonts.load('700 16px "My Custom Font"').catch(function () {});
+        list.forEach(function (cf) {
+          if (!cf || !cf.family) return;
+          document.fonts.load('400 16px "' + cssEscapeFamily(cf.family) + '"').catch(function () {});
+        });
       }
     }
   }
@@ -10388,24 +10646,31 @@
     r.addEventListener('input', function () { set(Number(r.value)); show(); chg(); });
     return h('div', { class: 'rng' }, h('div', { class: 'chead' }, h('span', { text: label }), val), r);
   }
-  function fFont(label, get, set, sampleText) {
-    var box = h('div', { class: 'f' }, h('span', { text: label }));
-    var list = h('div', { class: 'fontlist', role: 'group', 'aria-label': label });
+  function populateFontListButtons(listEl, get, set, sampleText) {
+    syncCustomFontsRegistry();
+    listEl.textContent = '';
+    var cur = get();
     FONT_ORDER.forEach(function (k) {
-      if (k === 'custom' && !S.fontFile) return;
       var f = FONTS[k];
-      var on = get() === k;
+      if (!f) return;
+      var on = cur === k;
       var b = h('button', { class: 'fontbtn' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false' },
         h('b', { text: sampleText || short(S.name || 'Your Name', 16) }), h('small', { text: f.name }));
       b.firstChild.style.fontFamily = f.css;
       b.addEventListener('click', function () {
         set(k);
-        Array.prototype.forEach.call(list.children, function (c) { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+        Array.prototype.forEach.call(listEl.children, function (c) { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
         b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
         chg();
       });
-      list.appendChild(b);
+      listEl.appendChild(b);
     });
+  }
+  function fFont(label, get, set, sampleText) {
+    var box = h('div', { class: 'f' }, h('span', { text: label }));
+    var list = h('div', { class: 'fontlist', role: 'group', 'aria-label': label, 'data-font-list': '1' });
+    list._fontMeta = { get: get, set: set, sampleText: sampleText };
+    populateFontListButtons(list, get, set, sampleText);
     box.appendChild(list);
     return box;
   }
@@ -10453,13 +10718,25 @@
       sw,
       h('div', { class: 'crow' }, hex, picker, reset));
   }
-  function fSelect(label, opts, val, on) {
-    var selEl = h('select', { 'aria-label': label });
+  function populateFontSelect(selEl, opts, val) {
+    var prev = (val !== undefined) ? val : selEl.value;
+    selEl.textContent = '';
     opts.forEach(function (o) {
       var opt = h('option', { value: o[0], text: o[1] });
-      if (o[0] === val) opt.selected = true;
+      var fEntry = o[0] && (FONTS[o[0]] || CURSOR_FONTS[o[0]]);
+      if (fEntry && fEntry.css) opt.style.fontFamily = fEntry.css;
+      if (o[0] === prev) opt.selected = true;
       selEl.appendChild(opt);
     });
+    if (prev && selEl.value !== prev) selEl.value = '';
+  }
+  function fSelect(label, opts, val, on, fontMeta) {
+    var selEl = h('select', { 'aria-label': label });
+    if (fontMeta && fontMeta.fontKind) {
+      selEl.setAttribute('data-font-select', fontMeta.fontKind);
+      selEl.setAttribute('data-default-label', fontMeta.defaultLabel || '');
+    }
+    populateFontSelect(selEl, opts, val);
     selEl.addEventListener('change', function () { on(selEl.value); });
     return h('label', { class: 'f' }, h('span', { text: label }), selEl);
   }
@@ -10542,78 +10819,377 @@
     workBtn: 'Button'
   };
 
+  function buildCursorFontOptions() {
+    syncCustomFontsRegistry();
+    return Object.keys(CURSOR_FONTS).map(function (k) { return [k, CURSOR_FONTS[k].name]; });
+  }
+  function refreshAllFontDropdowns() {
+    syncCustomFontsRegistry();
+    loadFonts();
+    var selects = document.querySelectorAll('select[data-font-select]');
+    Array.prototype.forEach.call(selects, function (selEl) {
+      var kind = selEl.getAttribute('data-font-select');
+      var defLbl = selEl.getAttribute('data-default-label') || 'Global default';
+      var curVal = selEl.value;
+      var opts = kind === 'cursor' ? buildCursorFontOptions() : buildPageFontOptions(defLbl);
+      populateFontSelect(selEl, opts, curVal);
+    });
+    var lists = document.querySelectorAll('.fontlist[data-font-list]');
+    Array.prototype.forEach.call(lists, function (listEl) {
+      if (listEl._fontMeta) {
+        populateFontListButtons(listEl, listEl._fontMeta.get, listEl._fontMeta.set, listEl._fontMeta.sampleText);
+      }
+    });
+  }
+  function clearFontKeyReferences(fontId) {
+    if (!fontId || !S) return;
+    if (S.layout) {
+      if (S.layout.headFont === fontId) S.layout.headFont = 'sans';
+      if (S.layout.bodyFont === fontId) S.layout.bodyFont = 'sans';
+      if (S.layout.netFontHead === fontId) S.layout.netFontHead = '';
+      if (S.layout.netFontBody === fontId) S.layout.netFontBody = '';
+    }
+    if (S.landing) {
+      if (S.landing.cursorFont === fontId) S.landing.cursorFont = 'editundo';
+      if (S.landing.fontMain1Head === fontId) S.landing.fontMain1Head = '';
+      if (S.landing.fontMain1Body === fontId) S.landing.fontMain1Body = '';
+      if (S.landing.fontHead === fontId) S.landing.fontHead = '';
+      if (S.landing.fontBody === fontId) S.landing.fontBody = '';
+    }
+    if (S.workPage) {
+      if (S.workPage.fontHead === fontId) S.workPage.fontHead = '';
+      if (S.workPage.fontBody === fontId) S.workPage.fontBody = '';
+    }
+    if (S.shop) {
+      if (S.shop.font === fontId) S.shop.font = '';
+      if (S.shop.fontHead === fontId) S.shop.fontHead = '';
+      if (S.shop.fontBody === fontId) S.shop.fontBody = '';
+      if (S.shop.fontDesc === fontId) S.shop.fontDesc = '';
+    }
+    (S.customPages || []).forEach(function (pg) {
+      if (!pg) return;
+      if (pg.font === fontId) pg.font = '';
+      if (pg.fontHead === fontId) pg.fontHead = '';
+      if (pg.fontBody === fontId) pg.fontBody = '';
+    });
+  }
+  function arrayBufferToBase64(buf) {
+    var bytes = new Uint8Array(buf);
+    var bin = '';
+    for (var i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  async function ingestFontFiles(fileList, opts) {
+    opts = opts || {};
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var added = [];
+    var invalid = [];
+    var tooLarge = [];
+    syncCustomFontsRegistry();
+    var usedIds = {};
+    var usedFams = getReservedCssFamilies('');
+    S.customFonts.forEach(function (cf) { if (cf && cf.id) usedIds[cf.id] = 1; });
+    var cfg = getCfg();
+    var canPushGh = !!(cfg && cfg.token && cfg.owner && cfg.repo);
+    var branch = '';
+    if (canPushGh) {
+      try { branch = cfg.branch || await defaultBranch(cfg); } catch (e) { canPushGh = false; }
+    }
+    var uploadedCount = 0;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (!f || !f.name) continue;
+      if (!isFontFileName(f.name)) { invalid.push(f.name); continue; }
+      if (f.size > 5 * 1024 * 1024) { tooLarge.push(f.name); continue; }
+      var ab;
+      try { ab = await f.arrayBuffer(); } catch (e) { invalid.push(f.name); continue; }
+      var binaryInfo = /\.(ttf|otf)$/i.test(f.name) ? readFontBinaryName(ab) : null;
+      var safeName = sanitizeFontFileName(f.name);
+      var path = 'assets/' + safeName;
+      var existing = S.customFonts.filter(function (cf) { return cf && cf.path.toLowerCase() === path.toLowerCase(); })[0];
+      var dispName = existing ? existing.name : cleanFontDisplayName(safeName, binaryInfo);
+      var fam = existing ? existing.family : makeUniqueCssFamily(dispName, usedFams);
+      var id = existing ? existing.id : makeUniqueFontId(dispName, usedIds);
+      var fmt = fontFormatFromPath(safeName);
+      var blobUrl = URL.createObjectURL(f);
+      if (fontBlobUrls[path]) {
+        try { URL.revokeObjectURL(fontBlobUrls[path]); } catch (e) {}
+      }
+      fontBlobUrls[path] = blobUrl;
+      try {
+        if (typeof FontFace === 'function') {
+          var ffObj = new FontFace(fam, ab);
+          await ffObj.load();
+          document.fonts.add(ffObj);
+        }
+      } catch (e) {}
+      var entry = existing || { id: id, name: dispName, family: fam, path: path, format: fmt };
+      if (!existing) {
+        usedIds[id] = 1;
+        usedFams[fam.toLowerCase()] = 1;
+        S.customFonts.push(entry);
+      }
+      var b64 = arrayBufferToBase64(ab);
+      if (canPushGh) {
+        try {
+          await putFile(cfg, branch, path, b64, 'Upload font ' + safeName, !existing);
+          delete pending[path];
+          uploadedCount++;
+        } catch (e) {
+          pending[path] = { b64: b64, url: blobUrl };
+        }
+      } else {
+        pending[path] = { b64: b64, url: blobUrl };
+      }
+      added.push(entry);
+    }
+    if (added.length) {
+      if (opts.onUpload) opts.onUpload(added[0], added);
+      syncCustomFontsRegistry();
+      refreshAllFontDropdowns();
+      applyLayout();
+      chg();
+    }
+    var notes = [];
+    if (added.length) {
+      if (canPushGh && uploadedCount === added.length) {
+        notes.push('Added & uploaded ' + added.length + ' font' + (added.length === 1 ? '' : 's') + ' to assets/: ' + added.map(function (x) { return x.name; }).join(', ') + '. Tap Save to update site.json.');
+      } else if (canPushGh && uploadedCount > 0) {
+        notes.push('Added ' + added.length + ' font(s); ' + uploadedCount + ' uploaded to assets/. Tap Save to finish remaining uploads.');
+      } else {
+        notes.push('Loaded ' + added.length + ' font' + (added.length === 1 ? '' : 's') + ' for this session (' + added.map(function (x) { return x.name; }).join(', ') + '). Connect GitHub or upload to assets/ on GitHub to persist.');
+      }
+    }
+    if (invalid.length) notes.push('Ignored unsupported file(s): ' + invalid.join(', ') + '. Use .woff2, .woff, .ttf, or .otf.');
+    if (tooLarge.length) notes.push('Skipped file(s) over 5 MB: ' + tooLarge.join(', ') + '.');
+    fontManagerStatus = { text: notes.join(' '), err: (!added.length && (invalid.length > 0 || tooLarge.length > 0)) };
+    if (added.length) toast(added[0].name + (added.length > 1 ? (' +' + (added.length - 1) + ' more') : '') + ' ready in dropdowns.');
+    renderInspector();
+  }
+  async function scanAssetsFonts() {
+    if (fontScanBusy) return;
+    var cfg = Object.assign(guessCfg(), getCfg() || {});
+    if (!cfg.owner || !cfg.repo) {
+      fontManagerStatus = { text: 'Connect your GitHub repository first to scan assets/.', err: true };
+      renderInspector();
+      return;
+    }
+    fontScanBusy = true;
+    fontManagerStatus = { text: 'Scanning assets/ for fonts...', err: false };
+    renderInspector();
+    var hdrs = { 'Accept': 'application/vnd.github+json' };
+    if (cfg.token) hdrs.Authorization = 'Bearer ' + cfg.token;
+    var ref = cfg.branch ? ('?ref=' + encodeURIComponent(cfg.branch)) : '';
+    var foundPaths = [];
+    async function walkDir(dir) {
+      var url = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/contents/' + encodeURI(dir) + ref;
+      var r = await fetch(url, { headers: hdrs });
+      if (!r.ok) throw new Error('GitHub returned HTTP ' + r.status + (r.status === 403 ? ' (rate limit or token required)' : ''));
+      var arr = await r.json();
+      if (!Array.isArray(arr)) return;
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it) continue;
+        if (it.type === 'dir' && it.path) {
+          await walkDir(it.path);
+        } else if (it.type === 'file' && isFontFileName(it.name || it.path)) {
+          foundPaths.push(it.path || (dir + '/' + it.name));
+        }
+      }
+    }
+    try {
+      await walkDir('assets');
+      syncCustomFontsRegistry();
+      var existingPaths = {};
+      var usedIds = {};
+      var usedFams = getReservedCssFamilies('');
+      S.customFonts.forEach(function (cf) {
+        if (!cf) return;
+        existingPaths[String(cf.path).toLowerCase()] = 1;
+        usedIds[cf.id] = 1;
+      });
+      var newCount = 0;
+      foundPaths.sort().forEach(function (fp) {
+        if (existingPaths[fp.toLowerCase()]) return;
+        existingPaths[fp.toLowerCase()] = 1;
+        var cleanName = cleanFontDisplayName(fp);
+        var fam = makeUniqueCssFamily(cleanName, usedFams);
+        var id = makeUniqueFontId(cleanName, usedIds);
+        usedIds[id] = 1;
+        usedFams[fam.toLowerCase()] = 1;
+        S.customFonts.push({
+          id: id,
+          name: fam,
+          family: fam,
+          path: fp,
+          format: fontFormatFromPath(fp)
+        });
+        newCount++;
+      });
+      refreshAllFontDropdowns();
+      applyLayout();
+      if (newCount > 0) chg();
+      fontManagerStatus = {
+        text: 'Found ' + foundPaths.length + ' font' + (foundPaths.length === 1 ? '' : 's') + ' in assets/ (' + newCount + ' new added).',
+        err: false
+      };
+    } catch (e) {
+      fontManagerStatus = {
+        text: 'Could not scan assets/: ' + ((e && e.message) || 'network error') + (cfg.token ? '' : ' (Try connecting GitHub with a token.)'),
+        err: true
+      };
+    }
+    fontScanBusy = false;
+    renderInspector();
+  }
   function renderCustomFontControls(body, opts) {
     opts = opts || {};
+    syncCustomFontsRegistry();
     var box = h('div', { class: 'pic-field' });
-    if (S.fontFile) {
-      var labelName = S.fontFileName || String(S.fontFile).split('/').pop() || 'Custom font';
-      box.appendChild(h('p', { class: 'note', text: 'Uploaded font: ' + labelName }));
+    var dropInp = h('input', {
+      type: 'file',
+      multiple: 'multiple',
+      accept: '.woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf',
+      style: 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;'
+    });
+    dropInp.addEventListener('change', function () {
+      if (dropInp.files && dropInp.files.length) {
+        ingestFontFiles(dropInp.files, opts);
+      }
+      dropInp.value = '';
+    });
+    var dropZone = h('div', {
+      class: 'font-dropzone',
+      role: 'button',
+      tabindex: '0',
+      'aria-label': 'Upload or drop font files'
+    },
+      h('span', { class: 'font-dropzone-title', text: 'Drop font files here or click to upload' }),
+      h('span', { class: 'font-dropzone-sub', text: '.woff2, .woff, .ttf, .otf (multiple supported)' })
+    );
+    dropZone.appendChild(dropInp);
+    dropZone.addEventListener('click', function (e) {
+      if (e.target === dropInp) return;
+      dropInp.click();
+    });
+    dropZone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        dropInp.click();
+      }
+    });
+    ['dragenter', 'dragover'].forEach(function (evName) {
+      dropZone.addEventListener(evName, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('is-dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (evName) {
+      dropZone.addEventListener(evName, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('is-dragover');
+      });
+    });
+    dropZone.addEventListener('drop', function (e) {
+      var dt = e.dataTransfer;
+      if (dt && dt.files && dt.files.length) {
+        ingestFontFiles(dt.files, opts);
+      }
+    });
+    box.appendChild(dropZone);
+
+    var scanBtn = sb(fontScanBusy ? 'Scanning...' : 'Scan Assets / Refresh Fonts', function () {
+      scanAssetsFonts();
+    });
+    scanBtn.disabled = fontScanBusy;
+    box.appendChild(h('div', { class: 'row' }, scanBtn));
+
+    if (fontManagerStatus && fontManagerStatus.text) {
+      box.appendChild(h('p', {
+        class: 'font-manager-status' + (fontManagerStatus.err ? ' is-err' : ''),
+        text: fontManagerStatus.text
+      }));
     }
-    var uploadBtn = sb(S.fontFile ? 'Replace font file' : 'Upload font file', function () {
-      pickFont(function (p, fileName) {
-        S.fontFile = p;
-        S.fontFileName = fileName || '';
-        if (opts.onUpload) opts.onUpload(p, fileName);
-        chg();
-        renderInspector();
-      });
-    }, 'primary');
-    var rmBtn = S.fontFile ? sb('Remove font', function () {
-      S.fontFile = '';
-      S.fontFileName = '';
-      if (S.layout.headFont === 'custom') S.layout.headFont = 'sans';
-      if (S.layout.bodyFont === 'custom') S.layout.bodyFont = 'sans';
-      if (S.layout.netFontHead === 'custom') S.layout.netFontHead = '';
-      if (S.layout.netFontBody === 'custom') S.layout.netFontBody = '';
-      if (S.landing) {
-        if (S.landing.fonts && resolveLandingCaptionFontKey(S.landing.fonts.caption) === 'custom') {
-          S.landing.fonts.caption = 'Silkscreen';
+
+    if (S.customFonts && S.customFonts.length) {
+      var listWrap = h('div', { class: 'font-manager-list' });
+      S.customFonts.forEach(function (cf) {
+        if (!cf) return;
+        var prev = h('span', { class: 'font-manager-preview', text: 'AaBb' });
+        prev.style.fontFamily = '"' + cssEscapeFamily(cf.family) + '", ' + SYS;
+        var nameInp = h('input', {
+          class: 'font-manager-name',
+          type: 'text',
+          value: cf.name || '',
+          'aria-label': 'Display name for ' + cf.path
+        });
+        var cfId = cf.id;
+        function commitRename() {
+          var live = (Array.isArray(S.customFonts) ? S.customFonts : []).filter(function (x) { return x && x.id === cfId; })[0];
+          if (!live) return;
+          var nextName = nameInp.value.replace(/\s+/g, ' ').trim();
+          if (!nextName) { nameInp.value = live.name; return; }
+          if (nextName === live.name) return;
+          live.name = nextName;
+          refreshAllFontDropdowns();
+          applyLayout();
+          chg();
         }
-        if (S.landing.cursorFont === 'custom') S.landing.cursorFont = 'editundo';
-        if (S.landing.fontMain1Head === 'custom') S.landing.fontMain1Head = '';
-        if (S.landing.fontMain1Body === 'custom') S.landing.fontMain1Body = '';
-        if (S.landing.fontHead === 'custom') S.landing.fontHead = '';
-        if (S.landing.fontBody === 'custom') S.landing.fontBody = '';
-      }
-      if (S.workPage) {
-        if (S.workPage.fontHead === 'custom') S.workPage.fontHead = '';
-        if (S.workPage.fontBody === 'custom') S.workPage.fontBody = '';
-      }
-      if (S.shop) {
-        if (S.shop.font === 'custom') S.shop.font = '';
-        if (S.shop.fontHead === 'custom') S.shop.fontHead = '';
-        if (S.shop.fontBody === 'custom') S.shop.fontBody = '';
-        if (S.shop.fontDesc === 'custom') S.shop.fontDesc = '';
-      }
-      (S.customPages || []).forEach(function (pg) {
-        if (!pg) return;
-        if (pg.font === 'custom') pg.font = '';
-        if (pg.fontHead === 'custom') pg.fontHead = '';
-        if (pg.fontBody === 'custom') pg.fontBody = '';
+        nameInp.addEventListener('blur', commitRename);
+        nameInp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); nameInp.blur(); }
+        });
+        var rmBtn = h('button', {
+          class: 'ib',
+          type: 'button',
+          title: 'Remove from font list (keeps file on GitHub)',
+          'aria-label': 'Remove ' + cf.name + ' from font list',
+          onclick: function () {
+            S.customFonts = S.customFonts.filter(function (x) { return x && x.id !== cf.id; });
+            if (S.fontFile && cf.path === S.fontFile) {
+              S.fontFile = '';
+              S.fontFileName = '';
+            }
+            delete pending[cf.path];
+            clearFontKeyReferences(cf.id);
+            refreshAllFontDropdowns();
+            applyLayout();
+            chg();
+            renderInspector();
+          }
+        }, icon('trash', 14));
+        listWrap.appendChild(h('div', { class: 'font-manager-item' },
+          h('div', { class: 'font-manager-top' }, prev, nameInp, rmBtn),
+          h('span', { class: 'font-manager-path', text: cf.path, title: cf.path })
+        ));
       });
-      chg();
-      renderInspector();
-    }) : null;
-    box.appendChild(h('div', { class: 'row' }, uploadBtn, rmBtn));
+      box.appendChild(listWrap);
+    }
+
     box.appendChild(h('p', {
       class: 'note',
-      text: opts.hint || 'Supports .ttf, .otf, .woff, and .woff2 files (up to 3 MB).'
+      text: opts.hint || 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to add them to every font picker. Rename any font directly in the list.'
     }));
     body.appendChild(box);
   }
 
   function buildPageFontOptions(defaultLabel) {
+    syncCustomFontsRegistry();
     return [['', defaultLabel || 'Global default']].concat(
-      FONT_ORDER.filter(function (k) { return k !== 'custom' || !!S.fontFile; })
-        .map(function (k) { return [k, (FONTS[k] && FONTS[k].name) || k]; })
+      FONT_ORDER.map(function (k) { return [k, (FONTS[k] && FONTS[k].name) || k]; })
     );
   }
   function renderPageFontControls(body, obj, opts) {
     opts = opts || {};
     var headKey = opts.headKey || 'fontHead';
     var bodyKey = opts.bodyKey || 'fontBody';
-    var headOpts = buildPageFontOptions(opts.headDefault || 'Global default');
-    var bodyOpts = buildPageFontOptions(opts.bodyDefault || 'Global default');
+    var headDef = opts.headDefault || 'Global default';
+    var bodyDef = opts.bodyDefault || 'Global default';
+    var headOpts = buildPageFontOptions(headDef);
+    var bodyOpts = buildPageFontOptions(bodyDef);
     if (opts.title !== false) section(body, opts.title || 'Page fonts');
     body.appendChild(fSelect('Main Font (headings, titles, buttons)', headOpts, obj[headKey] || '', function (v) {
       obj[headKey] = v;
@@ -10621,23 +11197,24 @@
       applyLayout();
       chg();
       renderInspector();
-    }));
+    }, { fontKind: 'page', defaultLabel: headDef }));
     body.appendChild(fSelect('Secondary Font (body, subtitles, handles, meta)', bodyOpts, obj[bodyKey] || '', function (v) {
       obj[bodyKey] = v;
       if (opts.onChange) opts.onChange('body', v);
       applyLayout();
       chg();
       renderInspector();
-    }));
+    }, { fontKind: 'page', defaultLabel: bodyDef }));
     if (opts.descKey) {
-      var descOpts = buildPageFontOptions(opts.descDefault || 'Same as Secondary Font');
+      var descDef = opts.descDefault || 'Same as Secondary Font';
+      var descOpts = buildPageFontOptions(descDef);
       body.appendChild(fSelect('Description Font (product description)', descOpts, obj[opts.descKey] || '', function (v) {
         obj[opts.descKey] = v;
         if (opts.onChange) opts.onChange('desc', v);
         applyLayout();
         chg();
         renderInspector();
-      }));
+      }, { fontKind: 'page', defaultLabel: descDef }));
     }
     body.appendChild(h('p', { class: 'note', text: opts.hint || 'Main Font controls all titles, headings, project/door names, and button labels on this page. Secondary Font controls body copy, descriptions, subtitles, handles, captions, and metadata.' }));
   }
@@ -10742,9 +11319,9 @@
       hint: cfg.fontHint
     });
     renderCustomFontControls(body, {
-      hint: cfg.uploadHint || 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font in the pickers above.',
-      onUpload: cfg.onUploadFont || function () {
-        obj[cfg.headKey || 'fontHead'] = 'custom';
+      hint: cfg.uploadHint || 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to add them to every font picker.',
+      onUpload: cfg.onUploadFont || function (entry) {
+        if (entry && entry.id) obj[cfg.headKey || 'fontHead'] = entry.id;
       }
     });
   }
@@ -11081,8 +11658,8 @@
           fontHint: isShop
             ? 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, handles, tags, and metadata. Description Font controls Shop product description text only (defaults to Secondary Font when unset).'
             : 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, descriptions, handles, tags, and metadata.',
-          uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
-          onUploadFont: function () { pageCfg.fontHead = 'custom'; pageCfg.fontBody = 'custom'; },
+          uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on this page.',
+          onUploadFont: function (entry) { if (entry && entry.id) { pageCfg.fontHead = entry.id; } },
           popup: hasShopPopup ? {
             deskKey: 'modalScaleDesk',
             tabKey: 'modalScaleTab',
@@ -11982,8 +12559,8 @@
             headKey: 'fontMain1Head',
             bodyKey: 'fontMain1Body',
             fontHint: 'Main Font controls the opening headline, reveal text, block headings, and button labels. Secondary Font controls block subtitles and captions.',
-            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 1.',
-            onUploadFont: function () { L1.fontMain1Head = 'custom'; }
+            uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on Main 1.',
+            onUploadFont: function (entry) { if (entry && entry.id) L1.fontMain1Head = entry.id; }
           });
         } },
         { n: 'Colours', f: function (body) {
@@ -12067,8 +12644,8 @@
               headKey: 'fontHead',
               bodyKey: 'fontBody',
               fontHint: 'Main Font controls door titles and button labels (WORK, NETWORK, THE SHOP). Secondary Font controls door captions, status line, and ticker.',
-              uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
-              onUploadFont: function () { L.fontHead = 'custom'; }
+              uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on Main 2.',
+              onUploadFont: function (entry) { if (entry && entry.id) L.fontHead = entry.id; }
             });
           } },
           buttonsTab,
@@ -12086,12 +12663,9 @@
             section(body, 'Cursor & Ticker');
             body.appendChild(fSwitch('Custom cursor', L.customCursor !== false, function (v) { L.customCursor = v; chg(); renderInspector(); }));
             body.appendChild(fText('Cursor text (fallback)', L.cursorLabel, function (v) { L.cursorLabel = v; chg(); }, { ph: 'HIRE' }));
-            var curFontOpts = Object.keys(CURSOR_FONTS)
-              .filter(function (k) { return k !== 'custom' || !!S.fontFile; })
-              .map(function (k) { return [k, CURSOR_FONTS[k].name]; });
-            body.appendChild(fSelect('Cursor cube font', curFontOpts, L.cursorFont || 'editundo', function (v) {
+            body.appendChild(fSelect('Cursor cube font', buildCursorFontOptions(), L.cursorFont || 'editundo', function (v) {
               L.cursorFont = v; chg(); renderInspector();
-            }));
+            }, { fontKind: 'cursor', defaultLabel: 'Edit Undo' }));
             body.appendChild(fRange('Ticker speed', 20, 140, 4, function () { return clampNum(L.tickerSpeed, 64, 20, 140); }, function (v) { L.tickerSpeed = v; }, ' px/s'));
             body.appendChild(fSeg('Ticker direction', [['ltr', 'Left to right'], ['rtl', 'Right to left']], L.tickerReverse ? 'rtl' : 'ltr', function (v) {
               L.tickerReverse = (v === 'rtl'); chg(); renderInspector();
@@ -12143,8 +12717,8 @@
             headKey: 'fontHead',
             bodyKey: 'fontBody',
             fontHint: 'Main Font controls door titles and button labels. Secondary Font controls door captions, status line, and ticker.',
-            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Main 2.',
-            onUploadFont: function () { L.fontHead = 'custom'; }
+            uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on Main 2.',
+            onUploadFont: function (entry) { if (entry && entry.id) L.fontHead = entry.id; }
           });
         } },
         { n: 'Sides', f: function (body) {
@@ -12215,8 +12789,8 @@
             headKey: 'fontHead',
             bodyKey: 'fontBody',
             fontHint: 'Main Font controls Work title, project names, and button labels including Back. Secondary Font controls intro copy, kicker, metadata, and footer.',
-            uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Work.',
-            onUploadFont: function () { WP.fontHead = 'custom'; },
+            uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on Work.',
+            onUploadFont: function (entry) { if (entry && entry.id) WP.fontHead = entry.id; },
             popup: {
               deskKey: 'modalScaleDesk',
               tabKey: 'modalScaleTablet',
@@ -13178,8 +13752,8 @@
       bodyKey: 'netFontBody',
       bodyDefault: 'Montserrat (default)',
       fontHint: 'Main Font controls link titles (X, Behance, WhatsApp), Work with us button, Back button, and drawer headings. Secondary Font controls handles, descriptions, and metadata.',
-      uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on Network.',
-      onUploadFont: function () { L.netFontHead = 'custom'; },
+      uploadHint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them on Network.',
+      onUploadFont: function (entry) { if (entry && entry.id) L.netFontHead = entry.id; },
       extraLayout: function (box) {
         box.appendChild(fSeg('Column width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide'], ['xl', 'Extra wide']], L.width, function (v) { L.width = v; applyLayout(); chg(); }));
         box.appendChild(fRange('Desktop Grid Card Height', 52, 220, 4, function () { return clampNum(L.netCardHeight, 96, 52, 220); }, function (v) { L.netCardHeight = v; applyLayout(); }, ' px'));
@@ -13325,10 +13899,11 @@
     ));
     body.appendChild(h('p', { class: 'note', text: 'Keeps Edit Undo constant on Work, Network, and The Shop while changing the secondary font across the main screen.' }));
     renderCustomFontControls(body, {
-      hint: 'Upload a font file (.ttf, .otf, .woff or .woff2, up to 3 MB) to use it immediately on the secondary text and make My own font available in Headings & Text below.',
-      onUpload: function () {
+      hint: 'Drop .woff2, .woff, .ttf, or .otf font files above or scan assets/ to use them across all pickers below.',
+      onUpload: function (entry) {
+        if (!entry || !entry.id) return;
         if (!S.landing.fonts || typeof S.landing.fonts !== 'object') S.landing.fonts = { main: 'Edit Undo', caption: 'Silkscreen' };
-        S.landing.fonts.caption = 'My Custom Font';
+        S.landing.fonts.caption = entry.name || entry.family;
       }
     });
     section(body, 'Headings');
@@ -13638,6 +14213,9 @@
   function usedPaths() {
     var u = {};
     var list = [S.logo, S.banner, S.fontFile].concat(S.work.items.map(function (x) { return x.image; }));
+    (Array.isArray(S.customFonts) ? S.customFonts : []).forEach(function (cf) {
+      if (cf && cf.path) list.push(cf.path);
+    });
     /* Include Main, Work, Network, and Shop button/product images so uploads are saved cleanly. */
     var CH = S.choose || {};
     list.push(CH.bg, CH.work && CH.work.image, CH.network && CH.network.image);
