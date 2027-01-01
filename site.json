@@ -805,14 +805,7 @@
         "fg": "",
         "border": "#d9d9d9",
         "buttons": [],
-        "links": [
-          {
-            "id": "7g6m67",
-            "label": "Dont click this",
-            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "openTarget": "newtab"
-          }
-        ],
+        "links": [],
         "modalColors": {},
         "media": [
           {
@@ -835,25 +828,50 @@
         "id": "shop-item-2",
         "title": "Blender Add-on",
         "tag": "Free tool · Editable",
-        "description": "Free Testlabs Blender add-on. Paste a $0 Whop Free URL or direct static/R2 download URL in the Shop editor.",
+        "description": "Stop losing renders to Blender GUI crashes.\n\nArc's Render Terminal launches your render inside a fully detached blender -b background console instead of the GUI. It saves or snapshots your scene, generates a temporary Python helper and launcher, confirms the console process is alive, and gets out of the way.\n\nZero bloat: no third-party dependencies, no bundled wheels, no background network calls, and no --factory-startup wiping out your GPU config, add-ons, or color management.\n\nWhat it does:\n- Free up RAM and VRAM: Optional \"Close Blender GUI after launch\" shuts down the interface only after the render console is verified alive.\n- Non-destructive overrides: Override resolution (percentage-only or custom with presets, Match Current Scene, and Lock Aspect Ratio), Cycles samples, CPU threads, and output path/name for that render only. Changes run in memory inside the child process and never overwrite your saved .blend.\n- Exact pixel readout: Uses Blender 5.3's truncation math so the resolution you see is the resolution you get, with warnings for odd video dimensions.\n- Flexible frame modes: Render the Current Frame, Animation Range, or validated Custom Frames / Ranges (for example 1-10, 15, 22-30).\n- Safe snapshots and cleanup: Auto-save your current project or render from a temporary copy that remaps relative asset paths and keeps relative output paths anchored to your project. Temp files auto-delete only after exit code 0, and stay put on failure so you can inspect them.\n- Pre-flight checks: Validates camera, frame syntax, output writability, command length, extra CLI flags, and path-template rules before launch.\n- Console that stays open: Shows timestamps, effective resolution, live progress, elapsed time, and exact exit code, then pauses so tracebacks never vanish.\n- Clean, compact UI: Native collapsible sections in Properties -> Output (plus Render -> Render in Terminal). Toggle state lives on WindowManager, so opening panels never marks your project dirty.\n\nCompatibility & Details:\n- Blender: 5.3.0 or newer (verified on 5.3.0 and 5.3.1).\n- OS: Built and verified for Windows 10/11 x64 (Linux/macOS included as a best-effort POSIX shell fallback).\n- Privacy: No background network calls and no declared network permission.\n- Install: Edit -> Preferences -> Extensions -> Install from Disk, then select the .zip directly.\n- License: GPL-3.0-or-later.\n\nBuilt this because crashes suck.\nIf anything breaks, feels off, or just annoys you, tell me directly.",
         "image": "",
         "url": "",
         "downloadUrl": "",
-        "ctaLabel": "Get Free",
+        "ctaLabel": "",
         "openTarget": "panel",
-        "pricingMode": "free",
+        "pricingMode": "paid",
         "ribbonLabel": "FREE",
         "ribbonBg": "#d9d9d9",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "#181818",
-        "fg": "#d9d9d9",
-        "border": "#d9d9d9",
-        "buttons": [],
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "buttons": [
+          {
+            "id": "t2mp5l",
+            "label": "Download From Google Drive",
+            "url": "https://drive.google.com/drive/folders/1pQrzp7ycfzwiMZSCSMYZH1InW5ii02AO?usp=sharing",
+            "openTarget": "same",
+            "style": "solid",
+            "bg": "#fec700",
+            "fg": "#181818",
+            "border": ""
+          }
+        ],
         "links": [],
-        "modalColors": {},
-        "media": [],
-        "hidePrimaryBtn": false,
+        "modalColors": {
+          "bg": "",
+          "mediaBg": "",
+          "panelBg": "",
+          "buyBg": "",
+          "ctaFg": "",
+          "muted": "",
+          "desc": "",
+          "title": "",
+          "ctaBorder": ""
+        },
+        "media": [
+          {
+            "src": "images/project-mx2qs5b9.webp"
+          }
+        ],
+        "hidePrimaryBtn": true,
         "ctaStyle": "accent"
       },
       {
@@ -915,7 +933,7 @@
             "serial": "02/05",
             "price": "$4",
             "whopUrl": "https://whop.com/checkout/plan_ognCkCQzpZwKk",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -925,7 +943,7 @@
             "serial": "03/05",
             "price": "$15",
             "whopUrl": "https://whop.com/checkout/plan_ssmX5UyIRkuek",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -935,7 +953,7 @@
             "serial": "04/05",
             "price": "$60",
             "whopUrl": "https://whop.com/checkout/plan_N9E4exMMGd728",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -945,7 +963,7 @@
             "serial": "05/05",
             "price": "$250",
             "whopUrl": "https://whop.com/checkout/plan_YEr6Y3MPJiBHV",
-            "status": "locked",
+            "status": "available",
             "buyerHandle": "",
             "claimedAt": "",
             "note": ""
@@ -955,14 +973,7 @@
         "fg": "",
         "border": "#d9d9d9",
         "buttons": [],
-        "links": [
-          {
-            "id": "7g6m67",
-            "label": "Dont click this",
-            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "openTarget": "newtab"
-          }
-        ],
+        "links": [],
         "modalColors": {},
         "media": [
           {
@@ -985,25 +996,50 @@
         "id": "shop-item-2",
         "title": "Blender Add-on",
         "tag": "Free tool · Editable",
-        "description": "Free Testlabs Blender add-on. Paste a $0 Whop Free URL or direct static/R2 download URL in the Shop editor.",
+        "description": "Stop losing renders to Blender GUI crashes.\n\nArc's Render Terminal launches your render inside a fully detached blender -b background console instead of the GUI. It saves or snapshots your scene, generates a temporary Python helper and launcher, confirms the console process is alive, and gets out of the way.\n\nZero bloat: no third-party dependencies, no bundled wheels, no background network calls, and no --factory-startup wiping out your GPU config, add-ons, or color management.\n\nWhat it does:\n- Free up RAM and VRAM: Optional \"Close Blender GUI after launch\" shuts down the interface only after the render console is verified alive.\n- Non-destructive overrides: Override resolution (percentage-only or custom with presets, Match Current Scene, and Lock Aspect Ratio), Cycles samples, CPU threads, and output path/name for that render only. Changes run in memory inside the child process and never overwrite your saved .blend.\n- Exact pixel readout: Uses Blender 5.3's truncation math so the resolution you see is the resolution you get, with warnings for odd video dimensions.\n- Flexible frame modes: Render the Current Frame, Animation Range, or validated Custom Frames / Ranges (for example 1-10, 15, 22-30).\n- Safe snapshots and cleanup: Auto-save your current project or render from a temporary copy that remaps relative asset paths and keeps relative output paths anchored to your project. Temp files auto-delete only after exit code 0, and stay put on failure so you can inspect them.\n- Pre-flight checks: Validates camera, frame syntax, output writability, command length, extra CLI flags, and path-template rules before launch.\n- Console that stays open: Shows timestamps, effective resolution, live progress, elapsed time, and exact exit code, then pauses so tracebacks never vanish.\n- Clean, compact UI: Native collapsible sections in Properties -> Output (plus Render -> Render in Terminal). Toggle state lives on WindowManager, so opening panels never marks your project dirty.\n\nCompatibility & Details:\n- Blender: 5.3.0 or newer (verified on 5.3.0 and 5.3.1).\n- OS: Built and verified for Windows 10/11 x64 (Linux/macOS included as a best-effort POSIX shell fallback).\n- Privacy: No background network calls and no declared network permission.\n- Install: Edit -> Preferences -> Extensions -> Install from Disk, then select the .zip directly.\n- License: GPL-3.0-or-later.\n\nBuilt this because crashes suck.\nIf anything breaks, feels off, or just annoys you, tell me directly.",
         "image": "",
         "url": "",
         "downloadUrl": "",
-        "ctaLabel": "Get Free",
+        "ctaLabel": "",
         "openTarget": "panel",
-        "pricingMode": "free",
+        "pricingMode": "paid",
         "ribbonLabel": "FREE",
         "ribbonBg": "#d9d9d9",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "#181818",
-        "fg": "#d9d9d9",
-        "border": "#d9d9d9",
-        "buttons": [],
+        "bg": "",
+        "fg": "",
+        "border": "",
+        "buttons": [
+          {
+            "id": "t2mp5l",
+            "label": "Download From Google Drive",
+            "url": "https://drive.google.com/drive/folders/1pQrzp7ycfzwiMZSCSMYZH1InW5ii02AO?usp=sharing",
+            "openTarget": "same",
+            "style": "solid",
+            "bg": "#fec700",
+            "fg": "#181818",
+            "border": ""
+          }
+        ],
         "links": [],
-        "modalColors": {},
-        "media": [],
-        "hidePrimaryBtn": false,
+        "modalColors": {
+          "bg": "",
+          "mediaBg": "",
+          "panelBg": "",
+          "buyBg": "",
+          "ctaFg": "",
+          "muted": "",
+          "desc": "",
+          "title": "",
+          "ctaBorder": ""
+        },
+        "media": [
+          {
+            "src": "images/project-mx2qs5b9.webp"
+          }
+        ],
+        "hidePrimaryBtn": true,
         "ctaStyle": "accent"
       },
       {
