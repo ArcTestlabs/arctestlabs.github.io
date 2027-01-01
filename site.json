@@ -839,7 +839,7 @@
         "ribbonBg": "#ffff00",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "#5e5b00",
+        "bg": "",
         "fg": "",
         "border": "",
         "buttons": [
@@ -850,7 +850,7 @@
             "openTarget": "same",
             "style": "solid",
             "bg": "#fec700",
-            "fg": "",
+            "fg": "#0e0e0e",
             "border": ""
           }
         ],
@@ -1008,7 +1008,7 @@
         "ribbonBg": "#ffff00",
         "ribbonFg": "#0e0e0e",
         "slots": [],
-        "bg": "#5e5b00",
+        "bg": "",
         "fg": "",
         "border": "",
         "buttons": [
@@ -1019,7 +1019,7 @@
             "openTarget": "same",
             "style": "solid",
             "bg": "#fec700",
-            "fg": "",
+            "fg": "#0e0e0e",
             "border": ""
           }
         ],
