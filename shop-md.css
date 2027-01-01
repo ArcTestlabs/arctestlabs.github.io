@@ -1,0 +1,423 @@
+/* Strictly scoped Testlabs Shop Markdown styles (GitHub Pages drop-in)
+   Uses already-loaded Edit Undo BRK + #0e0e0e / #161616 / #d9d9d9 / #df3649.
+   Zero SVG files or <img> headers required. */
+
+.shop-md {
+  counter-reset: tl-sec;
+  font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
+  font-size: calc(clamp(0.92rem, 1vw, 0.98rem) * clamp(0.88, var(--sm-scale, 1), 1.15));
+  line-height: 1.6;
+  color: var(--sm-desc, #d9d9d9);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.shop-md > :first-child { margin-top: 0; }
+.shop-md > :last-child { margin-bottom: 0; }
+
+/* H1: Sharp framed hero banner with #df3649 left bar */
+.shop-md h1 {
+  position: relative;
+  display: block;
+  margin: 0 0 0.85em;
+  padding: 0.72em 1em 0.72em calc(1em + 8px);
+  background: #161616;
+  border: 1.5px solid #d9d9d9;
+  box-shadow: 5px 5px 0 #000000;
+  color: #ffffff;
+  font-family: var(--sub-font-head, "Edit Undo BRK", "Silkscreen", monospace);
+  font-size: clamp(1.22rem, 1.8vw, 1.62rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  border-radius: 0;
+}
+
+.shop-md h1::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8px;
+  background: #df3649;
+  border-right: 1px solid #0e0e0e;
+}
+
+/* H2: Auto-numbered red square box (01, 02, 03...) + uppercase title + red line & ending square */
+.shop-md h2 {
+  counter-increment: tl-sec;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 1.45em 0 0.85em;
+  padding: 0 10px 0 0;
+  min-height: 34px;
+  background: #161616;
+  border: 1.2px solid #d9d9d9;
+  box-shadow: 4px 4px 0 #000000;
+  color: #ffffff;
+  font-family: var(--sub-font-head, "Edit Undo BRK", "Silkscreen", monospace);
+  font-size: clamp(0.88rem, 1.05vw, 1rem);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+
+.shop-md h2::before {
+  content: counter(tl-sec, decimal-leading-zero);
+  flex: 0 0 36px;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+  background: #df3649;
+  color: #0e0e0e;
+  border-right: 1.2px solid #d9d9d9;
+  font-family: var(--sub-font-head, "Edit Undo BRK", "Silkscreen", monospace);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+}
+
+.shop-md h2::after {
+  content: "";
+  flex: 1 1 20px;
+  min-width: 18px;
+  height: 6px;
+  margin-left: 12px;
+  background: #df3649;
+  clip-path: polygon(
+    0 2.2px,
+    calc(100% - 6px) 2.2px,
+    calc(100% - 6px) 0,
+    100% 0,
+    100% 6px,
+    calc(100% - 6px) 6px,
+    calc(100% - 6px) 3.8px,
+    0 3.8px
+  );
+}
+
+.shop-md h3,
+.shop-md h4,
+.shop-md h5,
+.shop-md h6 {
+  font-family: var(--sub-font-head, "Edit Undo BRK", "Silkscreen", monospace);
+  color: #ffffff;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.22;
+  margin: 1.15em 0 0.45em;
+}
+
+.shop-md h3 { font-size: 0.95rem; }
+.shop-md h4,
+.shop-md h5,
+.shop-md h6 { font-size: 0.85rem; }
+
+/* Body copy, inline emphasis & metadata badge paragraphs */
+.shop-md p {
+  margin: 0.72em 0;
+  color: var(--sm-desc, #d9d9d9);
+}
+
+.shop-md strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.shop-md em {
+  font-style: italic;
+  color: #cfcfcf;
+}
+
+.shop-md del {
+  text-decoration: line-through;
+  color: #8a8a8a;
+}
+
+.shop-md hr {
+  border: 0;
+  border-top: 1px solid rgba(217, 217, 217, 0.24);
+  margin: 1.2em 0;
+}
+
+.shop-md a {
+  color: #df3649;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.shop-md a:hover {
+  color: #0e0e0e;
+  background: #df3649;
+  text-decoration: none;
+}
+
+.shop-md a:focus-visible {
+  outline: 2px solid #df3649;
+  outline-offset: 2px;
+}
+
+.shop-md img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.6em auto;
+}
+
+/* Lists */
+.shop-md ul,
+.shop-md ol {
+  margin: 0.72em 0;
+  padding-left: 1.35em;
+}
+
+.shop-md ul { list-style: square; }
+.shop-md ol { list-style: decimal; }
+.shop-md li { margin: 0.36em 0; }
+
+.shop-md li::marker {
+  color: #df3649;
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Blockquotes: monochrome frame with #df3649 left bar */
+.shop-md blockquote {
+  margin: 0.9em 0;
+  padding: 0.7em 0.95em;
+  background: #161616;
+  border: 1px solid rgba(217, 217, 217, 0.24);
+  border-left: 3px solid #df3649;
+  box-shadow: 3px 3px 0 #000000;
+  color: #d9d9d9;
+  border-radius: 0;
+}
+
+.shop-md blockquote > :first-child { margin-top: 0; }
+.shop-md blockquote > :last-child { margin-bottom: 0; }
+
+/* Inline code badges */
+.shop-md code {
+  display: inline-block;
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78em;
+  line-height: 1.35;
+  background: #161616;
+  color: #f0f0f0;
+  border: 1px solid rgba(217, 217, 217, 0.28);
+  padding: 0.1em 0.4em;
+  vertical-align: baseline;
+  border-radius: 0;
+}
+
+/* Fenced code blocks */
+.shop-md pre {
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  background: #0e0e0e;
+  color: #d9d9d9;
+  border: 1px solid rgba(217, 217, 217, 0.28);
+  box-shadow: 3px 3px 0 #000000;
+  padding: 0.8em 0.95em;
+  margin: 0.9em 0;
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  border-radius: 0;
+}
+
+.shop-md pre code {
+  display: block;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Tables: horizontal scroll safe inside narrow modal column */
+.shop-md table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9em 0;
+  font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
+  font-size: 0.82rem;
+  line-height: 1.45;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid rgba(217, 217, 217, 0.28);
+  background: #0e0e0e;
+}
+
+.shop-md thead {
+  background: #161616;
+}
+
+.shop-md th,
+.shop-md td {
+  padding: 0.55em 0.68em;
+  border: 1px solid rgba(217, 217, 217, 0.18);
+  text-align: left;
+  vertical-align: top;
+}
+
+.shop-md th {
+  background: #161616;
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.shop-md tbody tr:nth-child(even) td { background: #141414; }
+.shop-md tbody tr:nth-child(odd) td { background: #0e0e0e; }
+
+/* Collapsible <details> / <summary> */
+.shop-md details {
+  margin: 0.95em 0;
+  background: #121212;
+  border: 1px solid rgba(217, 217, 217, 0.3);
+  box-shadow: 3px 3px 0 #000000;
+  border-radius: 0;
+}
+
+.shop-md details[open] {
+  border-color: rgba(217, 217, 217, 0.52);
+}
+
+.shop-md summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.62em 0.85em;
+  background: #161616;
+  color: #ffffff;
+  font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.shop-md summary::-webkit-details-marker { display: none; }
+.shop-md summary::after {
+  content: "+";
+  color: #df3649;
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+  line-height: 1;
+}
+.shop-md details[open] summary::after { content: "-"; }
+.shop-md details[open] summary { border-bottom: 1px solid rgba(217, 217, 217, 0.22); }
+.shop-md details > :not(summary) { margin: 0.7em 0.85em; }
+.shop-md details > table { width: calc(100% - 1.7em); margin: 0.75em 0.85em; }
+
+/* Mermaid flowchart container: dark monochrome matching Testlabs */
+.shop-md .shop-md-mermaid {
+  margin: 0.9em 0;
+  padding: 0.75em;
+  background: #0e0e0e;
+  border: 1px solid rgba(217, 217, 217, 0.28);
+  box-shadow: 3px 3px 0 #000000;
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 0;
+}
+
+.shop-md .shop-md-mermaid svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.shop-md .shop-md-mermaid .nodeLabel,
+.shop-md .shop-md-mermaid .edgeLabel {
+  color: #d9d9d9 !important;
+  font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 11px !important;
+}
+
+.shop-md .shop-md-mermaid-fallback {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+
+/* Editor wrapper for Edit / Preview / Import .md */
+.shop-md-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-md-editor.is-dragover {
+  outline: 2px dashed #df3649;
+  outline-offset: 2px;
+}
+
+.shop-md-editor-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.shop-md-editor-btn {
+  padding: 4px 10px;
+  background: #161616;
+  color: #d9d9d9;
+  border: 1px solid rgba(217, 217, 217, 0.3);
+  border-radius: 0;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.shop-md-editor-btn.is-active {
+  background: #df3649;
+  color: #0e0e0e;
+  border-color: #df3649;
+}
+
+.shop-md-editor-preview {
+  min-height: 160px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 12px;
+  background: #0e0e0e;
+  border: 1px solid rgba(217, 217, 217, 0.28);
+}
+
+/* Narrow modal adjustment so H2 red line stays crisp even on phones */
+@media (max-width: 480px) {
+  .shop-md h2 {
+    font-size: 0.84rem;
+    padding-right: 8px;
+  }
+  .shop-md h2::before {
+    flex: 0 0 30px;
+    margin-right: 9px;
+    font-size: 0.82rem;
+  }
+  .shop-md h2::after {
+    margin-left: 8px;
+    min-width: 12px;
+  }
+}

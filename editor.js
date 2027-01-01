@@ -6230,7 +6230,13 @@
       info.appendChild(h('div', { class: 'shop-modal-rule' }));
     }
     if (item.description) {
-      info.appendChild(h('p', { class: 'shop-modal-desc', text: item.description }));
+      var descEl = h('div', { class: 'shop-modal-desc shop-md' });
+      if (window.TestlabsShopMD && window.TestlabsShopMD.renderInto) {
+        window.TestlabsShopMD.renderInto(descEl, item.description);
+      } else {
+        descEl.textContent = item.description;
+      }
+      info.appendChild(descEl);
     }
     if (itemLinks.length) {
       var linksBox = h('div', { class: 'shop-modal-links' });
@@ -11789,7 +11795,14 @@
         section(body, 'Card / Product');
         body.appendChild(fText('Title', sit.title, function (v) { sit.title = v; chg(); }, { ph: 'Product name' }));
         body.appendChild(fText('Small line / Tag', sit.tag, function (v) { sit.tag = v; chg(); }, { ph: '$25 · Digital' }));
-        body.appendChild(fArea('Description (inside preview)', sit.description, function (v) { sit.description = v; chg(); }, 3));
+        var descField = fArea('Description (inside preview)', sit.description, function (v) { sit.description = v; chg(); }, 3);
+        body.appendChild(descField);
+        var descTa = descField.querySelector('textarea');
+        if (descTa && window.TestlabsShopMD && window.TestlabsShopMD.enhanceEditorTextarea) {
+          window.TestlabsShopMD.enhanceEditorTextarea(descTa, {
+            onChange: function (v) { sit.description = v; chg(); }
+          });
+        }
         body.appendChild(fText('Card button label (optional)', sit.ctaLabel, function (v) { sit.ctaLabel = v; chg(); }, { ph: 'Leave blank to click card' }));
 
         section(body, 'Preview window scale');
