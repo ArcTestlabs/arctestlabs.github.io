@@ -829,7 +829,7 @@
         "title": "Arc's Render Terminal",
         "tag": "No more Blender crash!",
         "description": "Stop losing renders to Blender GUI crashes.\n\nArc's Render Terminal launches your render inside a fully detached blender -b background console instead of the GUI. It saves or snapshots your scene, generates a temporary Python helper and launcher, confirms the console process is alive, and gets out of the way.\n\nZero bloat: no third-party dependencies, no bundled wheels, no background network calls, and no --factory-startup wiping out your GPU config, add-ons, or color management.\n\nWhat it does:\n- Free up RAM and VRAM: Optional \"Close Blender GUI after launch\" shuts down the interface only after the render console is verified alive.\n- Non-destructive overrides: Override resolution (percentage-only or custom with presets, Match Current Scene, and Lock Aspect Ratio), Cycles samples, CPU threads, and output path/name for that render only. Changes run in memory inside the child process and never overwrite your saved .blend.\n- Exact pixel readout: Uses Blender 5.3's truncation math so the resolution you see is the resolution you get, with warnings for odd video dimensions.\n- Flexible frame modes: Render the Current Frame, Animation Range, or validated Custom Frames / Ranges (for example 1-10, 15, 22-30).\n- Safe snapshots and cleanup: Auto-save your current project or render from a temporary copy that remaps relative asset paths and keeps relative output paths anchored to your project. Temp files auto-delete only after exit code 0, and stay put on failure so you can inspect them.\n- Pre-flight checks: Validates camera, frame syntax, output writability, command length, extra CLI flags, and path-template rules before launch.\n- Console that stays open: Shows timestamps, effective resolution, live progress, elapsed time, and exact exit code, then pauses so tracebacks never vanish.\n- Clean, compact UI: Native collapsible sections in Properties -> Output (plus Render -> Render in Terminal). Toggle state lives on WindowManager, so opening panels never marks your project dirty.\n\nCompatibility & Details:\n- Blender: 5.3.0 or newer (verified on 5.3.0 and 5.3.1).\n- OS: Built and verified for Windows 10/11 x64 (Linux/macOS included as a best-effort POSIX shell fallback).\n- Privacy: No background network calls and no declared network permission.\n- Install: Edit -> Preferences -> Extensions -> Install from Disk, then select the .zip directly.\n- License: GPL-3.0-or-later.\n\nBuilt this because crashes suck.\nIf anything breaks, feels off, or just annoys you, tell me directly.",
-        "image": "",
+        "image": "images/project-mx2qs5b9.webp",
         "url": "",
         "downloadUrl": "",
         "ctaLabel": "",
@@ -868,13 +868,11 @@
           "linkBg": "",
           "ctaBg": ""
         },
-        "media": [
-          {
-            "src": "images/project-mx2qs5b9.webp"
-          }
-        ],
+        "media": [],
         "hidePrimaryBtn": true,
-        "ctaStyle": "accent"
+        "ctaStyle": "accent",
+        "w": 220,
+        "h": 220
       },
       {
         "id": "shop-item-3",
@@ -999,7 +997,7 @@
         "title": "Arc's Render Terminal",
         "tag": "No more Blender crash!",
         "description": "Stop losing renders to Blender GUI crashes.\n\nArc's Render Terminal launches your render inside a fully detached blender -b background console instead of the GUI. It saves or snapshots your scene, generates a temporary Python helper and launcher, confirms the console process is alive, and gets out of the way.\n\nZero bloat: no third-party dependencies, no bundled wheels, no background network calls, and no --factory-startup wiping out your GPU config, add-ons, or color management.\n\nWhat it does:\n- Free up RAM and VRAM: Optional \"Close Blender GUI after launch\" shuts down the interface only after the render console is verified alive.\n- Non-destructive overrides: Override resolution (percentage-only or custom with presets, Match Current Scene, and Lock Aspect Ratio), Cycles samples, CPU threads, and output path/name for that render only. Changes run in memory inside the child process and never overwrite your saved .blend.\n- Exact pixel readout: Uses Blender 5.3's truncation math so the resolution you see is the resolution you get, with warnings for odd video dimensions.\n- Flexible frame modes: Render the Current Frame, Animation Range, or validated Custom Frames / Ranges (for example 1-10, 15, 22-30).\n- Safe snapshots and cleanup: Auto-save your current project or render from a temporary copy that remaps relative asset paths and keeps relative output paths anchored to your project. Temp files auto-delete only after exit code 0, and stay put on failure so you can inspect them.\n- Pre-flight checks: Validates camera, frame syntax, output writability, command length, extra CLI flags, and path-template rules before launch.\n- Console that stays open: Shows timestamps, effective resolution, live progress, elapsed time, and exact exit code, then pauses so tracebacks never vanish.\n- Clean, compact UI: Native collapsible sections in Properties -> Output (plus Render -> Render in Terminal). Toggle state lives on WindowManager, so opening panels never marks your project dirty.\n\nCompatibility & Details:\n- Blender: 5.3.0 or newer (verified on 5.3.0 and 5.3.1).\n- OS: Built and verified for Windows 10/11 x64 (Linux/macOS included as a best-effort POSIX shell fallback).\n- Privacy: No background network calls and no declared network permission.\n- Install: Edit -> Preferences -> Extensions -> Install from Disk, then select the .zip directly.\n- License: GPL-3.0-or-later.\n\nBuilt this because crashes suck.\nIf anything breaks, feels off, or just annoys you, tell me directly.",
-        "image": "",
+        "image": "images/project-mx2qs5b9.webp",
         "url": "",
         "downloadUrl": "",
         "ctaLabel": "",
@@ -1038,13 +1036,11 @@
           "linkBg": "",
           "ctaBg": ""
         },
-        "media": [
-          {
-            "src": "images/project-mx2qs5b9.webp"
-          }
-        ],
+        "media": [],
         "hidePrimaryBtn": true,
-        "ctaStyle": "accent"
+        "ctaStyle": "accent",
+        "w": 220,
+        "h": 220
       },
       {
         "id": "shop-item-3",
