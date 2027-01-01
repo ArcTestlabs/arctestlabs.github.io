@@ -1775,10 +1775,14 @@ html.editing .shop-back { top: 72px; }
   background: rgba(217, 217, 217, 0.24);
   flex: none;
 }
-.shop-modal-desc {
+.shop-modal-desc,
+.shop-modal-back .shop-modal .shop-modal-desc {
   margin: 0;
+  font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
   font-size: calc(clamp(0.98rem, 1.12vw, 1.1rem) * clamp(0.88, var(--sm-scale), 1.15));
   line-height: 1.62;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--sm-desc, #d9d9d9);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -8146,12 +8150,16 @@ html.editing.editor-float .insp.min .screensw {
 .view-sub .shop-intro,
 #view-shop .shop-kicker,
 .view-sub .shop-kicker,
-#view-shop .shop-card-desc,
-.view-sub .shop-card-desc,
 #view-shop .shop-tap,
 .view-sub .shop-tap,
 .view-sub .cp-media-cap {
   font-family: var(--sub-font, var(--font));
+}
+#view-shop .shop-card-desc,
+.view-sub .shop-card-desc {
+  font-family: var(--sub-font-desc, var(--sub-font, var(--font)));
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .hs1-inner .hs1-reveal,

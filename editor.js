@@ -143,7 +143,12 @@
         add(LD.fonts.caption, '400');
         add(LD.fonts.caption, '700');
       }
-      if (cfg.shop && cfg.shop.font) add(cfg.shop.font, '400');
+      if (cfg.shop) {
+        if (cfg.shop.font) add(cfg.shop.font, '400');
+        if (cfg.shop.fontHead) add(cfg.shop.fontHead, '400');
+        if (cfg.shop.fontBody) add(cfg.shop.fontBody, '400');
+        if (cfg.shop.fontDesc) add(cfg.shop.fontDesc, '400');
+      }
       if (Array.isArray(cfg.customPages)) {
         cfg.customPages.forEach(function (pg) {
           if (pg && pg.font) add(pg.font, '400');
@@ -454,6 +459,7 @@
       intro: '',
       backLabel: 'Back',
       font: '',
+      fontDesc: '',
       scale: 140,
       scaleTablet: 100,
       scalePhone: 100,
@@ -2664,11 +2670,8 @@
         var changedAny = false;
         (shopCfg.items || []).forEach(function (it) {
           if (!it || !Array.isArray(it.slots)) return;
-          var remoteEntry = data.products[it.id] || data.products[it.title];
-          var remoteSlots = Array.isArray(remoteEntry)
-            ? remoteEntry
-            : (remoteEntry && Array.isArray(remoteEntry.slots) ? remoteEntry.slots : null);
-          if (!remoteSlots) return;
+          var remoteSlots = data.products[it.id] || data.products[it.title];
+          if (!Array.isArray(remoteSlots)) return;
           var bySerial = {};
           remoteSlots.forEach(function (rs) { if (rs && rs.serial) bySerial[rs.serial] = rs; });
           it.slots.forEach(function (sl) {
@@ -3339,6 +3342,10 @@
       else shopViewEl.style.removeProperty('--sub-gap');
       setFontVar(shopViewEl, '--sub-font-head', SH.fontHead || SH.font);
       setFontVar(shopViewEl, '--sub-font', SH.fontBody || SH.font);
+      setFontVar(shopViewEl, '--sub-font-desc', SH.fontDesc || SH.fontBody || SH.font);
+    }
+    if (shopModalEl && shopModalEl.isConnected && shopModalCtx) {
+      applyShopModalThemeAndScale(shopModalEl, shopModalEl.querySelector('.shop-modal'), shopModalCtx.item, shopModalCtx.pageCfg);
     }
     (S.customPages || []).forEach(function (cpg) {
       if (!cpg || !cpg.id) return;
@@ -3504,6 +3511,7 @@
         if (S.shop.font) want[S.shop.font] = 1;
         if (S.shop.fontHead) want[S.shop.fontHead] = 1;
         if (S.shop.fontBody) want[S.shop.fontBody] = 1;
+        if (S.shop.fontDesc) want[S.shop.fontDesc] = 1;
       }
       (S.customPages || []).forEach(function (pg) {
         if (!pg) return;
@@ -5244,6 +5252,16 @@
       if (hv(mc[k])) dlg.style.setProperty(map[k], mc[k]);
       else dlg.style.removeProperty(map[k]);
     });
+    var pg = pageCfg || (S && S.shop) || DEFAULT.shop;
+    var fHeadObj = (pg.fontHead || pg.font) && FONTS[pg.fontHead || pg.font];
+    var fBodyObj = (pg.fontBody || pg.font) && FONTS[pg.fontBody || pg.font];
+    var fDescObj = (pg.fontDesc || pg.fontBody || pg.font) && FONTS[pg.fontDesc || pg.fontBody || pg.font];
+    if (fHeadObj) dlg.style.setProperty('--sub-font-head', fHeadObj.css);
+    else dlg.style.removeProperty('--sub-font-head');
+    if (fBodyObj) dlg.style.setProperty('--sub-font', fBodyObj.css);
+    else dlg.style.removeProperty('--sub-font');
+    if (fDescObj) dlg.style.setProperty('--sub-font-desc', fDescObj.css);
+    else dlg.style.removeProperty('--sub-font-desc');
   }
 
   function syncShopPreviewBtns() {
@@ -5280,6 +5298,9 @@
       buttons: item && item.buttons || [],
       links: item && item.links || [],
       modalColors: item && item.modalColors || {},
+      fontHead: (pageCfg && pageCfg.fontHead) || '',
+      fontBody: (pageCfg && pageCfg.fontBody) || '',
+      fontDesc: (pageCfg && pageCfg.fontDesc) || '',
       pendingKeys: Object.keys(pending)
     });
   }
@@ -6804,10 +6825,13 @@
 
     var fHeadObj = (pageCfg.fontHead || pageCfg.font) && FONTS[pageCfg.fontHead || pageCfg.font];
     var fBodyObj = (pageCfg.fontBody || pageCfg.font) && FONTS[pageCfg.fontBody || pageCfg.font];
+    var fDescObj = (pageCfg.fontDesc || pageCfg.fontBody || pageCfg.font) && FONTS[pageCfg.fontDesc || pageCfg.fontBody || pageCfg.font];
     if (fHeadObj) viewEl.style.setProperty('--sub-font-head', fHeadObj.css);
     else viewEl.style.removeProperty('--sub-font-head');
     if (fBodyObj) viewEl.style.setProperty('--sub-font', fBodyObj.css);
     else viewEl.style.removeProperty('--sub-font');
+    if (fDescObj) viewEl.style.setProperty('--sub-font-desc', fDescObj.css);
+    else viewEl.style.removeProperty('--sub-font-desc');
     if (pageCfg.maxWidth && Number(pageCfg.maxWidth) > 0) viewEl.style.setProperty('--sub-max-w', Math.max(600, Math.min(1800, Number(pageCfg.maxWidth))) + 'px');
     else viewEl.style.removeProperty('--sub-max-w');
     if (pageCfg.spacing != null && Number(pageCfg.spacing) >= 0) viewEl.style.setProperty('--sub-gap', Math.max(0, Math.min(120, Number(pageCfg.spacing))) + 'px');
@@ -10559,6 +10583,7 @@
         if (S.shop.font === 'custom') S.shop.font = '';
         if (S.shop.fontHead === 'custom') S.shop.fontHead = '';
         if (S.shop.fontBody === 'custom') S.shop.fontBody = '';
+        if (S.shop.fontDesc === 'custom') S.shop.fontDesc = '';
       }
       (S.customPages || []).forEach(function (pg) {
         if (!pg) return;
@@ -10604,6 +10629,16 @@
       chg();
       renderInspector();
     }));
+    if (opts.descKey) {
+      var descOpts = buildPageFontOptions(opts.descDefault || 'Same as Secondary Font');
+      body.appendChild(fSelect('Description Font (product description)', descOpts, obj[opts.descKey] || '', function (v) {
+        obj[opts.descKey] = v;
+        if (opts.onChange) opts.onChange('desc', v);
+        applyLayout();
+        chg();
+        renderInspector();
+      }));
+    }
     body.appendChild(h('p', { class: 'note', text: opts.hint || 'Main Font controls all titles, headings, project/door names, and button labels on this page. Secondary Font controls body copy, descriptions, subtitles, handles, captions, and metadata.' }));
   }
 
@@ -10700,8 +10735,10 @@
       title: false,
       headKey: cfg.headKey || 'fontHead',
       bodyKey: cfg.bodyKey || 'fontBody',
+      descKey: cfg.descKey || '',
       headDefault: cfg.headDefault || 'Global default',
       bodyDefault: cfg.bodyDefault || 'Global default',
+      descDefault: cfg.descDefault || 'Same as Secondary Font',
       hint: cfg.fontHint
     });
     renderCustomFontControls(body, {
@@ -11037,9 +11074,13 @@
           getDesk: function () { return Number(pageCfg.scale) || (S.workPage && Number(S.workPage.scale)) || 100; },
           headKey: 'fontHead',
           bodyKey: 'fontBody',
+          descKey: isShop ? 'fontDesc' : '',
           headDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default',
           bodyDefault: pageCfg.font ? ((FONTS[pageCfg.font] && FONTS[pageCfg.font].name) || 'Legacy font') : 'Global default',
-          fontHint: 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, descriptions, handles, tags, and metadata.',
+          descDefault: 'Same as Secondary Font',
+          fontHint: isShop
+            ? 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, handles, tags, and metadata. Description Font controls Shop product description text only (defaults to Secondary Font when unset).'
+            : 'Main Font controls page title, card headings, and all button labels including Back. Secondary Font controls intro copy, descriptions, handles, tags, and metadata.',
           uploadHint: 'Upload a custom .ttf, .otf, .woff or .woff2 font file (up to 3 MB) to use My own font on this page.',
           onUploadFont: function () { pageCfg.fontHead = 'custom'; pageCfg.fontBody = 'custom'; },
           popup: hasShopPopup ? {
