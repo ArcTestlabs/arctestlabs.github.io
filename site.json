@@ -14,6 +14,120 @@
   },
   "fontFile": "",
   "fontFileName": "",
+  "customFonts": [
+    {
+      "id": "cf-pp-mondwest-bold",
+      "name": "PP Mondwest Bold",
+      "family": "PP Mondwest Bold",
+      "path": "assets/PP Mondwest-Bold.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-pp-mondwest",
+      "name": "PP Mondwest",
+      "family": "PP Mondwest",
+      "path": "assets/PP Mondwest-Regular.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-pp-neuebit-bold",
+      "name": "PP NeueBit Bold",
+      "family": "PP NeueBit Bold",
+      "path": "assets/PP NeueBit-Bold.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-pp-neuebit",
+      "name": "PP NeueBit",
+      "family": "PP NeueBit",
+      "path": "assets/PP NeueBit-Regular.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-satura-bold",
+      "name": "Satura Bold",
+      "family": "Satura Bold",
+      "path": "assets/Satura Bold.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-satura",
+      "name": "Satura",
+      "family": "Satura",
+      "path": "assets/Satura.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-tt-neoris-pro-bold",
+      "name": "TT Neoris Pro Bold",
+      "family": "TT Neoris Pro Bold",
+      "path": "assets/TT Neoris Pro Bold.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-tt-neoris-pro-extrabold",
+      "name": "TT Neoris Pro ExtraBold",
+      "family": "TT Neoris Pro ExtraBold",
+      "path": "assets/TT Neoris Pro ExtraBold.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-tt-neoris-pro-extralight",
+      "name": "TT Neoris Pro ExtraLight",
+      "family": "TT Neoris Pro ExtraLight",
+      "path": "assets/TT Neoris Pro ExtraLight.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-tt-neoris-pro",
+      "name": "TT Neoris Pro",
+      "family": "TT Neoris Pro",
+      "path": "assets/TT Neoris Pro Regular.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-ultramax-vision",
+      "name": "Ultramax Vision",
+      "family": "Ultramax Vision",
+      "path": "assets/Ultramax Vision.otf",
+      "format": "opentype"
+    },
+    {
+      "id": "cf-dmmono-medium",
+      "name": "dmmono medium",
+      "family": "dmmono medium",
+      "path": "assets/dmmono-medium.ttf",
+      "format": "truetype"
+    },
+    {
+      "id": "cf-dmmono",
+      "name": "dmmono",
+      "family": "dmmono",
+      "path": "assets/dmmono-regular.ttf",
+      "format": "truetype"
+    },
+    {
+      "id": "cf-edit-undo",
+      "name": "edit undo Regular",
+      "family": "edit undo Regular",
+      "path": "assets/edit-undo.ttf",
+      "format": "truetype"
+    },
+    {
+      "id": "cf-tiny5-bold",
+      "name": "tiny5 bold",
+      "family": "tiny5 bold",
+      "path": "assets/tiny5-bold.ttf",
+      "format": "truetype"
+    },
+    {
+      "id": "cf-tiny5",
+      "name": "tiny5 Regular",
+      "family": "tiny5 Regular",
+      "path": "assets/tiny5-regular.ttf",
+      "format": "truetype"
+    }
+  ],
   "buttons": [
     {
       "id": "b4",
@@ -86,7 +200,7 @@
       {
         "id": "m1",
         "image": "images/card-mwqfiyc0.webp",
-        "above": "SEE if you fit this criteria first.",
+        "above": "Can you fit this criteria?",
         "below": "",
         "score": ""
       },
@@ -133,7 +247,9 @@
     "bannerShape": "wide",
     "cardShape": "wide",
     "cards": "stack",
-    "font": "sans"
+    "font": "sans",
+    "netFontBody": "cf-tt-neoris-pro",
+    "netFontHead": ""
   },
   "scroll": {
     "preset": "custom",
@@ -711,7 +827,8 @@
     "includeShopInRandom": true,
     "showFeaturedFiles": false,
     "featuredFilesPos": "below",
-    "showFooter": false
+    "showFooter": false,
+    "fontBody": "cf-pp-neuebit-bold"
   },
   "shop": {
     "kicker": "",
@@ -1069,7 +1186,9 @@
         "hidePrimaryBtn": false,
         "ctaStyle": "outline"
       }
-    ]
+    ],
+    "fontHead": "",
+    "fontBody": "cf-tt-neoris-pro"
   },
   "customPages": [
     {
@@ -1082,7 +1201,7 @@
       "transitionDir": "down",
       "font": "",
       "fontHead": "",
-      "fontBody": "",
+      "fontBody": "cf-tt-neoris-pro",
       "maxWidth": 0,
       "spacing": null,
       "scale": 140,
@@ -1161,8 +1280,8 @@
             "bordered": true,
             "shadow": false,
             "tiltDeg": -18,
-            "offsetX": 304,
-            "offsetY": -64,
+            "offsetX": 372,
+            "offsetY": -16,
             "boxPos": "center",
             "maxWidth": 0,
             "textAlign": "left"
