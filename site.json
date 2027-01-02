@@ -407,7 +407,7 @@
     "ctaCursor": true,
     "intro": {
       "enabled": true,
-      "headline": "Built in the dark.",
+      "headline": "Built in \nthe dark.",
       "cueLabel": "Scroll to explore",
       "showCue": false
     },
