@@ -1230,7 +1230,7 @@
         "slot3Image": "",
         "slot3Caption": "",
         "slot3HoverPreset": "straighten-3",
-        "showFileIndex": false,
+        "showFileIndex": true,
         "blocks": [
           {
             "id": "ab-a53v6p",
@@ -1238,8 +1238,8 @@
             "visible": true,
             "text": "Hi i'm Ahmed Sami \"Arc\"",
             "maxWidth": 0,
-            "boxPos": "left",
-            "textAlign": "left"
+            "boxPos": "center",
+            "textAlign": "center"
           },
           {
             "id": "ab-txzip3",
@@ -1247,8 +1247,8 @@
             "visible": true,
             "text": "Most of what is on this site started out of curiosity and stubbornness. I began editing video back in 2020 on my phone with KineMaster, just cutting things for fun until pacing and timing became muscle memory. In May 2024 I picked up hard surface 3D modeling in Blender and got hooked on mechanical shapes, rigs, shaders, and writing small Python tools when software gets in my way. By March 2026, I started taking on freelance video editing for real",
             "maxWidth": 1080,
-            "boxPos": "left",
-            "textAlign": "left"
+            "boxPos": "center",
+            "textAlign": "center"
           },
           {
             "id": "ab-o9ujke",
@@ -1256,17 +1256,17 @@
             "visible": true,
             "text": "TESTLABS",
             "maxWidth": 0,
-            "boxPos": "left",
-            "textAlign": "left"
+            "boxPos": "center",
+            "textAlign": "center"
           },
           {
             "id": "ab-h8du4c",
             "type": "text",
             "visible": true,
-            "text": "\nI got tired of generic link pages that make every creative look the exact same. So I built this place from scratch.\n\nThe idea is simple: a dark room where renders, Blender tests, tools, and rough cuts can live before they are dressed up for everyone else. No bloated agency copy, no fake team pronouns. Just work, experiments, and files logged in one spot.\n\n• Why monochrome? Because #0e0e0e dark, #d9d9d9 concrete white, hard black shadows, and one shot of #df3649 red leave nowhere to hide. No soft gradients, no blur, no cropped frames pretending something looks better than it does. Think old laboratory archive terminals and clinical facility screens: sterile on purpose, so the actual work is the loudest thing on the page.",
-            "maxWidth": 1060,
-            "boxPos": "left",
-            "textAlign": "left"
+            "text": "Every person carries two versions of themselves. One that wants to build something real, and one that settles for whatever is easiest to explain.\nMost people never fight that second side. They laugh at what looks unfinished, mock what does not fit the room, and stay comfortable until years quietly disappear.\n\nTestlabs exists for the other choice.",
+            "maxWidth": 0,
+            "boxPos": "center",
+            "textAlign": "center"
           },
           {
             "id": "ab-bri1mw",
@@ -1289,7 +1289,7 @@
         ]
       },
       "fileIndex": {
-        "enabled": true,
+        "enabled": false,
         "heading": "File Index",
         "source": "work",
         "rows": [
