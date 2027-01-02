@@ -3119,7 +3119,7 @@
       return { id: 'ab-' + uid(), type: 'media', visible: true, mediaKind: 'image', src: '', alt: '', caption: '', tiltDeg: 0, tape: false, hoverPreset: 'straighten-3', maxWidth: 920, boxPos: 'center', controls: false };
     }
     if (type === 'stamp') {
-      return { id: 'ab-' + uid(), type: 'stamp', visible: true, heading: '', src: '', alt: 'Brand Stamp', sizePx: 200, circle: true, bordered: true, shadow: true, tiltDeg: 0, offsetX: 0, offsetY: 0, boxPos: 'center', maxWidth: 0 };
+      return { id: 'ab-' + uid(), type: 'stamp', visible: true, heading: '', src: '', alt: 'Brand Stamp', sizePx: 200, sizePct: 20.4, circle: true, bordered: true, shadow: true, tiltDeg: 0, offsetX: 0, offsetY: 0, offsetXPct: 0, offsetYPct: 0, boxPos: 'center', maxWidth: 0 };
     }
     return { id: 'ab-' + uid(), type: 'text', visible: true, text: 'Write your story here.', maxWidth: 0, boxPos: 'left', textAlign: 'left' };
   }
@@ -3228,6 +3228,7 @@
             ab.hoverPreset = VALID_CARD_HOVER_PRESETS[ab.hoverPreset] ? ab.hoverPreset : 'straighten-3';
             ab.controls = !!ab.controls;
           } else if (ab.type === 'stamp') {
+            var stRefW = 980;
             ab.heading = typeof ab.heading === 'string' ? ab.heading : '';
             ab.src = typeof ab.src === 'string' ? ab.src : '';
             ab.alt = typeof ab.alt === 'string' ? ab.alt : 'Brand Stamp';
@@ -3238,6 +3239,15 @@
             ab.tiltDeg = (typeof ab.tiltDeg === 'number' && isFinite(ab.tiltDeg)) ? Math.max(-35, Math.min(35, ab.tiltDeg)) : 0;
             ab.offsetX = Math.round(clampNum(ab.offsetX, 0, -400, 400));
             ab.offsetY = Math.round(clampNum(ab.offsetY, 0, -300, 300));
+            ab.sizePct = (ab.sizePct !== undefined && isFinite(Number(ab.sizePct)))
+              ? Math.round(clampNum(ab.sizePct, 20.4, 4, 80) * 10) / 10
+              : Math.round(clampNum((ab.sizePx / stRefW) * 100, 20.4, 4, 80) * 10) / 10;
+            ab.offsetXPct = (ab.offsetXPct !== undefined && isFinite(Number(ab.offsetXPct)))
+              ? Math.round(clampNum(ab.offsetXPct, 0, -50, 50) * 10) / 10
+              : Math.round(clampNum((ab.offsetX / stRefW) * 100, 0, -50, 50) * 10) / 10;
+            ab.offsetYPct = (ab.offsetYPct !== undefined && isFinite(Number(ab.offsetYPct)))
+              ? Math.round(clampNum(ab.offsetYPct, 0, -40, 40) * 10) / 10
+              : Math.round(clampNum((ab.offsetY / stRefW) * 100, 0, -40, 40) * 10) / 10;
           } else if (ab.type === 'button') {
             ab.label = typeof ab.label === 'string' ? ab.label : 'Button';
             ab.action = ab.action || 'link';
@@ -6990,16 +7000,18 @@
     head.textContent = '';
     head.appendChild(wrap('screenWork', 0, 'Work screen: small line', txtEl('p', 'kicker', WP.kicker, 'Testlabs Work')));
     var titleEl = h('h1', { class: 'work-title' });
+    var workTitleAnchor = h('span', { class: 'fp-title-anchor' });
     if (editing || !WP.title) {
-      titleEl.textContent = WP.title || 'Selected work';
+      workTitleAnchor.textContent = WP.title || 'Selected work';
       if (!WP.title) titleEl.classList.add('ph');
     } else {
       String(WP.title).split('').forEach(function (ch, k) {
         var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
         gi.style.setProperty('--i', k);
-        titleEl.appendChild(gi);
+        workTitleAnchor.appendChild(gi);
       });
     }
+    titleEl.appendChild(workTitleAnchor);
     head.appendChild(wrap('screenWork', 0, 'Work screen: title', titleEl));
     head.appendChild(wrap('screenWork', 0, 'Work screen: intro', txtEl('p', 'work-intro', WP.intro, 'A line about the work')));
 
@@ -7143,16 +7155,18 @@
       head.appendChild(wrap(screenType, 0, 'Small line', txtEl('p', 'kicker shop-kicker', pageCfg.kicker, 'Small line (optional)'), false, extraSel));
     }
     var titleEl = h('h1', { class: 'work-title shop-title' });
+    var subTitleAnchor = h('span', { class: 'fp-title-anchor' });
     if (editing || !pageCfg.title) {
-      titleEl.textContent = pageCfg.title || 'The Shop';
+      subTitleAnchor.textContent = pageCfg.title || 'The Shop';
       if (!pageCfg.title) titleEl.classList.add('ph');
     } else {
       String(pageCfg.title).split('').forEach(function (ch, j) {
         var gi = h('i', { text: ch === ' ' ? '\u00a0' : ch });
         gi.style.setProperty('--i', j);
-        titleEl.appendChild(gi);
+        subTitleAnchor.appendChild(gi);
       });
     }
+    titleEl.appendChild(subTitleAnchor);
     head.appendChild(wrap(screenType, 0, 'Page title', titleEl, false, extraSel));
     if (pageCfg.intro || editing) {
       head.appendChild(wrap(screenType, 0, 'Intro', txtEl('p', 'work-intro shop-intro', pageCfg.intro, 'Short intro (optional)'), false, extraSel));
@@ -7200,7 +7214,8 @@
           var ta = normAlign3(blk.textAlign, 'left');
           var blkEl = h('div', {
             class: 'cp-block cp-block-' + blk.type + (!blk.visible && editing ? ' is-hidden-edit' : ''),
-            'data-box-pos': bp
+            'data-box-pos': bp,
+            'data-ab-id': blk.id || ''
           });
           var inner = h('div', { class: 'cp-block-inner' });
           if (blk.maxWidth && Number(blk.maxWidth) > 0) {
@@ -7255,9 +7270,26 @@
               if (abCard) inner.appendChild(abCard);
             }
           } else if (blk.type === 'stamp') {
+            var stRefW = 980;
+            var stPx = Math.round(clampNum(blk.sizePx, 200, 60, 520));
+            var stOxPx = Number(blk.offsetX) || 0;
+            var stOyPx = Number(blk.offsetY) || 0;
+            var stPct = (blk.sizePct !== undefined && isFinite(Number(blk.sizePct)))
+              ? clampNum(blk.sizePct, 20.4, 4, 80)
+              : clampNum((stPx / stRefW) * 100, 20.4, 4, 80);
+            var stOxPct = (blk.offsetXPct !== undefined && isFinite(Number(blk.offsetXPct)))
+              ? clampNum(blk.offsetXPct, 0, -50, 50)
+              : clampNum((stOxPx / stRefW) * 100, 0, -50, 50);
+            var stOyPct = (blk.offsetYPct !== undefined && isFinite(Number(blk.offsetYPct)))
+              ? clampNum(blk.offsetYPct, 0, -40, 40)
+              : clampNum((stOyPx / stRefW) * 100, 0, -40, 40);
             var stBlock = h('div', { class: 'cp-stamp-block' });
-            stBlock.style.setProperty('--stamp-ox', (Number(blk.offsetX) || 0) + 'px');
-            stBlock.style.setProperty('--stamp-oy', (Number(blk.offsetY) || 0) + 'px');
+            stBlock.style.setProperty('--stamp-ox', stOxPx + 'px');
+            stBlock.style.setProperty('--stamp-oy', stOyPx + 'px');
+            stBlock.style.setProperty('--stamp-ox-cqi', stOxPct.toFixed(2) + 'cqi');
+            stBlock.style.setProperty('--stamp-oy-cqi', stOyPct.toFixed(2) + 'cqi');
+            stBlock.style.setProperty('--stamp-w', stPx + 'px');
+            stBlock.style.setProperty('--stamp-w-cqi', stPct.toFixed(2) + 'cqi');
             stBlock.style.setProperty('--stamp-rot', (Number(blk.tiltDeg) || 0) + 'deg');
             if (blk.heading) {
               stBlock.appendChild(h('h3', { class: 'cp-stamp-heading', text: blk.heading }));
@@ -7269,7 +7301,6 @@
                   + (blk.bordered === false ? ' is-borderless' : '')
                   + (blk.shadow === false ? ' is-flat' : '')
               });
-              stFrame.style.setProperty('--stamp-w', Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px');
               var stImg = imgEl(blk.src, { defer: shouldDeferViewMedia(subViewKeyPreset), priority: 'high' });
               stImg.alt = blk.alt || blk.heading || 'Brand Stamp';
               stFrame.appendChild(stImg);
@@ -7279,8 +7310,6 @@
                 class: 'cp-stamp-empty' + (blk.circle === false ? ' is-square' : ''),
                 text: 'Upload Brand Stamp'
               });
-              stEmpty.style.width = Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px';
-              stEmpty.style.height = Math.round(clampNum(blk.sizePx, 200, 60, 520)) + 'px';
               if (blk.circle === false) stEmpty.style.borderRadius = '0';
               stBlock.appendChild(stEmpty);
             }
@@ -9217,26 +9246,52 @@
   var fpResizeObservers = [];
   var fpInspectorSync = null;
 
+  function floatingRefWidth(pageKey, anchor) {
+    if (anchor === 'title') return 320;
+    if (anchor === 'block') return 1120;
+    if (pageKey === 'home-s1' || pageKey === 'home-s2' || pageKey === 'home-s3' || pageKey === 'about') return 1440;
+    return 1120;
+  }
+  function floatingPosBounds(anchor) {
+    if (anchor === 'title' || anchor === 'block') {
+      return { minX: -50, maxX: 150, minY: -50, maxY: 150 };
+    }
+    return { minX: 0, maxX: 100, minY: 0, maxY: 100 };
+  }
   function normalizeFloatingItem(raw) {
     var src = (raw && typeof raw === 'object') ? raw : {};
     var validPresets = { 'straighten-3': 1, 'zoom-in': 1, lift: 1, 'tilt-3d': 1, 'press-reset': 1, none: 1 };
     var rawPage = String(src.page || 'home-s1').trim();
     if (rawPage === 'home') rawPage = 'home-s1';
     var page = rawPage || 'home-s1';
-    var pinMode = 'section';
+    var rawAnchor = String(src.anchor || src.pinMode || 'section').trim();
+    var anchor = (rawAnchor === 'title' || rawAnchor === 'block') ? rawAnchor : 'section';
+    var anchorId = (anchor === 'block' && typeof src.anchorId === 'string') ? src.anchorId.trim() : '';
+    if (anchor === 'block' && !anchorId) anchor = 'section';
+    var pinMode = anchor;
     var preset = validPresets[src.hoverPreset] ? src.hoverPreset : 'straighten-3';
+    var bounds = floatingPosBounds(anchor);
+    var refW = floatingRefWidth(page, anchor);
+    var widthPx = Math.round(clampNum(src.widthPx, 220, 40, 900));
+    var rawWPct = Number(src.widthPct);
+    var maxWPct = (anchor === 'title') ? 160 : 85;
+    var widthPct = (src.widthPct !== undefined && isFinite(rawWPct) && rawWPct > 0)
+      ? Math.round(clampNum(rawWPct, 18, 2, maxWPct) * 10) / 10
+      : Math.round(clampNum((widthPx / refW) * 100, 15.3, 2, maxWPct) * 10) / 10;
     return {
       id: (typeof src.id === 'string' && src.id.trim()) ? src.id.trim() : uid(),
       page: page,
       pinMode: pinMode,
-      anchor: pinMode,
+      anchor: anchor,
+      anchorId: anchorId,
       src: typeof src.src === 'string' ? src.src.trim() : '',
       alt: typeof src.alt === 'string' ? src.alt : 'Floating artifact',
       w: Math.max(0, Math.round(Number(src.w) || 0)),
       h: Math.max(0, Math.round(Number(src.h) || 0)),
-      xPct: clampNum(src.xPct, 72, 0, 100),
-      yPct: clampNum(src.yPct, 28, 0, 100),
-      widthPx: Math.round(clampNum(src.widthPx, 220, 60, 900)),
+      xPct: clampNum(src.xPct, 72, bounds.minX, bounds.maxX),
+      yPct: clampNum(src.yPct, 28, bounds.minY, bounds.maxY),
+      widthPx: widthPx,
+      widthPct: widthPct,
       restRotateDeg: clampNum(src.restRotateDeg, -4, -45, 45),
       hoverPreset: preset,
       zIndex: Math.round(clampNum(src.zIndex, 4, 0, 30)),
@@ -9254,6 +9309,7 @@
     raw.page = norm.page;
     raw.pinMode = norm.pinMode;
     raw.anchor = norm.anchor;
+    raw.anchorId = norm.anchorId;
     raw.src = norm.src;
     raw.alt = norm.alt;
     raw.w = norm.w;
@@ -9261,6 +9317,7 @@
     raw.xPct = norm.xPct;
     raw.yPct = norm.yPct;
     raw.widthPx = norm.widthPx;
+    raw.widthPct = norm.widthPct;
     raw.restRotateDeg = norm.restRotateDeg;
     raw.hoverPreset = norm.hoverPreset;
     raw.zIndex = norm.zIndex;
@@ -9305,10 +9362,30 @@
     var step = Math.min(3, Math.abs(r));
     return r > 0 ? -step : step;
   }
-  function floatingHostForPage(pageKey) {
+  function findAboutCustomPage() {
+    return (Array.isArray(S && S.customPages) ? S.customPages : []).find(function (pg) {
+      return pg && (pg.layoutPreset === 'about' || /^about$/i.test(String(pg.title || '').trim()));
+    }) || null;
+  }
+  function floatingViewForPage(pageKey) {
+    if (pageKey === 'about') {
+      var customAbout = findAboutCustomPage();
+      if (customAbout) return document.getElementById('view-' + customAbout.id);
+    }
+    return document.getElementById('view-' + pageKey);
+  }
+  function floatingHostForPage(pageKey, anchor, anchorId) {
     if (pageKey === 'home') pageKey = 'home-s1';
     if (pageKey === 'home-s1') {
-      return document.querySelector('#home-screen-1 .hs1-inner') || document.getElementById('home-screen-1') || document.querySelector('#view-choose .ld-hero-band');
+      var s1 = document.getElementById('home-screen-1');
+      if (anchor === 'title' && s1) {
+        return s1.querySelector('.ld-hero-title') || s1.querySelector('.ld-hero') || s1.querySelector('.hs1-inner');
+      }
+      if (anchor === 'block' && anchorId && s1) {
+        var hbEl = s1.querySelector('.hs1-block[data-hb-id="' + anchorId + '"]');
+        if (hbEl) return hbEl.querySelector('.hs1-reveal, .hs1-style-text, .hs1-media') || hbEl;
+      }
+      return document.querySelector('#home-screen-1 .hs1-inner') || s1 || document.querySelector('#view-choose .ld-hero-band');
     }
     if (pageKey === 'home-s2') {
       return document.querySelector('#home-screen-2 .ld-s2-pull-wrap') || document.getElementById('home-screen-2') || document.querySelector('#view-choose .ld-screen2');
@@ -9316,32 +9393,50 @@
     if (pageKey === 'home-s3') {
       return document.getElementById('home-showcase') || document.querySelector('#view-choose .ld-screen3');
     }
-    if (pageKey === 'about') {
-      var customAbout = (Array.isArray(S && S.customPages) ? S.customPages : []).find(function (pg) {
-        return pg && (pg.layoutPreset === 'about' || /^about$/i.test(String(pg.title || '').trim()));
-      });
-      if (customAbout) {
-        var cv = document.getElementById('view-' + customAbout.id);
-        if (cv) return cv.querySelector(':scope > .view-scroll') || cv;
-      }
-    }
-    var v = document.getElementById('view-' + pageKey);
+    var v = floatingViewForPage(pageKey);
     if (!v) return null;
-    return v.querySelector(':scope > .view-scroll') || v;
+    if (anchor === 'title') {
+      var tAnchor = v.querySelector('.fp-title-anchor');
+      if (tAnchor) return tAnchor;
+    }
+    if (anchor === 'block' && anchorId) {
+      var abEl = v.querySelector('.cp-block[data-ab-id="' + anchorId + '"]');
+      if (abEl) return abEl.querySelector('.cp-block-inner') || abEl;
+    }
+    return v.querySelector('.shop-page') || v.querySelector('.work-page') || v.querySelector('.col') || v.querySelector(':scope > .view-scroll') || v;
+  }
+  function getFloatingAnchorOptions(pageKey) {
+    var opts = [['section', 'Section (content frame)']];
+    if (pageKey === 'home' || pageKey === 'home-s1') {
+      opts.push(['title', 'Hero headline']);
+      var hbList = (S && S.landing && Array.isArray(S.landing.homeBlocks)) ? S.landing.homeBlocks : [];
+      hbList.forEach(function (blk) {
+        if (!blk || !blk.id) return;
+        var rawTxt = (blk.text || blk.heading || blk.caption || '').trim().replace(/\s+/g, ' ');
+        if (!rawTxt) return;
+        opts.push(['block:' + blk.id, 'Block: ' + rawTxt.slice(0, 34)]);
+      });
+      return opts;
+    }
+    var v = floatingViewForPage(pageKey);
+    if (v && v.querySelector('.fp-title-anchor')) {
+      opts.push(['title', 'Page title']);
+    }
+    var targetPg = null;
+    if (pageKey === 'about') targetPg = findAboutCustomPage();
+    else targetPg = (Array.isArray(S && S.customPages) ? S.customPages : []).find(function (pg) { return pg && pg.id === pageKey; }) || null;
+    var abList = (targetPg && targetPg.layoutData && Array.isArray(targetPg.layoutData.blocks)) ? targetPg.layoutData.blocks : [];
+    abList.forEach(function (blk) {
+      if (!blk || !blk.id || blk.type === 'stamp') return;
+      var rawTxt = (blk.text || blk.heading || blk.label || blk.caption || blk.type || '').trim().replace(/\s+/g, ' ');
+      if (!rawTxt) return;
+      opts.push(['block:' + blk.id, 'Block: ' + rawTxt.slice(0, 34)]);
+    });
+    return opts;
   }
   function syncFloatingLayerHeight(layer, host) {
     if (!layer || !host) return;
-    var hPx = host.clientHeight || 0;
-    var children = host.children;
-    for (var i = 0; i < children.length; i++) {
-      var ch = children[i];
-      if (ch === layer || (ch.classList && ch.classList.contains('fp-layer'))) continue;
-      var bottom = (ch.offsetTop || 0) + (ch.offsetHeight || 0);
-      if (bottom > hPx) hPx = bottom;
-    }
-    var prev = layer.style.height;
-    var next = hPx > 0 ? (Math.ceil(hPx) + 'px') : (prev || '100%');
-    if (next !== prev) layer.style.height = next;
+    if (layer.style.height) layer.style.height = '';
   }
   function resetCardTiltStyles(card) {
     if (!card) return;
@@ -9361,7 +9456,9 @@
     wrapEl.style.setProperty('--fp-x', it.xPct + '%');
     wrapEl.style.setProperty('--fp-y', it.yPct + '%');
     wrapEl.style.setProperty('--fp-w', it.widthPx + 'px');
+    wrapEl.style.setProperty('--fp-w-pct', it.widthPct + '%');
     wrapEl.style.setProperty('--fp-z', String(it.zIndex));
+    wrapEl.setAttribute('data-fp-anchor', it.anchor || 'section');
     wrapEl.classList.toggle('is-hidden-edit', !it.visible && editing);
     var card = wrapEl.querySelector('.fp-card');
     if (card) {
@@ -9520,8 +9617,9 @@
       if (!rect.width || !rect.height) return false;
       var targetX = clientX - grabOffX;
       var targetY = clientY - grabOffY;
-      var x = clampNum(((targetX - rect.left) / rect.width) * 100, live.xPct, 0, 95);
-      var y = clampNum(((targetY - rect.top) / rect.height) * 100, live.yPct, 0, 95);
+      var b = floatingPosBounds(live.anchor);
+      var x = clampNum(((targetX - rect.left) / rect.width) * 100, live.xPct, b.minX, b.maxX);
+      var y = clampNum(((targetY - rect.top) / rect.height) * 100, live.yPct, b.minY, b.maxY);
       x = Math.round(x * 2) / 2;
       y = Math.round(y * 2) / 2;
       live.xPct = x;
@@ -9618,20 +9716,24 @@
       var it = normalizeFloatingItemInPlace(raw);
       items[idx] = it;
       if (!it.visible && !editing) return;
-      var gKey = it.page;
-      if (!groups[gKey]) groups[gKey] = { page: it.page, list: [] };
+      var gKey = it.page + '|' + (it.anchor || 'section') + '|' + (it.anchorId || '');
+      if (!groups[gKey]) groups[gKey] = { page: it.page, anchor: it.anchor || 'section', anchorId: it.anchorId || '', list: [] };
       groups[gKey].list.push({ item: it, idx: idx });
     });
     Object.keys(groups).forEach(function (gKey) {
       var grp = groups[gKey];
       var pageKey = grp.page;
-      var host = floatingHostForPage(pageKey);
+      var host = floatingHostForPage(pageKey, grp.anchor, grp.anchorId);
       if (!host) return;
+      if (getComputedStyle(host).position === 'static') {
+        host.style.position = 'relative';
+      }
       var pageItems = grp.list;
       var layer = h('div', {
         class: 'fp-layer',
         'data-fp-page': pageKey,
-        'data-pin-mode': 'section'
+        'data-pin-mode': grp.anchor,
+        'data-anchor-id': grp.anchorId
       });
       pageItems.forEach(function (entry) {
         var it = entry.item;
@@ -9641,11 +9743,12 @@
         var wrapEl = h('div', {
           class: 'fp-item' + (!it.visible && editing ? ' is-hidden-edit' : '') + (isSel ? ' is-selected' : ''),
           'data-fp-id': itemId,
-          'data-fp-anchor': it.anchor || 'viewport'
+          'data-fp-anchor': it.anchor || 'section'
         });
         wrapEl.style.setProperty('--fp-x', it.xPct + '%');
         wrapEl.style.setProperty('--fp-y', it.yPct + '%');
         wrapEl.style.setProperty('--fp-w', it.widthPx + 'px');
+        wrapEl.style.setProperty('--fp-w-pct', it.widthPct + '%');
         wrapEl.style.setProperty('--fp-z', String(it.zIndex));
 
         var card = h('div', {
@@ -9725,16 +9828,6 @@
         layer.appendChild(wrapEl);
       });
       host.appendChild(layer);
-      syncFloatingLayerHeight(layer, host);
-      requestAnimationFrame(function () { syncFloatingLayerHeight(layer, host); });
-      if (window.ResizeObserver) {
-        var ro = new ResizeObserver(function () { syncFloatingLayerHeight(layer, host); });
-        ro.observe(host);
-        Array.prototype.forEach.call(host.children, function (child) {
-          if (child !== layer) ro.observe(child);
-        });
-        fpResizeObservers.push(ro);
-      }
     });
   }
   function addFloatingItem(pageKey) {
@@ -9750,6 +9843,7 @@
       xPct: 72,
       yPct: 28,
       widthPx: 220,
+      widthPct: 15.3,
       restRotateDeg: -4,
       hoverPreset: 'straighten-3',
       zIndex: 5,
@@ -9899,7 +9993,39 @@
           renderAllFloatingLayers();
           renderInspector();
         }));
-        body.appendChild(h('p', { class: 'note', text: 'Attached to this section so it scrolls with it and stays in the exact same spot in Live Preview.' }));
+        var anchorVal = cur.anchor === 'block' && cur.anchorId ? ('block:' + cur.anchorId) : (cur.anchor || 'section');
+        var anchorOpts = getFloatingAnchorOptions(cur.page);
+        if (anchorOpts.length > 1) {
+          body.appendChild(fSelect('Pin to', anchorOpts, anchorVal, function (val) {
+            var live = getLive();
+            if (!live) return;
+            var nextAnchor = val === 'title' ? 'title' : (val.indexOf('block:') === 0 ? 'block' : 'section');
+            var nextAnchorId = nextAnchor === 'block' ? val.slice(6) : '';
+            var curEl = document.querySelector('.fp-item[data-fp-id="' + itemId + '"]');
+            var newHost = floatingHostForPage(live.page, nextAnchor, nextAnchorId);
+            if (curEl && newHost) {
+              var er = curEl.getBoundingClientRect();
+              var nr = newHost.getBoundingClientRect();
+              if (nr.width > 0 && nr.height > 0 && er.width > 0) {
+                var cx = er.left + er.width / 2;
+                var cy = er.top + er.height / 2;
+                var nb = floatingPosBounds(nextAnchor);
+                var maxWP = nextAnchor === 'title' ? 160 : 85;
+                live.xPct = Math.round(clampNum(((cx - nr.left) / nr.width) * 100, live.xPct, nb.minX, nb.maxX) * 10) / 10;
+                live.yPct = Math.round(clampNum(((cy - nr.top) / nr.height) * 100, live.yPct, nb.minY, nb.maxY) * 10) / 10;
+                live.widthPct = Math.round(clampNum((er.width / nr.width) * 100, live.widthPct, 2, maxWP) * 10) / 10;
+              }
+            }
+            live.anchor = nextAnchor;
+            live.pinMode = nextAnchor;
+            live.anchorId = nextAnchorId;
+            changed();
+            pushHist();
+            renderAllFloatingLayers();
+            renderInspector();
+          }));
+        }
+        body.appendChild(h('p', { class: 'note', text: 'Anchored with proportional % position and size so it stays glued to its heading or section across every screen width.' }));
         body.appendChild(fPicture('floating', function () {
           var live = getLive();
           return live ? live.src : '';
@@ -9996,7 +10122,9 @@
         var cur = getLive();
         if (!cur) return;
         section(body, 'Position & Layout');
-        var xSlider = fpSlider('X Position (%)', 0, 100, 0.5,
+        var pb = floatingPosBounds(cur.anchor);
+        var maxWPct = cur.anchor === 'title' ? 160 : 85;
+        var xSlider = fpSlider('X Position (%)', pb.minX, pb.maxX, 0.5,
           function () { var l = getLive(); return l ? l.xPct : 0; },
           function (v) {
             var l = getLive();
@@ -10004,7 +10132,7 @@
             l.xPct = v;
             syncFloatingDomEl(itemId);
           }, '%');
-        var ySlider = fpSlider('Y Position (%)', 0, 100, 0.5,
+        var ySlider = fpSlider('Y Position (%)', pb.minY, pb.maxY, 0.5,
           function () { var l = getLive(); return l ? l.yPct : 0; },
           function (v) {
             var l = getLive();
@@ -10012,14 +10140,15 @@
             l.yPct = v;
             syncFloatingDomEl(itemId);
           }, '%');
-        var wSlider = fpSlider('Width (px)', 60, 600, 2,
-          function () { var l = getLive(); return l ? l.widthPx : 220; },
+        var wSlider = fpSlider('Width (% of anchor)', 2, maxWPct, 0.5,
+          function () { var l = getLive(); return l ? l.widthPct : 15.3; },
           function (v) {
             var l = getLive();
             if (!l) return;
-            l.widthPx = Math.round(v);
+            l.widthPct = v;
+            l.widthPx = Math.round((v / 100) * floatingRefWidth(l.page, l.anchor));
             syncFloatingDomEl(itemId);
-          }, 'px');
+          }, '%');
         var rotSlider = fpSlider('Rest Rotate (deg)', -45, 45, 0.5,
           function () { var l = getLive(); return l ? l.restRotateDeg : 0; },
           function (v) {
@@ -10055,30 +10184,34 @@
           h('div', { class: 'fp-dpad-mini', role: 'group', 'aria-label': 'Fine nudge floating item' },
             h('button', { class: 'fp-nudge-btn fp-nudge-up', type: 'button', 'aria-label': 'Nudge up', text: '^', onclick: function () {
               var l = getLive(); if (!l) return;
-              l.yPct = clampNum(l.yPct - 1, l.yPct, 0, 100);
+              var b = floatingPosBounds(l.anchor);
+              l.yPct = clampNum(l.yPct - 1, l.yPct, b.minY, b.maxY);
               syncFloatingDomEl(itemId); ySlider.sync(l.yPct); changed(); pushHist();
             } }),
             h('button', { class: 'fp-nudge-btn fp-nudge-left', type: 'button', 'aria-label': 'Nudge left', text: '<', onclick: function () {
               var l = getLive(); if (!l) return;
-              l.xPct = clampNum(l.xPct - 1, l.xPct, 0, 100);
+              var b = floatingPosBounds(l.anchor);
+              l.xPct = clampNum(l.xPct - 1, l.xPct, b.minX, b.maxX);
               syncFloatingDomEl(itemId); xSlider.sync(l.xPct); changed(); pushHist();
             } }),
             h('button', { class: 'fp-nudge-btn fp-nudge-down', type: 'button', 'aria-label': 'Nudge down', text: 'v', onclick: function () {
               var l = getLive(); if (!l) return;
-              l.yPct = clampNum(l.yPct + 1, l.yPct, 0, 100);
+              var b = floatingPosBounds(l.anchor);
+              l.yPct = clampNum(l.yPct + 1, l.yPct, b.minY, b.maxY);
               syncFloatingDomEl(itemId); ySlider.sync(l.yPct); changed(); pushHist();
             } }),
             h('button', { class: 'fp-nudge-btn fp-nudge-right', type: 'button', 'aria-label': 'Nudge right', text: '>', onclick: function () {
               var l = getLive(); if (!l) return;
-              l.xPct = clampNum(l.xPct + 1, l.xPct, 0, 100);
+              var b = floatingPosBounds(l.anchor);
+              l.xPct = clampNum(l.xPct + 1, l.xPct, b.minX, b.maxX);
               syncFloatingDomEl(itemId); xSlider.sync(l.xPct); changed(); pushHist();
             } })
           ),
           sb('Reset', function () {
             var l = getLive(); if (!l) return;
-            l.xPct = 50; l.yPct = 28; l.widthPx = 220; l.restRotateDeg = -4; l.zIndex = 5;
+            l.xPct = 50; l.yPct = 28; l.widthPct = 15.3; l.widthPx = 220; l.restRotateDeg = -4; l.zIndex = 5;
             syncFloatingDomEl(itemId);
-            xSlider.sync(l.xPct); ySlider.sync(l.yPct); wSlider.sync(l.widthPx); rotSlider.sync(l.restRotateDeg); zSlider.sync(l.zIndex);
+            xSlider.sync(l.xPct); ySlider.sync(l.yPct); wSlider.sync(l.widthPct); rotSlider.sync(l.restRotateDeg); zSlider.sync(l.zIndex);
             changed(); pushHist();
           })
         );
@@ -13707,13 +13840,13 @@
     } else if (blk.type === 'stamp') {
       box.appendChild(fText('Heading (optional)', blk.heading || '', function (v) { var b = getLive(); if (!b) return; b.heading = v; chg(); }, { ph: 'Optional label', syncKey: 'ab-stamp-head-' + abId }));
       box.appendChild(fPicture('about-stamp-' + abId, function () { var b = getLive(); return b ? (b.src || '') : ''; }, function (p) { var b = getLive(); if (!b) return; b.src = p; chg(); }, 'Transparent PNGs keep their clear background. Uncropped at natural ratio.'));
-      box.appendChild(fRange('Stamp size', 60, 520, 4, function () { var b = getLive(); return b ? clampNum(b.sizePx, 200, 60, 520) : 200; }, function (v) { var b = getLive(); if (!b) return; b.sizePx = v; chg(); }, ' px'));
+      box.appendChild(fRange('Stamp size', 4, 80, 0.5, function () { var b = getLive(); return b ? clampNum(b.sizePct !== undefined ? b.sizePct : ((b.sizePx || 200) / 980) * 100, 20.4, 4, 80) : 20.4; }, function (v) { var b = getLive(); if (!b) return; b.sizePct = Math.round(v * 10) / 10; b.sizePx = Math.round((v / 100) * 980); chg(); }, ' %'));
       box.appendChild(fSwitch('Circular frame', blk.circle !== false, function (v) { var b = getLive(); if (!b) return; b.circle = !!v; chg(); }));
       box.appendChild(fSwitch('1px Border', blk.bordered !== false, function (v) { var b = getLive(); if (!b) return; b.bordered = !!v; chg(); }));
       box.appendChild(fSwitch('Hard Shadow', blk.shadow !== false, function (v) { var b = getLive(); if (!b) return; b.shadow = !!v; chg(); }));
       box.appendChild(fRange('Tilt angle', -35, 35, 0.5, function () { var b = getLive(); return (b && typeof b.tiltDeg === 'number') ? b.tiltDeg : 0; }, function (v) { var b = getLive(); if (!b) return; b.tiltDeg = v; chg(); }, ' deg'));
-      box.appendChild(fRange('Horizontal offset (X)', -400, 400, 4, function () { var b = getLive(); return (b && isFinite(Number(b.offsetX))) ? Number(b.offsetX) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetX = v; chg(); }, ' px'));
-      box.appendChild(fRange('Vertical offset (Y)', -300, 300, 4, function () { var b = getLive(); return (b && isFinite(Number(b.offsetY))) ? Number(b.offsetY) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetY = v; chg(); }, ' px'));
+      box.appendChild(fRange('Horizontal offset (X)', -50, 50, 0.5, function () { var b = getLive(); return b ? clampNum(b.offsetXPct !== undefined ? b.offsetXPct : ((Number(b.offsetX) || 0) / 980) * 100, 0, -50, 50) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetXPct = Math.round(v * 10) / 10; b.offsetX = Math.round((v / 100) * 980); chg(); }, ' %'));
+      box.appendChild(fRange('Vertical offset (Y)', -40, 40, 0.5, function () { var b = getLive(); return b ? clampNum(b.offsetYPct !== undefined ? b.offsetYPct : ((Number(b.offsetY) || 0) / 980) * 100, 0, -40, 40) : 0; }, function (v) { var b = getLive(); if (!b) return; b.offsetYPct = Math.round(v * 10) / 10; b.offsetY = Math.round((v / 100) * 980); chg(); }, ' %'));
     }
     if (blk.type !== 'stamp') {
       box.appendChild(fRange('Max width (0 = Auto / Full)', 0, 1600, 20, function () { var b = getLive(); return b ? (Number(b.maxWidth) || 0) : 0; }, function (v) { var b = getLive(); if (!b) return; b.maxWidth = v > 0 ? Math.max(200, Math.min(1600, v)) : 0; chg(); }, ' px'));

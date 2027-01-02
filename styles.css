@@ -245,6 +245,7 @@ img { max-width: 100%; }
 
 /* ---------- The page ---------- */
 .col {
+  position: relative;
   max-width: max(var(--col), var(--wcol), var(--bcol));
   margin-inline: auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -417,10 +418,14 @@ footer p { margin: 0; padding: 10px 0; display: inline-block; min-width: 120px; 
 
 /* Canvas (the page being edited) */
 .editing { --gap: 38px; }
-.editing .col { padding-top: calc(96px / var(--z)); padding-bottom: calc((var(--insp-h) + 56px) / var(--z)); }
-html.editing .work-page { padding-top: 96px; padding-bottom: calc(var(--insp-h, 320px) + 56px); }
-html.editing .work-page.shop-page,
-html:is([data-back="pill"], [data-back="arrow"]).editing #view-work .work-page { padding-top: 148px; padding-bottom: calc(var(--insp-h, 320px) + 56px); }
+html.editing #view-network > .view-scroll,
+html.editing #view-work > .view-scroll,
+html.editing #view-shop > .view-scroll,
+html.editing .view-sub > .view-scroll {
+  padding-top: 56px;
+  padding-bottom: calc(var(--insp-h, 320px) + 56px);
+  box-sizing: border-box;
+}
 .editing .logo.over { margin-top: 0; }
 .editing .id { gap: 34px; }
 .editing .links { gap: 38px; }
@@ -592,8 +597,12 @@ html.editing .ld-hero-cue-wrap > .blk.t-screenChoose { width: auto; display: inl
   }
   .insp-title { max-width: 180px; }
   .insp-min { display: none; }
-  .editing .col { padding-bottom: 80px; }
-  html.editing .shop-page, html.editing .work-page { padding-bottom: 80px; }
+  html.editing #view-network > .view-scroll,
+  html.editing #view-work > .view-scroll,
+  html.editing #view-shop > .view-scroll,
+  html.editing .view-sub > .view-scroll {
+    padding-bottom: 56px;
+  }
 }
 
 /* Editor form controls */
@@ -1176,6 +1185,7 @@ html.editing #view-choose > .view-scroll {
   color: var(--work-fg, var(--fg));
 }
 .work-page {
+  position: relative;
   max-width: min(var(--work-max-w, 1120px), 100%);
   margin: 0 auto;
   padding: 88px 24px 104px;
@@ -1335,6 +1345,7 @@ html:is([data-back="pill"], [data-back="arrow"]):not(.editing) #view-network .co
   font-family: var(--sub-font, var(--font));
 }
 .shop-page {
+  position: relative;
   max-width: min(var(--sub-max-w, 1120px), 100%);
   margin: 0 auto;
   padding: 88px 24px 104px;
@@ -5356,6 +5367,19 @@ html[data-view="network"] .phone-edit-hotspot[data-corner="bottom-left"] {
    Compositor-only transforms/opacity, natural uncropped aspect ratios,
    optional masking tape, 1px #d9d9d9 border, and hard #000000 offset shadow.
    ========================================================================== */
+.fp-title-anchor {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.shop-head:has(.fp-layer),
+.work-head:has(.fp-layer),
+.ld-hero:has(.fp-layer),
+.hs1-block:has(.fp-layer),
+.cp-block:has(.fp-layer) {
+  position: relative;
+  z-index: 6;
+}
 .fp-layer {
   position: absolute;
   inset: 0;
@@ -5383,11 +5407,21 @@ html.editing .fp-layer.fp-layer-viewport {
   position: absolute;
   left: var(--fp-x, 50%);
   top: var(--fp-y, 25%);
-  width: min(var(--fp-w, 220px), 88vw);
+  width: var(--fp-w-pct, min(var(--fp-w, 220px), 88%));
+  min-width: 24px;
+  max-width: 96%;
   z-index: var(--fp-z, 4);
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  max-width: 92vw;
+}
+.fp-item[data-fp-anchor="title"],
+.fp-item[data-fp-anchor="block"] {
+  max-width: none;
+}
+html.editing .fp-item,
+html.editing .fp-item .fp-card,
+html.editing .fp-item .fp-drag-handle {
+  pointer-events: auto !important;
 }
 .fp-item.is-hidden-edit {
   opacity: 0.4;
@@ -5424,6 +5458,11 @@ html.editing .fp-layer.fp-layer-viewport {
 }
 .fp-card.is-shadowed {
   box-shadow: 6px 6px 0 var(--shade, #000000);
+}
+@media (max-width: 760px) {
+  .fp-card.is-shadowed {
+    box-shadow: 3px 3px 0 var(--shade, #000000);
+  }
 }
 .fp-card:focus-visible {
   outline: 2px solid var(--accent, #df3649);
@@ -5479,11 +5518,13 @@ html.editing .fp-layer.fp-layer-viewport {
 }
 .fp-tape {
   position: absolute;
-  top: -11px;
+  top: 0;
   left: 50%;
-  width: 68px;
-  height: 20px;
-  transform: translateX(-50%) rotate(-1.5deg) translateZ(0);
+  width: 34%;
+  min-width: 16px;
+  height: auto;
+  aspect-ratio: 3.4 / 1;
+  transform: translate(-50%, -55%) rotate(-1.5deg) translateZ(0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   outline: 1px solid transparent;
@@ -6392,16 +6433,22 @@ html.ptr-mouse:not(.ptr-touch) .cp-media-card[data-hover-preset="tilt-3d"]:focus
 .cp-about-slot1-wrap {
   padding-top: 10px;
 }
+.cp-block-stamp {
+  position: relative;
+  z-index: 3;
+  container-type: inline-size;
+  overflow: visible;
+}
 .cp-stamp-block {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
   gap: 16px;
   padding: 8px 0;
   border-top: 0;
   text-align: center;
-  transform: translate(var(--stamp-ox, 0px), var(--stamp-oy, 0px)) rotate(var(--stamp-rot, 0deg));
-  transform-origin: center center;
 }
 .cp-block[data-box-pos="left"] .cp-stamp-block { align-items: flex-start; text-align: left; }
 .cp-block[data-box-pos="right"] .cp-stamp-block { align-items: flex-end; text-align: right; }
@@ -6415,6 +6462,7 @@ html.ptr-mouse:not(.ptr-touch) .cp-media-card[data-hover-preset="tilt-3d"]:focus
 .cp-stamp-frame {
   display: block;
   width: min(var(--stamp-w, 220px), 100%);
+  width: min(var(--stamp-w-cqi, var(--stamp-w, 220px)), 100%);
   border-radius: 50%;
   overflow: hidden;
   border: 1px solid var(--sub-line, var(--line, #d9d9d9));
@@ -6423,6 +6471,8 @@ html.ptr-mouse:not(.ptr-touch) .cp-media-card[data-hover-preset="tilt-3d"]:focus
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow: 6px 6px 0 var(--shade, #000000);
+  transform: translate(var(--stamp-ox-cqi, var(--stamp-ox, 0px)), var(--stamp-oy-cqi, var(--stamp-oy, 0px))) rotate(var(--stamp-rot, 0deg));
+  transform-origin: center center;
 }
 .cp-stamp-frame.has-img {
   background: transparent;
@@ -6445,8 +6495,9 @@ html.ptr-mouse:not(.ptr-touch) .cp-media-card[data-hover-preset="tilt-3d"]:focus
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 180px;
-  height: 180px;
+  width: min(var(--stamp-w, 180px), 100%);
+  width: min(var(--stamp-w-cqi, var(--stamp-w, 180px)), 100%);
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   border: 1px dashed var(--sub-line, var(--line, #d9d9d9));
   color: var(--sub-muted, var(--muted, #a6a6a6));
@@ -6456,6 +6507,8 @@ html.ptr-mouse:not(.ptr-touch) .cp-media-card[data-hover-preset="tilt-3d"]:focus
   text-transform: uppercase;
   padding: 18px;
   box-sizing: border-box;
+  transform: translate(var(--stamp-ox-cqi, var(--stamp-ox, 0px)), var(--stamp-oy-cqi, var(--stamp-oy, 0px))) rotate(var(--stamp-rot, 0deg));
+  transform-origin: center center;
 }
 .cp-about-slot3-wrap {
   width: min(760px, 100%);
@@ -7543,6 +7596,7 @@ a.shop-slot-action:focus-visible {
   text-align: var(--hb-ta, left);
   font-family: var(--hs1-font-head, var(--ld-font-main, var(--font-head)));
   font-size: clamp(1.6rem, 4.2vw, 3.8rem);
+  font-size: clamp(1.6rem, 4.2cqi, 3.8rem);
   font-weight: 400;
   line-height: var(--hb-lh, 1.08);
   letter-spacing: -0.015em;
@@ -7631,12 +7685,15 @@ html:not(.editing) #view-choose[data-hero-transition="stack-cards"] #home-screen
 }
 .hs1-style-text.is-lg .hs1-style-heading {
   font-size: clamp(2rem, 5.2vw, 4.6rem);
+  font-size: clamp(2rem, 5.2cqi, 4.6rem);
 }
 .hs1-style-text.is-md .hs1-style-heading {
   font-size: clamp(1.5rem, 3.6vw, 3rem);
+  font-size: clamp(1.5rem, 3.6cqi, 3rem);
 }
 .hs1-style-text.is-sm .hs1-style-heading {
   font-size: clamp(1.15rem, 2.2vw, 1.8rem);
+  font-size: clamp(1.15rem, 2.2cqi, 1.8rem);
 }
 .hs1-style-body {
   margin: 0;
@@ -8117,11 +8174,10 @@ html.editing.editor-float .shop-modal {
   --sm-w: min(calc(1140px * var(--sm-scale)), calc(100vw - 32px));
   --sm-maxh: min(calc(84vh * var(--sm-scale)), calc(100vh - 88px));
 }
-html.editing.editor-float .col {
-  padding-bottom: 56px;
-}
-html.editing.editor-float .work-page,
-html.editing.editor-float .shop-page {
+html.editing.editor-float #view-network > .view-scroll,
+html.editing.editor-float #view-work > .view-scroll,
+html.editing.editor-float #view-shop > .view-scroll,
+html.editing.editor-float .view-sub > .view-scroll {
   padding-bottom: 56px;
 }
 html.editing.editor-float .insp {

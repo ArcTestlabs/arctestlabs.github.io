@@ -1284,7 +1284,10 @@
             "offsetY": -16,
             "boxPos": "center",
             "maxWidth": 0,
-            "textAlign": "left"
+            "textAlign": "left",
+            "sizePct": 18,
+            "offsetXPct": 37.9,
+            "offsetYPct": -1.6
           }
         ]
       },
@@ -1351,14 +1354,14 @@
     {
       "id": "fp-bg1nxt",
       "page": "about",
-      "pinMode": "section",
-      "anchor": "section",
+      "pinMode": "title",
+      "anchor": "title",
       "src": "images/floating-mybxwja2.webp",
       "alt": "Floating item 1",
       "w": 536,
       "h": 417,
-      "xPct": 26.5,
-      "yPct": 11,
+      "xPct": 118.4,
+      "yPct": -17.1,
       "widthPx": 134,
       "restRotateDeg": -9,
       "hoverPreset": "straighten-3",
@@ -1367,7 +1370,9 @@
       "border1px": false,
       "hardShadow": false,
       "isCircle": false,
-      "visible": true
+      "visible": true,
+      "anchorId": "",
+      "widthPct": 45.6
     }
   ],
   "networkIndex": {
