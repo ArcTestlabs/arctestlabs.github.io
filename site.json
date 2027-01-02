@@ -1275,19 +1275,19 @@
             "heading": "",
             "src": "images/stramp.webp",
             "alt": "Brand Stamp",
-            "sizePx": 176,
+            "sizePx": 132,
             "circle": true,
             "bordered": true,
             "shadow": false,
             "tiltDeg": -18,
-            "offsetX": 372,
-            "offsetY": -16,
+            "offsetX": 235,
+            "offsetY": -5,
             "boxPos": "center",
             "maxWidth": 0,
             "textAlign": "left",
-            "sizePct": 18,
-            "offsetXPct": 37.9,
-            "offsetYPct": -1.6
+            "sizePct": 13.5,
+            "offsetXPct": 24,
+            "offsetYPct": -0.5
           }
         ]
       },
@@ -1356,13 +1356,15 @@
       "page": "about",
       "pinMode": "title",
       "anchor": "title",
+      "anchorId": "",
       "src": "images/floating-mybxwja2.webp",
       "alt": "Floating item 1",
       "w": 536,
       "h": 417,
-      "xPct": 118.4,
-      "yPct": -17.1,
+      "xPct": 123,
+      "yPct": 39.5,
       "widthPx": 134,
+      "widthPct": 45.6,
       "restRotateDeg": -9,
       "hoverPreset": "straighten-3",
       "zIndex": 5,
@@ -1370,9 +1372,7 @@
       "border1px": false,
       "hardShadow": false,
       "isCircle": false,
-      "visible": true,
-      "anchorId": "",
-      "widthPct": 45.6
+      "visible": true
     }
   ],
   "networkIndex": {
